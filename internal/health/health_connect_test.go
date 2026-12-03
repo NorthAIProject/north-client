@@ -34,11 +34,11 @@ func TestHealthConnectIsAPhoneSourceLikeAppleHealth(t *testing.T) {
 	dayEnd := at("2026-10-22T00:00:00Z")
 	sync := func(value float64) {
 		t.Helper()
-		if _, err := svc.Ingest(ctx, user.ID, health.SourceHealthConnect, []health.Reading{{
+		if _, ingestErr := svc.Ingest(ctx, user.ID, health.SourceHealthConnect, []health.Reading{{
 			Metric: "steps", Value: value, Unit: "count",
 			StartedAt: at("2026-10-21T00:00:00Z"), EndedAt: &dayEnd,
-		}}); err != nil {
-			t.Fatalf("ingest: %v", err)
+		}}); ingestErr != nil {
+			t.Fatalf("ingest: %v", ingestErr)
 		}
 	}
 	sync(3400)
