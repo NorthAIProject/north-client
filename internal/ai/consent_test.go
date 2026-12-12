@@ -36,7 +36,10 @@ func TestGatedClient(t *testing.T) {
 			if got := apperr.Is(err, apperr.ErrAIConsentRequired); got != tc.refused {
 				t.Fatalf("refused = %v (err %v), want %v", got, err, tc.refused)
 			}
-			_, err = client.Chat(tc.ctx, ai.Request{Messages: []ai.Message{ai.UserText("hi")}})
+			// Cancelled at the end, so the stream nobody reads stops.
+			ctx, cancel := context.WithCancel(tc.ctx)
+			defer cancel()
+			_, err = client.Chat(ctx, ai.Request{Messages: []ai.Message{ai.UserText("hi")}})
 			if got := apperr.Is(err, apperr.ErrAIConsentRequired); got != tc.refused {
 				t.Fatalf("chat refused = %v (err %v), want %v", got, err, tc.refused)
 			}
