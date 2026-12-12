@@ -78,6 +78,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/reports"
 	"github.com/NorthAIProject/north-client/internal/screentime"
 	"github.com/NorthAIProject/north-client/internal/shared/database"
+	"github.com/NorthAIProject/north-client/internal/shared/lifecycle"
 	"github.com/NorthAIProject/north-client/internal/shared/metrics"
 	"github.com/NorthAIProject/north-client/internal/shared/profiling"
 	"github.com/NorthAIProject/north-client/internal/sleep"
@@ -706,6 +707,7 @@ func run() error {
 		slog.String("ai_provider", registry.DefaultName()),
 		slog.String("bucket", cfg.Storage.Bucket),
 		slog.Bool("embeddings", documentEmbedder.Enabled()),
+		lifecycle.CPU(),
 	)
 
 	return worker.Run(ctx)

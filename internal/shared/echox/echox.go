@@ -25,6 +25,7 @@ import (
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/httpx"
 	"github.com/NorthAIProject/north-client/internal/shared/i18n"
+	"github.com/NorthAIProject/north-client/internal/shared/lifecycle"
 	"github.com/NorthAIProject/north-client/internal/shared/middleware"
 )
 
@@ -323,7 +324,7 @@ func Serve(ctx context.Context, h http.Handler, cfg ServerConfig) error {
 		HidePort:        true,
 		GracefulTimeout: cfg.GracefulTimeout,
 		ListenerAddrFunc: func(addr net.Addr) {
-			log.Info("server listening", slog.String("addr", addr.String()))
+			log.Info("server listening", slog.String("addr", addr.String()), lifecycle.CPU())
 		},
 		OnShutdownError: func(err error) {
 			log.Error("graceful shutdown did not finish", slog.Any("error", err))

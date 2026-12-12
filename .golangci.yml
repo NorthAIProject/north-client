@@ -18,6 +18,7 @@ linters:
   enable:
     - depguard
     - errcheck
+    - forbidigo
     - govet
     - ineffassign
     - staticcheck
@@ -33,6 +34,19 @@ linters:
           deny:
             - pkg: golang.org/x/sync/errgroup
               desc: use internal/shared/lifecycle.WithContext, which recovers panics
+        # The runtime sizes GOMAXPROCS from the container's CPU limit and keeps it
+        # current. This rule and forbidigo stop code from switching that off.
+        runtime-owns-gomaxprocs:
+          list-mode: lax
+          deny:
+            - pkg: go.uber.org/automaxprocs
+              desc: the runtime reads the container CPU limit itself since Go 1.25; this turns its updates off
+    forbidigo:
+      forbid:
+        # forbidigo sees the function, not its arguments, so the one call that
+        # only reads the value, GOMAXPROCS(0), carries a nolint.
+        - pattern: ^runtime\.GOMAXPROCS$
+          msg: setting GOMAXPROCS turns off the runtime's container-aware updates
     govet:
       enable:
         - shadow
