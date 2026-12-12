@@ -134,3 +134,19 @@ jobs:
       # pin deliberately, like the golangci-lint one above.
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  # Findings are printed, not enforced; see the nilaway target.
+  nilaway:
+    name: NilAway (report only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: arduino/setup-task@v3
+        with:
+          version: 3.54.0
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: task nilaway
