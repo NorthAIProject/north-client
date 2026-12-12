@@ -1,6 +1,6 @@
 module github.com/NorthAIProject/north-client
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	github.com/pressly/goose/v3/cmd/goose
