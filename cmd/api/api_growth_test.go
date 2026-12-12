@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/NorthAIProject/north-client/internal/config"
 )
@@ -14,8 +15,10 @@ func TestGoalsAndCheckInsAPI(t *testing.T) {
 	handler, pool := testRoutesAndPool(t, func(*config.Config) {})
 	api := apiClient{t: t, handler: handler, bearer: "Bearer " + signIn(t, pool).Value}
 
+	// A goal's date cannot be in the past, so a fixed one would expire.
+	targetDate := time.Now().AddDate(0, 3, 0).Format(time.DateOnly)
 	rec := api.call(http.MethodPost, "/api/v1/goals",
-		`{"title":"Run a half marathon","motivation":"Keep a plan","success":"Under 2:10","category":"fitness","targetDate":"2026-12-06"}`)
+		`{"title":"Run a half marathon","motivation":"Keep a plan","success":"Under 2:10","category":"fitness","targetDate":"`+targetDate+`"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body)
 	}
@@ -25,7 +28,7 @@ func TestGoalsAndCheckInsAPI(t *testing.T) {
 		Milestones []struct{ ID, Status string }
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &goal)
-	if goal.TargetDate != "2026-12-06" {
+	if goal.TargetDate != targetDate {
 		t.Errorf("targetDate = %q", goal.TargetDate)
 	}
 
