@@ -7,7 +7,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"log/slog"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -613,10 +612,15 @@ func (e Environment) IsProduction() bool { return e == EnvProduction }
 // start. All problems are collected and reported together so a fresh checkout
 // does not require a dozen restart cycles to configure.
 func Load() (*Config, error) {
+	raw, vars, err := readEnviron()
+	if err != nil {
+		return nil, err
+	}
+
 	var problems []string
 
-	require := func(key string) string {
-		v := strings.TrimSpace(os.Getenv(key))
+	require := func(key, value string) string {
+		v := strings.TrimSpace(value)
 		if v == "" {
 			problems = append(problems, fmt.Sprintf("%s is required", key))
 		}
@@ -624,162 +628,162 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		Env:      Environment(optional("GO_ENV", string(EnvDevelopment))),
-		BaseURL:  optional("BASE_URL", "http://localhost:8090"),
-		LogLevel: optional("LOG_LEVEL", "info"),
+		Env:      Environment(optional(raw.GoEnv, string(EnvDevelopment))),
+		BaseURL:  optional(raw.BaseURL, "http://localhost:8090"),
+		LogLevel: optional(raw.LogLevel, "info"),
 
-		DatabaseURL:   require("DATABASE_URL"),
-		MetricsSecret: optional("METRICS_SECRET", ""),
+		DatabaseURL:   require("DATABASE_URL", raw.DatabaseURL),
+		MetricsSecret: optional(raw.MetricsSecret, ""),
 
 		// Named for the wire format's provider, matching Norviq's variables so
 		// one grep finds every app pointed at the same service.
 		News: NewsConfig{
-			FeedsBaseURL: strings.TrimSpace(os.Getenv("FEEDS_BASE_URL")),
-			CuratedFeeds: splitList(os.Getenv("NEWS_TICKER_FEEDS")),
+			FeedsBaseURL: strings.TrimSpace(raw.FeedsBaseURL),
+			CuratedFeeds: splitList(raw.NewsTickerFeeds),
 		},
 
 		SMTP: SMTPConfig{
-			Host:     strings.TrimSpace(os.Getenv("SMTP_HOST")),
-			Username: strings.TrimSpace(os.Getenv("SMTP_USERNAME")),
-			Password: os.Getenv("SMTP_PASSWORD"),
-			From:     strings.TrimSpace(os.Getenv("SMTP_FROM")),
-			FromName: optional("SMTP_FROM_NAME", "Khepri"),
+			Host:     strings.TrimSpace(raw.SMTPHost),
+			Username: strings.TrimSpace(raw.SMTPUsername),
+			Password: raw.SMTPPassword,
+			From:     strings.TrimSpace(raw.SMTPFrom),
+			FromName: optional(raw.SMTPFromName, "Khepri"),
 		},
 
-		GoogleClientID:     strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
-		GoogleClientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
-		GoogleIOSClientID:  strings.TrimSpace(os.Getenv("GOOGLE_IOS_CLIENT_ID")),
-		AppleBundleID:      strings.TrimSpace(os.Getenv("APPLE_BUNDLE_ID")),
-		AppleTeamID:        strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")),
+		GoogleClientID:     strings.TrimSpace(raw.GoogleClientID),
+		GoogleClientSecret: strings.TrimSpace(raw.GoogleClientSecret),
+		GoogleIOSClientID:  strings.TrimSpace(raw.GoogleIOSClientID),
+		AppleBundleID:      strings.TrimSpace(raw.AppleBundleID),
+		AppleTeamID:        strings.TrimSpace(raw.AppleTeamID),
 
-		StravaClientID:     strings.TrimSpace(os.Getenv("STRAVA_CLIENT_ID")),
-		StravaClientSecret: strings.TrimSpace(os.Getenv("STRAVA_CLIENT_SECRET")),
+		StravaClientID:     strings.TrimSpace(raw.StravaClientID),
+		StravaClientSecret: strings.TrimSpace(raw.StravaClientSecret),
 
 		Twilio: TwilioConfig{
-			AccountSID:       strings.TrimSpace(os.Getenv("TWILIO_ACCOUNT_SID")),
-			AuthToken:        strings.TrimSpace(os.Getenv("TWILIO_AUTH_TOKEN")),
-			VerifyServiceSID: strings.TrimSpace(os.Getenv("TWILIO_VERIFY_SERVICE_SID")),
+			AccountSID:       strings.TrimSpace(raw.TwilioAccountSID),
+			AuthToken:        strings.TrimSpace(raw.TwilioAuthToken),
+			VerifyServiceSID: strings.TrimSpace(raw.TwilioVerifyServiceSID),
 		},
 
-		FacebookAppID:     strings.TrimSpace(os.Getenv("FACEBOOK_APP_ID")),
-		FacebookAppSecret: strings.TrimSpace(os.Getenv("FACEBOOK_APP_SECRET")),
+		FacebookAppID:     strings.TrimSpace(raw.FacebookAppID),
+		FacebookAppSecret: strings.TrimSpace(raw.FacebookAppSecret),
 
-		MCPListenAddr:     optional("MCP_LISTEN_ADDR", "127.0.0.1:8093"),
-		MetricsListenAddr: optional("METRICS_LISTEN_ADDR", "127.0.0.1:9090"),
-		PprofListenAddr:   optional("PPROF_LISTEN_ADDR", "127.0.0.1:6060"),
+		MCPListenAddr:     optional(raw.MCPListenAddr, "127.0.0.1:8093"),
+		MetricsListenAddr: optional(raw.MetricsListenAddr, "127.0.0.1:9090"),
+		PprofListenAddr:   optional(raw.PprofListenAddr, "127.0.0.1:6060"),
 
 		// Named for the wire format rather than the vendor, matching Norviq's
 		// variables so one grep finds every app pointed at the same service.
 		Transcription: TranscriptionConfig{
-			BaseURL:      optional("TRANSCRIBE_PROVIDER_OPENAI_BASEURL", ""),
-			APIKey:       optional("TRANSCRIBE_PROVIDER_OPENAI_APIKEY", ""),
-			Model:        optional("TRANSCRIBE_PROVIDER_OPENAI_MODEL", ""),
-			EnglishModel: optional("TRANSCRIBE_PROVIDER_OPENAI_MODEL_EN", ""),
+			BaseURL:      optional(raw.TranscribeProviderOpenAIBaseURL, ""),
+			APIKey:       optional(raw.TranscribeProviderOpenAIAPIKey, ""),
+			Model:        optional(raw.TranscribeProviderOpenAIModel, ""),
+			EnglishModel: optional(raw.TranscribeProviderOpenAIModelEN, ""),
 		},
 
 		Embedding: EmbeddingConfig{
-			Provider: optional("EMBEDDING_PROVIDER", ""),
-			Model:    optional("EMBEDDING_MODEL", ""),
+			Provider: optional(raw.EmbeddingProvider, ""),
+			Model:    optional(raw.EmbeddingModel, ""),
 		},
-		MCPAllowedOrigins: commaList("MCP_ALLOWED_ORIGINS"),
+		MCPAllowedOrigins: commaList(raw.MCPAllowedOrigins),
 
-		WebAuthnRPID:        optional("WEBAUTHN_RP_ID", ""),
-		WebAuthnDisplayName: optional("WEBAUTHN_RP_DISPLAY_NAME", "Khepri"),
-		WebAuthnRPOrigins:   splitList(os.Getenv("WEBAUTHN_RP_ORIGINS")),
+		WebAuthnRPID:        optional(raw.WebAuthnRPID, ""),
+		WebAuthnDisplayName: optional(raw.WebAuthnRPDisplayName, "Khepri"),
+		WebAuthnRPOrigins:   splitList(raw.WebAuthnRPOrigins),
 
 		Telegram: TelegramConfig{
-			BotToken:      strings.TrimSpace(os.Getenv("TELEGRAM_BOT_TOKEN")),
-			WebhookSecret: strings.TrimSpace(os.Getenv("TELEGRAM_WEBHOOK_SECRET")),
-			BotUsername:   strings.TrimPrefix(strings.TrimSpace(os.Getenv("TELEGRAM_BOT_USERNAME")), "@"),
+			BotToken:      strings.TrimSpace(raw.TelegramBotToken),
+			WebhookSecret: strings.TrimSpace(raw.TelegramWebhookSecret),
+			BotUsername:   strings.TrimPrefix(strings.TrimSpace(raw.TelegramBotUsername), "@"),
 		},
 
 		Push: PushConfig{
-			VAPIDPublicKey:  strings.TrimSpace(os.Getenv("VAPID_PUBLIC_KEY")),
-			VAPIDPrivateKey: strings.TrimSpace(os.Getenv("VAPID_PRIVATE_KEY")),
-			Subject:         strings.TrimSpace(os.Getenv("VAPID_SUBJECT")),
+			VAPIDPublicKey:  strings.TrimSpace(raw.VAPIDPublicKey),
+			VAPIDPrivateKey: strings.TrimSpace(raw.VAPIDPrivateKey),
+			Subject:         strings.TrimSpace(raw.VAPIDSubject),
 		},
 
 		APNs: APNsConfig{
-			KeyID:  strings.TrimSpace(os.Getenv("APNS_KEY_ID")),
-			TeamID: strings.TrimSpace(os.Getenv("APNS_TEAM_ID")),
+			KeyID:  strings.TrimSpace(raw.APNsKeyID),
+			TeamID: strings.TrimSpace(raw.APNsTeamID),
 			// A .env file cannot hold the .p8's newlines, so the escaped form is
 			// accepted too.
-			PrivateKey: strings.ReplaceAll(strings.TrimSpace(os.Getenv("APNS_PRIVATE_KEY")), `\n`, "\n"),
-			Topics:     splitList(os.Getenv("APNS_TOPICS")),
+			PrivateKey: strings.ReplaceAll(strings.TrimSpace(raw.APNsPrivateKey), `\n`, "\n"),
+			Topics:     splitList(raw.APNsTopics),
 		},
 
 		AI: AIConfig{
-			Chain:     providerChain("AI_PROVIDER_CHAIN"),
-			FreeChain: providerChain("AI_PROVIDER_CHAIN_FREE"),
+			Chain:     providerChain(raw.AIProviderChain),
+			FreeChain: providerChain(raw.AIProviderChainFree),
 
 			// Both default to empty, meaning "whatever model the provider that
 			// answers is configured with". A concrete default here would name a
 			// model from one vendor and fail against every other.
-			Model:     optional("AI_MODEL", ""),
-			FastModel: optional("AI_FAST_MODEL", ""),
+			Model:     optional(raw.AIModel, ""),
+			FastModel: optional(raw.AIFastModel, ""),
 
-			GeminiAPIKey: os.Getenv("GEMINI_API_KEY"),
-			GeminiModel:  optional("GEMINI_MODEL", "gemini-2.5-pro"),
+			GeminiAPIKey: raw.GeminiAPIKey,
+			GeminiModel:  optional(raw.GeminiModel, "gemini-2.5-pro"),
 
-			UploadProvider: optional("AI_UPLOAD_PROVIDER", "gemini"),
+			UploadProvider: optional(raw.AIUploadProvider, "gemini"),
 
 			Anthropic: AnthropicConfig{
-				APIKey:   strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
-				Model:    optional("ANTHROPIC_MODEL", "claude-haiku-5-5"),
-				Effort:   optional("ANTHROPIC_EFFORT", ""),
-				Thinking: optional("ANTHROPIC_THINKING", "adaptive"),
-				Scope:    optional("ANTHROPIC_SCOPE", "all"),
+				APIKey:   strings.TrimSpace(raw.AnthropicAPIKey),
+				Model:    optional(raw.AnthropicModel, "claude-haiku-5-5"),
+				Effort:   optional(raw.AnthropicEffort, ""),
+				Thinking: optional(raw.AnthropicThinking, "adaptive"),
+				Scope:    optional(raw.AnthropicScope, "all"),
 			},
 
 			OpenRouter: OpenAICompatConfig{
-				APIKey:  os.Getenv("OPENROUTER_API_KEY"),
-				BaseURL: optional("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
-				Model:   optional("OPENROUTER_MODEL", "anthropic/claude-sonnet-4.5"),
+				APIKey:  raw.OpenRouterAPIKey,
+				BaseURL: optional(raw.OpenRouterBaseURL, "https://openrouter.ai/api/v1"),
+				Model:   optional(raw.OpenRouterModel, "anthropic/claude-sonnet-4.5"),
 			},
 			NVIDIA: OpenAICompatConfig{
-				APIKey:  os.Getenv("NVIDIA_API_KEY"),
-				BaseURL: optional("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1"),
-				Model:   optional("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"),
+				APIKey:  raw.NVIDIAAPIKey,
+				BaseURL: optional(raw.NVIDIABaseURL, "https://integrate.api.nvidia.com/v1"),
+				Model:   optional(raw.NVIDIAModel, "meta/llama-3.3-70b-instruct"),
 			},
 			XAI: OpenAICompatConfig{
-				APIKey:  os.Getenv("XAI_API_KEY"),
-				BaseURL: optional("XAI_BASE_URL", "https://api.x.ai/v1"),
-				Model:   optional("XAI_MODEL", "grok-4.5"),
+				APIKey:  raw.XAIAPIKey,
+				BaseURL: optional(raw.XAIBaseURL, "https://api.x.ai/v1"),
+				Model:   optional(raw.XAIModel, "grok-4.5"),
 			},
 			Hermes: OpenAICompatConfig{
-				APIKey: os.Getenv("HERMES_API_KEY"),
+				APIKey: raw.HermesAPIKey,
 				// No default: Hermes is self-hosted and has no public address.
-				BaseURL: os.Getenv("HERMES_BASE_URL"),
-				Model:   optional("HERMES_MODEL", "hermes-3"),
+				BaseURL: raw.HermesBaseURL,
+				Model:   optional(raw.HermesModel, "hermes-3"),
 			},
 
-			OpenRouterSiteURL:  os.Getenv("OPENROUTER_SITE_URL"),
-			OpenRouterSiteName: optional("OPENROUTER_SITE_NAME", "Khepri"),
+			OpenRouterSiteURL:  raw.OpenRouterSiteURL,
+			OpenRouterSiteName: optional(raw.OpenRouterSiteName, "Khepri"),
 
-			OpenRouterFreeAPIKey: strings.TrimSpace(os.Getenv("OPENROUTER_FREE_API_KEY")),
+			OpenRouterFreeAPIKey: strings.TrimSpace(raw.OpenRouterFreeAPIKey),
 		},
 
 		Storage: StorageConfig{
-			Endpoint:  optional("STORAGE_ENDPOINT", "http://localhost:9000"),
-			Region:    optional("STORAGE_REGION", "us-east-1"),
-			Bucket:    optional("STORAGE_BUCKET", "north-media"),
-			AccessKey: os.Getenv("STORAGE_ACCESS_KEY"),
-			SecretKey: os.Getenv("STORAGE_SECRET_KEY"),
+			Endpoint:  optional(raw.StorageEndpoint, "http://localhost:9000"),
+			Region:    optional(raw.StorageRegion, "us-east-1"),
+			Bucket:    optional(raw.StorageBucket, "north-media"),
+			AccessKey: raw.StorageAccessKey,
+			SecretKey: raw.StorageSecretKey,
 		},
 
 		PostHog: PostHogConfig{
-			APIKey: os.Getenv("POSTHOG_API_KEY"),
-			Host:   optional("POSTHOG_HOST", "https://us.i.posthog.com"),
+			APIKey: raw.PostHogAPIKey,
+			Host:   optional(raw.PostHogHost, "https://us.i.posthog.com"),
 		},
 	}
 
-	port, err := intValue("PORT", 8090)
+	port, err := intValue("PORT", raw.Port, 8090)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.Port = port
 
-	mcpRate, err := intValue("MCP_REQUESTS_PER_MINUTE", 0)
+	mcpRate, err := intValue("MCP_REQUESTS_PER_MINUTE", raw.MCPRequestsPerMinute, 0)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -788,13 +792,13 @@ func Load() (*Config, error) {
 	// Zero means the auth package's own default, the same contract
 	// MCP_REQUESTS_PER_MINUTE has: the number belongs beside the code that
 	// enforces it, not here.
-	authEmailRate, err := intValue("AUTH_ATTEMPTS_PER_EMAIL_PER_MINUTE", 0)
+	authEmailRate, err := intValue("AUTH_ATTEMPTS_PER_EMAIL_PER_MINUTE", raw.AuthAttemptsPerEmailPerMinute, 0)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.AuthAttemptsPerEmailPerMinute = authEmailRate
 
-	authAddressRate, err := intValue("AUTH_ATTEMPTS_PER_IP_PER_MINUTE", 0)
+	authAddressRate, err := intValue("AUTH_ATTEMPTS_PER_IP_PER_MINUTE", raw.AuthAttemptsPerIPPerMinute, 0)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -803,13 +807,13 @@ func Load() (*Config, error) {
 	// A malformed CIDR is a boot failure rather than a warning. Silently
 	// believing nobody would leave every limiter keyed on the ingress address,
 	// which is the exact failure this setting exists to prevent.
-	trusted, err := middleware.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	trusted, err := middleware.ParseTrustedProxies(raw.TrustedProxies)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.TrustedProxies = trusted
 
-	operators, err := parseOperators(os.Getenv("OPERATOR_USER_IDS"))
+	operators, err := parseOperators(raw.OperatorUserIDs)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -858,7 +862,7 @@ func Load() (*Config, error) {
 		// that cheap.
 		{"QUOTA_PRO_ACCOUNT_EXPORTS_PER_HOUR", 10, &cfg.QuotaPro.AccountExports},
 	} {
-		v, quotaErr := intValue(q.key, q.def)
+		v, quotaErr := intValue(q.key, vars[q.key], q.def)
 		if quotaErr != nil {
 			problems = append(problems, quotaErr.Error())
 			continue
@@ -873,7 +877,7 @@ func Load() (*Config, error) {
 	// 1024 is the width of the vector column. A model of another width needs a
 	// migration, so a mismatch is refused at startup rather than at the first
 	// insert of somebody's reindex.
-	dims, err := intValue("EMBEDDING_DIMENSIONS", 1024)
+	dims, err := intValue("EMBEDDING_DIMENSIONS", raw.EmbeddingDimensions, 1024)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -889,48 +893,48 @@ func Load() (*Config, error) {
 	// Somebody who set this variable meant to turn encryption on, and booting
 	// anyway is the failure mode where credentials get written in the clear.
 	// The error names the shape and never the value.
-	keys, err := secret.ParseKeys(os.Getenv("ENCRYPTION_KEY"))
+	keys, err := secret.ParseKeys(raw.EncryptionKey)
 	if err != nil {
 		problems = append(problems, "ENCRYPTION_KEY is invalid: "+err.Error())
 	}
 	cfg.Encryption.Keys = keys
 
-	lifetime, err := durationValue("SESSION_LIFETIME", 30*24*time.Hour)
+	lifetime, err := durationValue("SESSION_LIFETIME", raw.SessionLifetime, 30*24*time.Hour)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.SessionLifetime = lifetime
 
-	pathStyle, err := boolValue("STORAGE_USE_PATH_STYLE", true)
+	pathStyle, err := boolValue("STORAGE_USE_PATH_STYLE", raw.StorageUsePathStyle, true)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.Storage.UsePathStyle = pathStyle
 
-	autoMigrate, err := boolValue("AUTO_MIGRATE", true)
+	autoMigrate, err := boolValue("AUTO_MIGRATE", raw.AutoMigrate, true)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.AutoMigrate = autoMigrate
 
-	firstWeek, err := boolValue("FIRST_WEEK_ENABLED", false)
+	firstWeek, err := boolValue("FIRST_WEEK_ENABLED", raw.FirstWeekEnabled, false)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.FirstWeekEnabled = firstWeek
 
-	aiConsentRequired, err := boolValue("AI_CONSENT_REQUIRED", false)
+	aiConsentRequired, err := boolValue("AI_CONSENT_REQUIRED", raw.AIConsentRequired, false)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.AI.ConsentRequired = aiConsentRequired
 
-	anthropicFirst, err := boolValue("ANTHROPIC_FIRST", false)
+	anthropicFirst, err := boolValue("ANTHROPIC_FIRST", raw.AnthropicFirst, false)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
 	cfg.AI.Anthropic.First = anthropicFirst
-	webSearchMaxUses, err := intValue("ANTHROPIC_WEB_SEARCH_MAX_USES", 0)
+	webSearchMaxUses, err := intValue("ANTHROPIC_WEB_SEARCH_MAX_USES", raw.AnthropicWebSearchMaxUses, 0)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -939,7 +943,7 @@ func Load() (*Config, error) {
 
 	// 587 is the submission port, upgraded with STARTTLS. 465 is implicit TLS
 	// and the mailer dials it encrypted; anything else is treated as 587-like.
-	smtpPort, err := intValue("SMTP_PORT", 587)
+	smtpPort, err := intValue("SMTP_PORT", raw.SMTPPort, 587)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
@@ -998,7 +1002,7 @@ func Load() (*Config, error) {
 	// who wrote a chain gets the chain they wrote — silently extending an
 	// explicit list would send requests to a provider they did not name.
 	if len(cfg.AI.Chain) == 0 {
-		cfg.AI.Chain = append([]string{optional("AI_PROVIDER", "gemini")}, freeFloor...)
+		cfg.AI.Chain = append([]string{optional(raw.AIProvider, "gemini")}, freeFloor...)
 	}
 	if len(cfg.AI.FreeChain) == 0 {
 		cfg.AI.FreeChain = append([]string{}, freeFloor...)
@@ -1273,8 +1277,11 @@ func findCompatible(specs []providers.Compatible, name string) (providers.Compat
 	return providers.Compatible{}, false
 }
 
-func optional(key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+// optional and the parsers below take the text of a variable, already read
+// by readEnviron, and treat a blank one as absent. The ones that can fail take
+// the variable's name as well, so the error can say which to fix.
+func optional(raw, fallback string) string {
+	if v := strings.TrimSpace(raw); v != "" {
 		return v
 	}
 	return fallback
@@ -1409,15 +1416,15 @@ func parseChainEntry(entry string) (base, model string) {
 	return strings.TrimSpace(base), strings.TrimSpace(model)
 }
 
-// providerChain reads a comma-separated preference list, discarding blanks so
+// providerChain parses a comma-separated preference list, discarding blanks so
 // a trailing comma or a padded value is not treated as a provider named "".
-func providerChain(key string) []string {
-	return commaList(key)
+func providerChain(raw string) []string {
+	return commaList(raw)
 }
 
-// commaList reads a comma-separated setting, discarding blanks.
-func commaList(key string) []string {
-	raw := strings.TrimSpace(os.Getenv(key))
+// commaList parses a comma-separated setting, discarding blanks.
+func commaList(raw string) []string {
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil
 	}
@@ -1432,8 +1439,8 @@ func commaList(key string) []string {
 	return chain
 }
 
-func intValue(key string, fallback int) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
+func intValue(key, raw string, fallback int) (int, error) {
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return fallback, nil
 	}
@@ -1444,8 +1451,8 @@ func intValue(key string, fallback int) (int, error) {
 	return v, nil
 }
 
-func boolValue(key string, fallback bool) (bool, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
+func boolValue(key, raw string, fallback bool) (bool, error) {
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return fallback, nil
 	}
@@ -1456,8 +1463,8 @@ func boolValue(key string, fallback bool) (bool, error) {
 	return v, nil
 }
 
-func durationValue(key string, fallback time.Duration) (time.Duration, error) {
-	raw := strings.TrimSpace(os.Getenv(key))
+func durationValue(key, raw string, fallback time.Duration) (time.Duration, error) {
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return fallback, nil
 	}

@@ -9,6 +9,7 @@ tool (
 
 require (
 	github.com/FACorreiaa/go-utils v1.2.0
+	github.com/Netflix/go-env v0.1.2
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/aws/aws-sdk-go-v2 v1.48.2
