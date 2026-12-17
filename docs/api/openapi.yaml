@@ -14046,6 +14046,9 @@ components:
           description: The setup for each client, in the order offered, with a placeholder where the key goes.
           items:
             $ref: '#/components/schemas/ConnectionSetup'
+        museMessage:
+          type: string
+          description: What to send Muse, or any agent with a secure credential prompt, so it creates the connector itself. Never contains a key; the agent asks for one through its credential prompt. English in every locale. Optional so a client can meet a server that predates it.
     CreateConnectionRequest:
       type: object
       required: [name, kind]

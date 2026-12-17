@@ -207,3 +207,46 @@ func TestTheSetupPromptDoesNotHardWrapItsParagraphs(t *testing.T) {
 		}
 	}
 }
+
+// The Muse message is sent to an agent in a chat, so it must never hold a
+// credential, real or placeholder. It tells the agent where the key comes from
+// instead: its own secure credential prompt.
+func TestMuseMessageNamesKhepriAndCarriesNoKey(t *testing.T) {
+	svc := connections.NewService(nil, nil, "https://north.example.com/")
+	msg := svc.MuseMessage()
+
+	for _, want := range []string{
+		"https://north.example.com/mcp",
+		"custom connector named Khepri",
+		"streamable HTTP",
+		`"Authorization: Bearer <key>"`,
+		"secure credential prompt",
+		"list its tools",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("the Muse message does not mention %q:\n%s", want, msg)
+		}
+	}
+	for _, never := range []string{"nk_", connections.PlaceholderToken, "north\""} {
+		if strings.Contains(msg, never) {
+			t.Errorf("the Muse message contains %q:\n%s", never, msg)
+		}
+	}
+	if strings.Contains(msg, "\n") {
+		t.Errorf("the Muse message is one paragraph, pasted as is:\n%s", msg)
+	}
+	if svc.MuseMessage() != msg || !strings.Contains(msg, svc.ConnectorURL()) {
+		t.Error("the Muse message must name the same URL the settings page shows")
+	}
+}
+
+// The agent-facing prompt names the product, not the repository.
+func TestTheSetupPromptNamesKhepri(t *testing.T) {
+	setup := instructions(t, connections.ClientOther)
+	if !strings.Contains(setup.Prompt, `called "Khepri"`) {
+		t.Errorf("the prompt does not name the server Khepri:\n%s", setup.Prompt)
+	}
+	if strings.Contains(setup.Prompt, `called "north"`) {
+		t.Errorf("the prompt still calls the server north:\n%s", setup.Prompt)
+	}
+}

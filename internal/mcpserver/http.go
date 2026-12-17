@@ -213,7 +213,7 @@ func Endpoint(cfg Config) http.Handler {
 	}
 
 	streamable := mcp.NewStreamableHTTPHandler(func(req *http.Request) *mcp.Server {
-		s := mcp.NewServer(&mcp.Implementation{Name: "north", Version: version}, nil)
+		s := mcp.NewServer(&mcp.Implementation{Name: "Khepri", Version: version}, nil)
 
 		user, ok := userFrom(req.Context())
 		if !ok {

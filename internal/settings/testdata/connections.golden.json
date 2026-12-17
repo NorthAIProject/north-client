@@ -27,5 +27,6 @@
       "safe": "{…}",
       "safeNote": "Keeps the key out of the file."
     }
-  ]
+  ],
+  "museMessage": "Create a custom connector named Khepri. It is a remote MCP server using streamable HTTP at https://kheprios.com/mcp. …"
 }
