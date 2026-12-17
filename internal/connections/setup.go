@@ -194,7 +194,7 @@ func setupPrompt(url, token string) string {
 	// The transport block keeps its own lines, because the alignment there is
 	// the point.
 	return strings.Join([]string{
-		`Add an MCP server called "north" to your own configuration, then confirm it works.`,
+		`Add an MCP server called "Khepri" to your own configuration, then confirm it works.`,
 		``,
 		`  Transport: streamable HTTP`,
 		`  URL:       ` + url,
@@ -206,4 +206,29 @@ func setupPrompt(url, token string) string {
 		``,
 		`Once connected: every call acts as one account — mine. Ask before writing, and when you use a passage from search_documents, quote the ref it gave you rather than inventing one.`,
 	}, "\n")
+}
+
+// MuseMessage is what a person sends Muse, or any agent with a secure
+// credential prompt, so it builds a connector to Khepri itself.
+//
+// Deliberately carries no credential, real or placeholder: the agent asks for
+// the key through its own credential prompt, which is the only place a key is
+// safe to paste. That is also why it is a method on Service rather than a
+// field on Setup, which always carries a token.
+//
+// English in every locale, like Setup.Prompt: the agent is its reader.
+func (s *Service) MuseMessage() string {
+	return museMessage(s.ConnectorURL())
+}
+
+// museMessage is the shared connector template, word for word, with only the
+// app name and the URL filled in. Keep it in step with the copies in the web
+// and iOS apps.
+func museMessage(url string) string {
+	return strings.Join([]string{
+		"Create a custom connector named Khepri. It is a remote MCP server using streamable HTTP at " + url + ".",
+		`It needs the header "Authorization: Bearer <key>".`,
+		"Ask me for the key through your secure credential prompt, not in this chat.",
+		"Then list its tools to check that it works.",
+	}, " ")
 }

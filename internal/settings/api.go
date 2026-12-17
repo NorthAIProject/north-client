@@ -469,6 +469,10 @@ type ConnectionList struct {
 	// them, with a placeholder where the key goes: what connecting involves,
 	// before a credential exists.
 	Previews []ConnectionSetup `json:"previews"`
+	// MuseMessage is the text a person sends Muse, or any agent with a secure
+	// credential prompt, so it creates the connector itself. It never holds a
+	// key: the agent asks for one through its own credential prompt.
+	MuseMessage string `json:"museMessage,omitempty"`
 }
 
 type CreateConnectionRequest struct {
@@ -529,6 +533,7 @@ func (a *API) listConnections(c *echo.Context) error {
 		Connections:  make([]Connection, 0, len(list)),
 		ConnectorURL: a.h.connections.ConnectorURL(),
 		Previews:     make([]ConnectionSetup, 0, len(connections.ClientKinds)),
+		MuseMessage:  a.h.connections.MuseMessage(),
 	}
 	for _, conn := range list {
 		out.Connections = append(out.Connections, projectConnection(conn))

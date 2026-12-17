@@ -58,6 +58,7 @@ func TestSettingsShapes(t *testing.T) {
 			URL: "https://kheprios.com/mcp", Kind: "claude_code", KindLabel: "Claude Code", ConfigLabel: "Terminal", ConfigLang: "sh", Config: "claude mcp add khepri …",
 			SafeLabel: ".mcp.json", SafeLang: "json", Safe: "{…}", SafeNote: "Keeps the key out of the file.", Export: "export KHEPRI_TOKEN=…", Prompt: "Connect to Khepri…",
 		}},
+		MuseMessage: "Create a custom connector named Khepri. It is a remote MCP server using streamable HTTP at https://kheprios.com/mcp. …",
 	})
 	apitest.AssertGolden(t, "connection-created.golden.json", CreatedConnection{
 		Connection: Connection{ID: id, Name: "Laptop", Kind: "claude_code", KindLabel: "Claude Code", TokenPrefix: "nk_live_ab12", CreatedAt: contractAt},
