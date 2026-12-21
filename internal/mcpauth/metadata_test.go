@@ -15,7 +15,7 @@ func TestTheDiscoveryDocuments(t *testing.T) {
 	svc := mcpauth.NewService(nil, nil, "https://north.test/")
 
 	t.Run("the protected resource points at this deployment", func(t *testing.T) {
-		doc := svc.ProtectedResource()
+		doc := svc.ProtectedResource("north.test")
 
 		if doc.Resource != "https://north.test/mcp" {
 			t.Errorf("resource is %q, want the /mcp endpoint", doc.Resource)
@@ -30,7 +30,7 @@ func TestTheDiscoveryDocuments(t *testing.T) {
 	})
 
 	t.Run("the authorization server advertises S256 and nothing else", func(t *testing.T) {
-		doc := svc.AuthorizationServer()
+		doc := svc.AuthorizationServer("north.test")
 
 		// Absence is half of refusing "plain": a client picks from this list,
 		// so a method missing from it is a method never selected.
@@ -88,8 +88,8 @@ func TestTheDiscoveryDocuments(t *testing.T) {
 
 	t.Run("both documents are valid json", func(t *testing.T) {
 		for name, doc := range map[string]any{
-			"protected resource":   svc.ProtectedResource(),
-			"authorization server": svc.AuthorizationServer(),
+			"protected resource":   svc.ProtectedResource("north.test"),
+			"authorization server": svc.AuthorizationServer("north.test"),
 		} {
 			encoded, err := json.Marshal(doc)
 			if err != nil {

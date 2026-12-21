@@ -51,6 +51,10 @@ type Service struct {
 	// attacker-controlled, and these instructions carry a live credential — the
 	// one combination that must never be pointed somewhere else.
 	baseURL string
+
+	// connectorURL is what ConnectorURL advertises when set (MCP_CONNECTOR_URL);
+	// empty means baseURL + "/mcp".
+	connectorURL string
 }
 
 // Repository is the persistence Service needs. Service names it rather than
@@ -70,6 +74,14 @@ type Repository interface {
 
 func NewService(repo Repository, users UserLoader, baseURL string) *Service {
 	return &Service{repo: repo, users: users, baseURL: strings.TrimRight(baseURL, "/")}
+}
+
+// WithConnectorURL sets the MCP URL people are told to paste, from
+// configuration (MCP_CONNECTOR_URL, which config.Load checks is /mcp at an
+// allow-listed public origin). Empty keeps baseURL + "/mcp".
+func (s *Service) WithConnectorURL(connectorURL string) *Service {
+	s.connectorURL = strings.TrimSpace(connectorURL)
+	return s
 }
 
 // Issue creates a connection and returns its token, once.
@@ -153,8 +165,19 @@ func (s *Service) Authenticate(ctx context.Context, token string) (users.User, e
 // existed carries; what empty means is the MCP surface's decision, not this
 // package's, and duplicating that judgement here would give it two homes.
 func (s *Service) AuthenticateScoped(ctx context.Context, token string) (users.User, string, error) {
+	user, scope, _, err := s.AuthenticateBound(ctx, token)
+	return user, scope, err
+}
+
+// AuthenticateBound is AuthenticateScoped, and also reports the RFC 8707
+// resource the token's grant was issued for.
+//
+// It satisfies mcpserver.BoundAuthenticator. The resource is returned as
+// stored, empty for a token pasted from the settings page; whether it matches
+// the endpoint the token was presented at is the MCP surface's decision.
+func (s *Service) AuthenticateBound(ctx context.Context, token string) (users.User, string, string, error) {
 	if !strings.HasPrefix(token, tokenPrefix) {
-		return users.User{}, "", apperr.ErrUnauthenticated
+		return users.User{}, "", "", apperr.ErrUnauthenticated
 	}
 
 	// The lookup is by SHA-256 of the whole token, so the comparison happens
@@ -165,14 +188,14 @@ func (s *Service) AuthenticateScoped(ctx context.Context, token string) (users.U
 	conn, err := s.repo.ByTokenHash(ctx, sum[:])
 	if err != nil {
 		if apperr.Is(err, apperr.ErrNotFound) {
-			return users.User{}, "", apperr.ErrUnauthenticated
+			return users.User{}, "", "", apperr.ErrUnauthenticated
 		}
-		return users.User{}, "", err
+		return users.User{}, "", "", err
 	}
 
 	user, err := s.users.ByID(ctx, conn.UserID)
 	if err != nil {
-		return users.User{}, "", apperr.Wrap(err, "load user for agent connection")
+		return users.User{}, "", "", apperr.Wrap(err, "load user for agent connection")
 	}
 
 	// Best-effort: a failed touch must not fail the request it is describing.
@@ -180,15 +203,21 @@ func (s *Service) AuthenticateScoped(ctx context.Context, token string) (users.U
 	// worth refusing an otherwise valid call over.
 	_ = s.repo.Touch(ctx, conn.ID)
 
-	return user, conn.Scopes, nil
+	return user, conn.Scopes, conn.Resource, nil
 }
 
 // ConnectorURL is the one value a person pastes into their agent.
 //
 // The same string the MCP endpoint is served at, which is also the string the
-// OAuth discovery documents describe. One source for it, so the settings page
-// cannot show a URL the discovery documents disagree with.
+// OAuth discovery documents describe at that host. One source for it, so the
+// settings page and the setup instructions cannot disagree with discovery.
+//
+// Configured on its own (WithConnectorURL) rather than always derived from
+// baseURL, so that moving BASE_URL does not silently move what people paste.
 func (s *Service) ConnectorURL() string {
+	if s.connectorURL != "" {
+		return s.connectorURL
+	}
 	return strings.TrimSuffix(s.baseURL, "/") + "/mcp"
 }
 
