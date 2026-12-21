@@ -210,3 +210,27 @@ func TestRecordsUseTheAdjustedMax(t *testing.T) {
 		t.Fatalf("records = %+v, want none: 20 kg x 8 is the first countable set", recs)
 	}
 }
+
+// The best estimated max and its trend read the same formula as records: reps
+// in reserve are credited and sets past twelve reps give no estimate.
+func TestByExerciseMeasuresByTheAdjustedMax(t *testing.T) {
+	t.Parallel()
+	two := 2
+	reserve := set("Squat", 1, 100, 5)
+	reserve.RIR = &two
+	ex := lift.ByExercise([]lift.Set{reserve, set("Squat", 2, 90, 20)})
+	if len(ex) != 1 || ex[0].Sets != 2 || ex[0].BestE1RM != 123.3 {
+		t.Fatalf("squat = %+v, want both sets and 123.3 (100 kg for 5 with 2 left)", ex)
+	}
+	if len(ex[0].Trend) != 1 || ex[0].Trend[0].Value != 123.3 {
+		t.Errorf("trend = %+v, want only the day that gives an estimate", ex[0].Trend)
+	}
+
+	high := lift.ByExercise([]lift.Set{set("Calf raise", 1, 60, 20)})
+	if high[0].BestE1RM != 0 || len(high[0].Trend) != 0 || high[0].BestWeightKg != 60 {
+		t.Errorf("calf raise = %+v, want a best weight and no estimate", high[0])
+	}
+	if s := lift.Summary([]lift.Set{set("Calf raise", 1, 60, 20)}, nil); strings.Contains(s, "1RM") {
+		t.Errorf("summary states an estimate nobody has: %q", s)
+	}
+}

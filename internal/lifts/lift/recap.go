@@ -20,9 +20,11 @@ type RecapExercise struct {
 	VolumeKg float64
 	// Best is the heaviest set in English, "22.5 kg × 8", for the coach and the
 	// API. A person reads BestIn.
-	Best           string
-	BestWeightKg   float64
-	BestReps       int
+	Best         string
+	BestWeightKg float64
+	BestReps     int
+	// E1RM and PreviousE1RM are adjusted maxes (see AdjustedE1RM); 0 when no
+	// set gives an estimate. HasPrevious is true when both sessions do.
 	E1RM           float64
 	PreviousE1RM   float64
 	Change         float64
@@ -70,7 +72,7 @@ func BuildRecap(duration time.Duration, calories float64, prescribed int, curren
 		row := summarise(sets, earlier)
 		out.VolumeKg += row.VolumeKg
 		out.Exercises = append(out.Exercises, row)
-		if row.HasPrevious {
+		if row.HasPrevious || row.PreviousVolume > 0 {
 			out.HasComparison = true
 		}
 	}
@@ -104,8 +106,9 @@ func summarise(sets, earlier []Set) RecapExercise {
 	if haveBest {
 		row.BestWeightKg, row.BestReps = best.WeightKg, best.Reps
 		row.Best = row.BestIn(i18n.DefaultLocale)
-		row.E1RM = util.RoundHalfUpToScale(best.E1RM(), 1)
 	}
+	e1rm, haveE1RM := AdjustedE1RM(best)
+	row.E1RM = util.RoundHalfUpToScale(e1rm, 1)
 	prev := LastWorkout(filterKey(earlier, sets[0].Key()))
 	if len(prev) == 0 {
 		return row
@@ -114,16 +117,13 @@ func summarise(sets, earlier []Set) RecapExercise {
 	var havePrev bool
 	for _, s := range prev {
 		row.PreviousVolume += s.Volume()
-		if s.WeightKg <= 0 {
-			continue
-		}
-		if !havePrev || s.E1RM() > prevBest {
-			prevBest = s.E1RM()
+		if v, ok := AdjustedE1RM(s); ok {
+			prevBest = math.Max(prevBest, v)
 			havePrev = true
 		}
 	}
 	row.PreviousVolume = util.RoundHalfUpToScale(row.PreviousVolume, 1)
-	if havePrev && haveBest {
+	if havePrev && haveE1RM {
 		row.HasPrevious = true
 		row.PreviousE1RM = util.RoundHalfUpToScale(prevBest, 1)
 		row.Change = util.RoundHalfUpToScale(row.E1RM-row.PreviousE1RM, 1)
@@ -140,18 +140,24 @@ func (e RecapExercise) BestIn(tag string) string {
 	return bestLabel(tag, e.BestWeightKg, e.BestReps)
 }
 
-// heaviestSet is the set with the highest estimated max, the first of equals.
-// Bodyweight sets have no load to compare and are skipped; false when none
-// is left.
+// heaviestSet is the set with the highest adjusted max, the first of equals.
+// When every set is past the reps an estimate is made from, it is the highest
+// by plain Epley, so the row still names a best set. Bodyweight sets have no
+// load to compare and are skipped; false when none is left.
 func heaviestSet(sets []Set) (Set, bool) {
 	var best Set
-	var found bool
+	var bestValue float64
+	var found, bestAdjusted bool
 	for _, s := range sets {
 		if s.WeightKg <= 0 {
 			continue
 		}
-		if !found || s.E1RM() > best.E1RM() {
-			best, found = s, true
+		value, adjusted := AdjustedE1RM(s)
+		if !adjusted {
+			value = s.E1RM()
+		}
+		if !found || (adjusted && !bestAdjusted) || (adjusted == bestAdjusted && value > bestValue) {
+			best, bestValue, bestAdjusted, found = s, value, adjusted, true
 		}
 	}
 	return best, found

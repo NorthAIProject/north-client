@@ -43,7 +43,7 @@ func buildLiftingView(ctx context.Context, st lifts.Stats) insightview.LiftingVi
 			break
 		}
 		row := insightview.LiftExerciseRow{
-			Name: e.Name, Sets: e.Sets, Best: formatKg(ctx, e.BestWeightKg), E1RM: formatKg(ctx, e.BestE1RM), Volume: formatKg(ctx, e.VolumeKg),
+			Name: e.Name, Sets: e.Sets, Best: formatKg(ctx, e.BestWeightKg), E1RM: estimatedMax(ctx, e.BestE1RM), Volume: formatKg(ctx, e.VolumeKg),
 		}
 		if n := len(e.Trend); n > 1 {
 			row.Change = util.RoundHalfUpToScale(e.Trend[n-1].Value-e.Trend[0].Value, 1)
@@ -83,6 +83,15 @@ func workoutCount(st lifts.Stats) int {
 		seen[key] = true
 	}
 	return len(seen)
+}
+
+// estimatedMax is an exercise's estimated max, or a dash when none of its
+// sets gives one: bodyweight, or every set past twelve reps.
+func estimatedMax(ctx context.Context, v float64) string {
+	if v <= 0 {
+		return "—"
+	}
+	return formatKg(ctx, v)
 }
 
 func formatKg(ctx context.Context, v float64) string {

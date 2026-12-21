@@ -321,8 +321,11 @@ func logLiftSet(svc *lifts.Service, userSvc *users.Service) Capability {
 			if !last.Counts() {
 				return fmt.Sprintf("Logged %d warm-up set(s) of %s: %.1f kg × %d.", count, last.ExerciseName, last.WeightKg, last.Reps), nil
 			}
-			return fmt.Sprintf("Logged %d set(s) of %s: %.1f kg × %d (est. 1RM %.1f kg).",
-				count, last.ExerciseName, last.WeightKg, last.Reps, util.RoundHalfUpToScale(last.E1RM(), 1)), nil
+			logged := fmt.Sprintf("Logged %d set(s) of %s: %.1f kg × %d", count, last.ExerciseName, last.WeightKg, last.Reps)
+			if e1rm, ok := lift.AdjustedE1RM(last); ok {
+				return fmt.Sprintf("%s (est. 1RM %.1f kg).", logged, util.RoundHalfUpToScale(e1rm, 1)), nil
+			}
+			return logged + ".", nil
 		},
 	}
 }
@@ -365,8 +368,11 @@ func getLiftStats(svc *lifts.Service, userSvc *users.Service) Capability {
 			fmt.Fprintf(&b, "%d workouts, %d sets, %.0f kg volume (window before: %.0f kg).",
 				lift.Workouts(st.Sets), len(st.Sets), st.VolumeKg(), st.PriorVolumeKg)
 			for _, e := range st.Exercises {
-				fmt.Fprintf(&b, "\n%s: %d sets, best %.1f kg, est. 1RM %.1f kg, last %s.",
-					e.Name, e.Sets, e.BestWeightKg, e.BestE1RM, e.LastOn.In(user.Location()).Format("Jan 2"))
+				fmt.Fprintf(&b, "\n%s: %d sets, best %.1f kg", e.Name, e.Sets, e.BestWeightKg)
+				if e.BestE1RM > 0 {
+					fmt.Fprintf(&b, ", est. 1RM %.1f kg", e.BestE1RM)
+				}
+				fmt.Fprintf(&b, ", last %s.", e.LastOn.In(user.Location()).Format("Jan 2"))
 			}
 			for _, r := range st.Records {
 				fmt.Fprintf(&b, "\nRecord %s: %s %.1f kg × %d (est. %.1f kg, was %.1f).",

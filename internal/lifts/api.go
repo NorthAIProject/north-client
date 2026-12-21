@@ -358,9 +358,13 @@ func ProjectRecap(rc lift.Recap) LiftRecapView {
 	}
 	for _, e := range rc.Exercises {
 		row := LiftRecapExercise{Name: e.Name, Sets: e.Sets, VolumeKg: e.VolumeKg, Best: e.Best, E1RMKg: e.E1RM}
+		if e.PreviousVolume > 0 {
+			prevVolume := e.PreviousVolume
+			row.PreviousVolumeKg = &prevVolume
+		}
 		if e.HasPrevious {
-			prevVolume, prevE1RM, change := e.PreviousVolume, e.PreviousE1RM, e.Change
-			row.PreviousVolumeKg, row.PreviousE1RMKg, row.ChangeE1RMKg = &prevVolume, &prevE1RM, &change
+			prevE1RM, change := e.PreviousE1RM, e.Change
+			row.PreviousE1RMKg, row.ChangeE1RMKg = &prevE1RM, &change
 		}
 		out.Exercises = append(out.Exercises, row)
 	}

@@ -120,3 +120,31 @@ func TestRecapBestInTheReadersDecimalMark(t *testing.T) {
 		t.Fatalf("BestIn(es) = %q", got)
 	}
 }
+
+// A lift done only past twelve reps has a best set and a volume to compare,
+// but no estimated max and so no change in one.
+func TestRecapOfHighRepSetsComparesVolumeOnly(t *testing.T) {
+	t.Parallel()
+	rc := lift.BuildRecap(0, 0, 0, []lift.Set{set("Calf raise", 8, 60, 20)}, []lift.Set{set("Calf raise", 1, 50, 20)})
+	row := rc.Exercises[0]
+	if row.BestReps != 20 || row.E1RM != 0 || row.HasPrevious || row.Change != 0 {
+		t.Errorf("row = %+v, want a best set, no estimate and no change", row)
+	}
+	if row.PreviousVolume != 1000 || !rc.HasComparison {
+		t.Errorf("previous volume = %v, comparison = %v, want 1000 and true", row.PreviousVolume, rc.HasComparison)
+	}
+}
+
+// The best set is one an estimate can be made from when there is one, and
+// reps in reserve count toward the change since last time.
+func TestRecapMeasuresByTheAdjustedMax(t *testing.T) {
+	t.Parallel()
+	two := 2
+	now := set("Squat", 8, 100, 5)
+	now.RIR = &two
+	rc := lift.BuildRecap(0, 0, 0, []lift.Set{set("Squat", 8, 90, 20), now}, []lift.Set{set("Squat", 1, 100, 5)})
+	row := rc.Exercises[0]
+	if row.BestReps != 5 || row.E1RM != 123.3 || row.PreviousE1RM != 116.7 || row.Change != 6.6 {
+		t.Errorf("row = %+v, want 100 kg x 5 at 123.3, up 6.6 from 116.7", row)
+	}
+}
