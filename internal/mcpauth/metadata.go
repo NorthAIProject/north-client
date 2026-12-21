@@ -50,28 +50,35 @@ func scopesSupported() []string {
 	return []string{mcpserver.ScopeRead, mcpserver.ScopeReadWrite}
 }
 
-// ProtectedResource describes /mcp.
-func (s *Service) ProtectedResource() ProtectedResourceMetadata {
+// ProtectedResource describes /mcp as a client reaching this Host sees it.
+//
+// host is the request's Host header. It only selects among the configured
+// public origins (see originFor); an unknown host is answered as baseURL.
+func (s *Service) ProtectedResource(host string) ProtectedResourceMetadata {
+	origin := s.originFor(host)
 	return ProtectedResourceMetadata{
-		Resource:               s.Resource(),
-		AuthorizationServers:   []string{s.baseURL},
+		Resource:               origin + "/mcp",
+		AuthorizationServers:   []string{origin},
 		ScopesSupported:        scopesSupported(),
 		BearerMethodsSupported: []string{"header"},
 
 		// Where a person, rather than a client, goes to see and revoke what
 		// they have connected.
-		ResourceDocumentation: s.baseURL + "/app/settings/connections",
+		ResourceDocumentation: origin + "/app/settings/connections",
 	}
 }
 
-// AuthorizationServer describes this server.
-func (s *Service) AuthorizationServer() AuthorizationServerMetadata {
+// AuthorizationServer describes this server as a client reaching this Host
+// sees it. Every origin is the same server, so only the URLs differ: a
+// client is sent to authorize and exchange at the name it found it under.
+func (s *Service) AuthorizationServer(host string) AuthorizationServerMetadata {
+	origin := s.originFor(host)
 	return AuthorizationServerMetadata{
-		Issuer:                s.baseURL,
-		AuthorizationEndpoint: s.baseURL + "/oauth/authorize",
-		TokenEndpoint:         s.baseURL + "/oauth/token",
-		RegistrationEndpoint:  s.baseURL + "/oauth/register",
-		RevocationEndpoint:    s.baseURL + "/oauth/revoke",
+		Issuer:                origin,
+		AuthorizationEndpoint: origin + "/oauth/authorize",
+		TokenEndpoint:         origin + "/oauth/token",
+		RegistrationEndpoint:  origin + "/oauth/register",
+		RevocationEndpoint:    origin + "/oauth/revoke",
 
 		ResponseTypesSupported: []string{"code"},
 		GrantTypesSupported:    []string{"authorization_code", "refresh_token"},
@@ -82,11 +89,17 @@ func (s *Service) AuthorizationServer() AuthorizationServerMetadata {
 	}
 }
 
-// ResourceMetadataURL is the pointer the 401 on /mcp carries.
+// ResourceMetadataURL is the pointer the 401 on /mcp carries, at baseURL.
 //
 // RFC 9728 puts the resource's path component into the well-known path, so a
 // client resolving /mcp asks for /.well-known/oauth-protected-resource/mcp.
 // The bare path is served too, because several clients still ask for it.
 func (s *Service) ResourceMetadataURL() string {
-	return s.baseURL + "/.well-known/oauth-protected-resource/mcp"
+	return s.ResourceMetadataURLFor("")
+}
+
+// ResourceMetadataURLFor is ResourceMetadataURL at the origin this Host
+// names, so the 401 at rumosol.com/mcp points at rumosol.com's document.
+func (s *Service) ResourceMetadataURLFor(host string) string {
+	return s.originFor(host) + "/.well-known/oauth-protected-resource/mcp"
 }

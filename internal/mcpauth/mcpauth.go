@@ -20,6 +20,25 @@
 // through Google or a passkey, and carrying only an opaque id through those
 // hops means none of the OAuth parameters can be edited in between.
 //
+// One server can answer under *several public origins* (PUBLIC_ORIGINS, with
+// BASE_URL always among them), which is how kheprios.com and rumosol.com are
+// served together during the rename. The rules:
+//
+//   - Discovery documents, the issuer, the endpoints and the 401's
+//     resource_metadata pointer are built from the request's Host, but only
+//     when it is on the allow-list. Any other Host is answered as BASE_URL.
+//     The Host is a lookup key, never echoed; X-Forwarded-Host is ignored.
+//   - A grant's audience (its RFC 8707 resource) is fixed when it is
+//     authorized: the resource the client named, which must be /mcp at an
+//     allow-listed origin, or BASE_URL's when it named none. Nothing rewrites
+//     it afterwards. Refresh and revocation work on any host and keep the
+//     grant's resource, so a kheprios.com connector keeps refreshing after
+//     rumosol.com goes live.
+//   - A code is exchanged only for the resource it was approved for, and at
+//     /mcp a token is accepted only at the resource its grant names. A token
+//     with no resource (pasted from the settings page) is bound to nothing
+//     and accepted at every origin. See mcpserver.Origins.
+//
 // Token minting is *not here*. An access token is presented to /mcp exactly
 // like one pasted from the settings page, so internal/connections mints and
 // stores it; this package decides who gets one.

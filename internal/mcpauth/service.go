@@ -67,7 +67,16 @@ type Service struct {
 	// baseURL is this deployment's own origin. It is what the RFC 8707
 	// audience is built from, so a token issued here cannot be replayed
 	// against another MCP server the same client talks to.
+	//
+	// It is also the fallback: a request whose Host is not in origins is
+	// answered as if it had arrived at baseURL.
 	baseURL string
+
+	// origins is the strict allow-list of public origins this deployment
+	// answers as, keyed by the Host header value that names each one. baseURL
+	// is always in it. See originFor for why the request's Host is only ever
+	// used as a lookup key and never echoed.
+	origins map[string]string
 
 	now func() time.Time
 
@@ -106,12 +115,89 @@ type Repository interface {
 }
 
 func NewService(repo Repository, grants Grants, baseURL string) *Service {
-	return &Service{
+	s := &Service{
 		repo:    repo,
 		grants:  grants,
 		baseURL: strings.TrimSuffix(baseURL, "/"),
+		origins: map[string]string{},
 		now:     time.Now,
 	}
+	// baseURL answers for its own host exactly as written, so Resource() is
+	// always one of the resources issuesFor accepts, path and all.
+	if u, err := url.Parse(s.baseURL); err == nil && u.Host != "" {
+		s.origins[hostKey(u.Host)] = s.baseURL
+	}
+	return s
+}
+
+// WithPublicOrigins adds the other public origins this deployment answers as
+// (PUBLIC_ORIGINS), each a bare scheme://host. baseURL stays in the list
+// whatever is passed, so an empty list changes nothing.
+//
+// Every origin is one name for the same server: one database, one token
+// table. What differs per origin is only what the discovery documents say,
+// so a client that found this server at one name is told to authorize and
+// exchange at that same name.
+func (s *Service) WithPublicOrigins(origins []string) *Service {
+	for _, origin := range origins {
+		s.addOrigin(origin)
+	}
+	return s
+}
+
+func (s *Service) addOrigin(origin string) {
+	origin = strings.TrimSuffix(strings.TrimSpace(origin), "/")
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		// config.Load refuses anything that is not an origin, so this is a
+		// test or a hand-built Service. Skipping it leaves baseURL answering.
+		return
+	}
+	key := hostKey(u.Host)
+	if _, taken := s.origins[key]; taken {
+		// BASE_URL listed again in PUBLIC_ORIGINS: keep BASE_URL as written.
+		return
+	}
+	s.origins[key] = u.Scheme + "://" + u.Host
+}
+
+// originFor is the configured origin a request's Host header names, or
+// baseURL when it names none of them.
+//
+// The Host is a lookup key and nothing else. Whatever string comes back was
+// written by the operator, so a request cannot make a discovery document,
+// an issuer or a WWW-Authenticate header say a host of its choosing. Only the
+// Host header is consulted: X-Forwarded-Host is not, because it is a request
+// header like any other and the edge in front of this server preserves Host.
+func (s *Service) originFor(host string) string {
+	if origin, ok := s.origins[hostKey(host)]; ok {
+		return origin
+	}
+	return s.baseURL
+}
+
+// hostKey normalises a Host value for lookup: lower case, without the
+// default port or a trailing root dot.
+func hostKey(host string) string {
+	host = strings.ToLower(strings.TrimSpace(host))
+	host = strings.TrimSuffix(host, ":443")
+	host = strings.TrimSuffix(host, ":80")
+	return strings.TrimSuffix(host, ".")
+}
+
+// issuesFor reports whether resource is one this deployment issues tokens
+// for: the /mcp endpoint at one of its public origins.
+func (s *Service) issuesFor(resource string) bool {
+	origin, ok := strings.CutSuffix(resource, "/mcp")
+	if !ok {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	configured, ok := s.origins[hostKey(u.Host)]
+	return ok && configured+"/mcp" == resource
 }
 
 // WithFunnel attaches product analytics.
@@ -126,8 +212,17 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 	return s
 }
 
-// Resource is the RFC 8707 audience every token here is bound to.
+// Resource is the RFC 8707 audience at baseURL: what a token is bound to
+// when its authorization request named no resource.
 func (s *Service) Resource() string { return s.baseURL + "/mcp" }
+
+// ResourceFor is the RFC 8707 audience a request arriving with this Host
+// header is addressed to: the /mcp endpoint at the origin the host names, or
+// at baseURL when it names none.
+//
+// The resource server compares it with the resource stored on the grant; see
+// mcpserver.Origins.
+func (s *Service) ResourceFor(host string) string { return s.originFor(host) + "/mcp" }
 
 // --- registration ----------------------------------------------------------
 
@@ -310,13 +405,19 @@ func (s *Service) BeginAuthorization(ctx context.Context, in AuthorizeParams, si
 		return fail("invalid_request", challengeErr.Error())
 	}
 
-	// RFC 8707. Absent defaults to this deployment, because not every client
-	// sends it; present and different is refused rather than quietly retargeted.
+	// RFC 8707. Present must be the /mcp endpoint at one of this deployment's
+	// public origins; anything else is refused rather than quietly retargeted.
+	//
+	// Absent defaults to baseURL's, because not every client sends it. Not to
+	// the request's host: this call reaches the API from the web app's server,
+	// so its Host is the API's address and says nothing about which name the
+	// client found this server under. A client that wants a token for another
+	// origin says so, as the MCP specification requires it to.
 	resource := strings.TrimSpace(in.Resource)
 	if resource == "" {
 		resource = s.Resource()
 	}
-	if resource != s.Resource() {
+	if !s.issuesFor(resource) {
 		return fail("invalid_target", "this authorization server does not issue tokens for that resource")
 	}
 
@@ -517,6 +618,12 @@ func (s *Service) ExchangeCode(ctx context.Context, in CodeExchange) (Tokens, er
 }
 
 // Refresh rotates a refresh token and issues a new access token.
+//
+// It is host-agnostic and does not read a resource parameter: the new access
+// token belongs to the same grant and so keeps the resource that grant was
+// issued for. A kheprios.com grant refreshed through rumosol.com is still a
+// kheprios.com grant, which is what keeps existing connectors working through
+// the rename; a client that wants a rumosol.com token authorizes again.
 func (s *Service) Refresh(ctx context.Context, in RefreshExchange) (Tokens, error) {
 	stored, err := s.repo.RefreshToken(ctx, hash(in.RefreshToken))
 	if err != nil {

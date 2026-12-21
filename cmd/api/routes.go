@@ -425,7 +425,10 @@ func routes(
 	// configuration and not from the request, because the setup instructions
 	// this renders carry a live credential and a host-derived URL would let a
 	// visitor decide where it is sent.
-	connectionSvc := connections.NewService(connections.NewRepository(pool), userSvc, cfg.BaseURL)
+	// MCP_CONNECTOR_URL, defaulting to BASE_URL's /mcp, is what the settings
+	// card and the setup instructions tell people to paste.
+	connectionSvc := connections.NewService(connections.NewRepository(pool), userSvc, cfg.BaseURL).
+		WithConnectorURL(cfg.MCPConnectorURL)
 
 	// Bring-your-own-key, when the deployment has somewhere safe to put one.
 	// Without ENCRYPTION_KEY the sealer is nil and the feature reports itself
@@ -1004,7 +1007,12 @@ func routes(
 	// Built before the endpoint because the endpoint's 401 has to point at this
 	// server's discovery document: that pointer is how an unauthenticated
 	// client bootstraps itself instead of simply failing.
+	//
+	// PUBLIC_ORIGINS lets the same server answer as more than one public name
+	// (kheprios.com and rumosol.com during the rename). Empty means BASE_URL
+	// alone, exactly as before.
 	mcpAuthSvc := mcpauth.NewService(mcpauth.NewRepository(pool), connectionSvc, cfg.BaseURL).
+		WithPublicOrigins(cfg.PublicOrigins).
 		WithFunnel(funnel)
 	mcpAuthMachine := mcpauth.NewMachineHandler(mcpAuthSvc, slog.Default(), cfg.TrustedProxies)
 
@@ -1046,6 +1054,12 @@ func routes(
 		// the header it always had: a static token on a tailnet has no
 		// authorization server to discover.
 		ResourceMetadataURL: mcpAuthSvc.ResourceMetadataURL(),
+
+		// Which public origin a request reached, from its Host header and the
+		// PUBLIC_ORIGINS allow-list: the 401 points at that origin's document,
+		// and a token is accepted only at the resource its grant was issued
+		// for (a pasted settings-page token is bound to none).
+		Origins: mcpAuthSvc,
 	})
 
 	// Echo is the server: request ids, the request log and panic recovery run

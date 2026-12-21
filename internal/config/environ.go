@@ -20,6 +20,8 @@ import (
 type rawEnv struct {
 	GoEnv                           string `env:"GO_ENV"`
 	BaseURL                         string `env:"BASE_URL"`
+	PublicOrigins                   string `env:"PUBLIC_ORIGINS"`
+	MCPConnectorURL                 string `env:"MCP_CONNECTOR_URL"`
 	LogLevel                        string `env:"LOG_LEVEL"`
 	DatabaseURL                     string `env:"DATABASE_URL"`
 	MetricsSecret                   string `env:"METRICS_SECRET"`

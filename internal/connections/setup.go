@@ -94,7 +94,7 @@ func (s *Service) Preview(kind ClientKind) Setup {
 // The token is a parameter rather than a field on Connection because a
 // Connection cannot carry one — see the comment on that type.
 func (s *Service) Instructions(kind ClientKind, token string) Setup {
-	url := s.baseURL + "/mcp"
+	url := s.ConnectorURL()
 
 	setup := Setup{
 		Kind:   kind,

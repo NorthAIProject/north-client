@@ -238,6 +238,8 @@ func fullEnv(apnsPEM string) map[string]string {
 
 		"MCP_LISTEN_ADDR":         "127.0.0.1:1111",
 		"MCP_ALLOWED_ORIGINS":     "https://one.example, https://two.example,",
+		"PUBLIC_ORIGINS":          "https://Khepri.example/, https://rumosol.example,https://rumosol.example",
+		"MCP_CONNECTOR_URL":       "https://rumosol.example/mcp",
 		"MCP_REQUESTS_PER_MINUTE": "77",
 		"METRICS_LISTEN_ADDR":     "127.0.0.1:2222",
 		"PPROF_LISTEN_ADDR":       "127.0.0.1:3333",
@@ -348,6 +350,8 @@ func fullConfig(apnsPEM string) *Config {
 
 		MCPListenAddr:        "127.0.0.1:1111",
 		MCPAllowedOrigins:    []string{"https://one.example", "https://two.example"},
+		PublicOrigins:        []string{"https://khepri.example", "https://rumosol.example"},
+		MCPConnectorURL:      "https://rumosol.example/mcp",
 		MCPRequestsPerMinute: 77,
 		MetricsListenAddr:    "127.0.0.1:2222",
 		PprofListenAddr:      "127.0.0.1:3333",
@@ -375,6 +379,8 @@ func defaults() *Config {
 		WebAuthnDisplayName: "Khepri",
 		// The subject falls back to the site's own address.
 		Push: PushConfig{Subject: "http://localhost:8090"},
+		// So does the connector URL people are told to paste.
+		MCPConnectorURL: "http://localhost:8090/mcp",
 
 		AI: AIConfig{
 			Chain:     []string{"gemini", freeFloor[0], freeFloor[1]},

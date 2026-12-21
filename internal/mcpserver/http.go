@@ -75,6 +75,51 @@ type ScopedAuthenticator interface {
 	AuthenticateScoped(ctx context.Context, token string) (users.User, string, error)
 }
 
+// BoundAuthenticator is a ScopedAuthenticator that also reports the RFC 8707
+// resource the token's grant was issued for, empty when it is bound to none.
+//
+// Optional, like ScopedAuthenticator, and only consulted when Config.Origins
+// is set: with no idea which resource a request reached there is nothing to
+// compare the grant's resource with.
+type BoundAuthenticator interface {
+	AuthenticateBound(ctx context.Context, token string) (user users.User, scope, resource string, err error)
+}
+
+// Origins says which public name of this deployment a request reached, given
+// its Host header. internal/mcpauth implements it from its allow-list.
+//
+// Both methods must return a configured value whatever the host — the
+// fallback for an unknown host is BASE_URL's — so nothing a request sends is
+// reflected into a response header.
+type Origins interface {
+	// ResourceFor is the RFC 8707 resource a request with this Host is
+	// addressed to, such as https://rumosol.com/mcp.
+	ResourceFor(host string) string
+	// ResourceMetadataURLFor is the RFC 9728 document for that resource,
+	// which the 401 points at.
+	ResourceMetadataURLFor(host string) string
+}
+
+// audienceAllows is the resource-server half of the audience rule. It
+// returns the resource the request is addressed to, for the log, and whether
+// a token whose grant names resource may be used there.
+//
+// A grant is bound to the resource it was approved for, and a token from it
+// is accepted only at that resource: a token issued for
+// https://kheprios.com/mcp is refused at https://rumosol.com/mcp, even though
+// both are this server. The exception is a grant bound to nothing (empty
+// resource), which is every token pasted from the settings page; it is
+// accepted at every origin, as it always has been.
+//
+// Without Origins configured nothing is compared, which is cmd/mcp-server.
+func audienceAllows(origins Origins, host, resource string) (string, bool) {
+	if origins == nil || resource == "" {
+		return "", true
+	}
+	want := origins.ResourceFor(host)
+	return want, resource == want
+}
+
 // writesAllowed reports whether a scope may call the tools that change
 // something.
 //
@@ -153,6 +198,13 @@ type Config struct {
 	// what cmd/mcp-server gets: a static token from an environment variable on
 	// a tailnet, with no authorization server to discover.
 	ResourceMetadataURL string
+
+	// Origins, when set, makes the endpoint aware of which public origin a
+	// request reached: the 401 points at that origin's metadata document
+	// (taking precedence over ResourceMetadataURL), and a token is checked
+	// against the resource its grant was issued for — see audienceAllows.
+	// Nil keeps one static challenge and no audience check.
+	Origins Origins
 
 	// TrustedProxies decide whether X-Forwarded-For may be believed when
 	// keying the pre-authentication throttle. Empty keys on the peer, which
@@ -361,19 +413,27 @@ func scopeFrom(ctx context.Context) string {
 // error="expired_token", and clients would accept it; it must not be used,
 // because an expired-versus-unknown distinction confirms that a guessed token
 // once existed. There is a test pinning the byte equality.
-func challengeHeader(cfg Config) string {
-	if cfg.ResourceMetadataURL == "" {
+//
+// With Origins set the resource_metadata pointer depends on the request's
+// host, but it is still one string per host for every failure, and always a
+// configured one.
+func challengeHeader(cfg Config, r *http.Request) string {
+	metadataURL := cfg.ResourceMetadataURL
+	if cfg.Origins != nil {
+		metadataURL = cfg.Origins.ResourceMetadataURLFor(r.Host)
+	}
+	if metadataURL == "" {
 		return `Bearer realm="north-mcp"`
 	}
-	return `Bearer realm="north-mcp", resource_metadata="` + cfg.ResourceMetadataURL + `"`
+	return `Bearer realm="north-mcp", resource_metadata="` + metadataURL + `"`
 }
 
 // authenticate resolves the bearer token to an account and puts it on the
 // request context for everything downstream.
 func authenticate(cfg Config, log *slog.Logger, next http.Handler) http.Handler {
-	challenge := challengeHeader(cfg)
-
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		challenge := challengeHeader(cfg, r)
+
 		token, ok := bearer(r)
 		if !ok {
 			unauthorized(w, log, r, challenge)
@@ -384,11 +444,14 @@ func authenticate(cfg Config, log *slog.Logger, next http.Handler) http.Handler 
 		// A ScopedAuthenticator reports the scope alongside the account; a
 		// plain one reports no scope, which writesAllowed reads as full access.
 		var (
-			user  users.User
-			scope string
-			err   error
+			user     users.User
+			scope    string
+			resource string
+			err      error
 		)
-		if scoped, ok := cfg.Auth.(ScopedAuthenticator); ok {
+		if bound, ok := cfg.Auth.(BoundAuthenticator); ok && cfg.Origins != nil {
+			user, scope, resource, err = bound.AuthenticateBound(r.Context(), token)
+		} else if scoped, ok := cfg.Auth.(ScopedAuthenticator); ok {
 			user, scope, err = scoped.AuthenticateScoped(r.Context(), token)
 		} else {
 			user, err = cfg.Auth.Authenticate(r.Context(), token)
@@ -404,6 +467,16 @@ func authenticate(cfg Config, log *slog.Logger, next http.Handler) http.Handler 
 			// is configured, in exchange for nothing.
 			log.Error("mcp cannot resolve its caller", slog.Any("error", err))
 			http.Error(w, "server misconfigured", http.StatusInternalServerError)
+			return
+		}
+
+		// The same 401 as an unknown token, so a caller cannot tell "real
+		// token, wrong origin" from "no such token". The operator can.
+		if want, ok := audienceAllows(cfg.Origins, r.Host, resource); !ok {
+			log.Info("mcp token presented at another origin than it was issued for",
+				slog.String("grant_resource", resource),
+				slog.String("request_resource", want))
+			unauthorized(w, log, r, challenge)
 			return
 		}
 
