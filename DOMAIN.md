@@ -302,9 +302,10 @@ What must stay true, so the same thing never reads two ways on two screens:
   itself reads. Horizon shows that state only for a lift it can also forecast
   (`forecast.ForecastLift`), so a lift may have a state here while Horizon
   still says insufficient. The two never give different states.
-- **One rule for a record.** `lift.AdjustedE1RM` (sets of twelve reps or fewer,
+- **One rule for strength.** `lift.AdjustedE1RM` (sets of twelve reps or fewer,
   up to four reps in reserve credited) is what the records list
-  (`lift.Records`), awards, the forecast and these charts all measure by.
+  (`lift.Records`), exercise bests, session recaps, awards, the forecast and
+  these charts all measure by. A lift with no such set has no estimate.
 - **One set of weigh-ins.** Weights are read through Horizon's own functions
   (`horizon.TypedWeighIns`, `SyncedWeighIns`, `CheckWeighIn`), by metric and
   never by the device that synced them.

@@ -11683,10 +11683,13 @@ components:
           description: The heaviest set by estimated max, e.g. "105 kg × 5". Absent for bodyweight.
         e1rmKg:
           type: number
+          description: The best estimated one-rep max. Counts sets of twelve reps or fewer and credits up to four reps in reserve; 0 when no set gives an estimate.
         previousVolumeKg:
           type: number
+          description: Volume last time. Absent when the exercise was not done before with a load.
         previousE1rmKg:
           type: number
+          description: Absent, with changeE1rmKg, unless both sessions give an estimate.
         changeE1rmKg:
           type: number
     LiftLast:
@@ -11726,12 +11729,13 @@ components:
           type: number
         bestE1rmKg:
           type: number
+          description: The best estimated one-rep max. Counts sets of twelve reps or fewer and credits up to four reps in reserve; 0 when no set gives an estimate.
         lastOn:
           type: string
           format: date
         trend:
           type: array
-          description: The best estimated max on each day it was trained, oldest first.
+          description: The best estimated max on each day that gives one, oldest first.
           items:
             $ref: '#/components/schemas/LiftDayValue'
     LiftRecord:
