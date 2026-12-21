@@ -9,8 +9,8 @@ import (
 
 // The URL the settings card shows, and the one every setup snippet carries,
 // is BASE_URL's /mcp until MCP_CONNECTOR_URL says otherwise. Pinned because
-// it is what thousands of pasted connectors point at: it must never move as a
-// side effect of BASE_URL moving.
+// it is what pasted connectors point at: it must never move as a side effect
+// of BASE_URL moving.
 func TestTheConnectorURLIsBaseURLUnlessConfigured(t *testing.T) {
 	base := connections.NewService(nil, nil, "https://kheprios.com/")
 	if got := base.ConnectorURL(); got != "https://kheprios.com/mcp" {

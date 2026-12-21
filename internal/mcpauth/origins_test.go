@@ -385,3 +385,21 @@ func TestTheAdvertisedConnectorURLIsTheResourceDiscoveryNamesAtItsHost(t *testin
 		}
 	}
 }
+
+// A BASE_URL with a path (a deployment under a prefix) keeps working: a
+// request that names no resource is bound to BASE_URL's own /mcp, which the
+// allow-list must accept as written.
+func TestABaseURLWithAPathStillIssuesForItsOwnResource(t *testing.T) {
+	svc := mcpauth.NewService(nil, nil, "https://north.test/prefix/").
+		WithPublicOrigins([]string{"https://north.test", otherOrigin})
+
+	if got := svc.ResourceFor("north.test"); got != svc.Resource() {
+		t.Errorf("ResourceFor(north.test) = %q, want BASE_URL's %q", got, svc.Resource())
+	}
+	if got := svc.Resource(); got != "https://north.test/prefix/mcp" {
+		t.Errorf("Resource() = %q", got)
+	}
+	if got := svc.ResourceFor("rumosol.test"); got != otherOrigin+"/mcp" {
+		t.Errorf("ResourceFor(rumosol.test) = %q", got)
+	}
+}

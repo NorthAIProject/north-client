@@ -122,7 +122,11 @@ func NewService(repo Repository, grants Grants, baseURL string) *Service {
 		origins: map[string]string{},
 		now:     time.Now,
 	}
-	s.addOrigin(s.baseURL)
+	// baseURL answers for its own host exactly as written, so Resource() is
+	// always one of the resources issuesFor accepts, path and all.
+	if u, err := url.Parse(s.baseURL); err == nil && u.Host != "" {
+		s.origins[hostKey(u.Host)] = s.baseURL
+	}
 	return s
 }
 
@@ -149,7 +153,12 @@ func (s *Service) addOrigin(origin string) {
 		// test or a hand-built Service. Skipping it leaves baseURL answering.
 		return
 	}
-	s.origins[hostKey(u.Host)] = u.Scheme + "://" + u.Host
+	key := hostKey(u.Host)
+	if _, taken := s.origins[key]; taken {
+		// BASE_URL listed again in PUBLIC_ORIGINS: keep BASE_URL as written.
+		return
+	}
+	s.origins[key] = u.Scheme + "://" + u.Host
 }
 
 // originFor is the configured origin a request's Host header names, or
