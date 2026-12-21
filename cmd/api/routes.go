@@ -686,6 +686,10 @@ func routes(
 		Checks:       progressSvc,
 		Preferences:  preferencesSvc,
 		Records:      trainingstats.NewRepository(pool),
+		Plans:        workoutSvc,
+		Sessions:     activitySvc,
+		Names:        liftSvc,
+		Catalog:      exerciseSvc,
 	})
 
 	// Built here rather than beside the other slices because a weekly review

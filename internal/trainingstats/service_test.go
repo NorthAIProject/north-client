@@ -20,6 +20,7 @@ import (
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/trainingstats/tstat"
 	"github.com/NorthAIProject/north-client/internal/users"
+	"github.com/NorthAIProject/north-client/internal/workouts"
 )
 
 // at is the moment every test reads the person at: a Friday noon.
@@ -37,12 +38,17 @@ type person struct {
 	noPrefs  bool
 	identity map[string]string
 	records  map[string][]tstat.RepRecord
+	// weights are the catalogue muscle weights of the logged exercises.
+	weights lift.Weights
+	// plans is the plan side; nil is somebody the workouts slice was never
+	// wired for.
+	plans *planner
 	// asked records the metric and window the synced weights were read by.
 	asked *[]string
 }
 
 func (p person) History(context.Context, users.User) ([]lift.Set, lift.Weights, time.Time, error) {
-	return p.sets, nil, at, nil
+	return p.sets, p.weights, at, nil
 }
 
 func (p person) Between(_ context.Context, _ uuid.UUID, metric string, since, until time.Time) ([]health.Stored, error) {
@@ -90,10 +96,14 @@ func (c checks) History(context.Context, users.User) ([]progresscheck.Check, err
 }
 
 func service(p person) *Service {
-	s := NewService(Sources{
+	src := Sources{
 		Lifts: p, Readings: p, Preferences: p, Records: p,
 		Measurements: typed{p.typed}, Checks: checks{p.checks},
-	})
+	}
+	if p.plans != nil {
+		src.Plans, src.Sessions, src.Names, src.Catalog = p.plans, p.plans, p.plans, p.plans
+	}
+	s := NewService(src)
 	s.now = func() time.Time { return at }
 	return s
 }
@@ -155,6 +165,12 @@ func regular() person {
 		},
 		units:    preferences.UnitsMetric,
 		identity: map[string]string{"barbell-squat": "Barbell Squat", "cable curl": "Cable Curl"},
+		// A plan written seven weeks ago and edited three weeks ago: the
+		// edit is inside a month's window, the writing is not.
+		plans: &planner{versions: []workouts.PlanVersion{
+			{IntakeID: planID, Name: "Upper Lower", Source: workouts.SourceAI, CreatedAt: at.AddDate(0, 0, -49)},
+			{IntakeID: planID, Name: "Upper Lower", Source: workouts.SourceEdited, CreatedAt: at.AddDate(0, 0, -23)},
+		}},
 		records: map[string][]tstat.RepRecord{"barbell-squat": {
 			{Reps: 1, WeightKg: 132.5, On: time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)},
 			{Reps: 5, WeightKg: 120, On: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)},

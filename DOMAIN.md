@@ -315,6 +315,23 @@ What must stay true, so the same thing never reads two ways on two screens:
 - **A read is chosen by rule and worded by the catalogue** (`trainingstats.*`),
   with no model call. Numbers on the wire are kilograms and centimetres; only
   sentences are written in the person's units, converted before rounding.
+- **Reading history records nothing.** The balance and plan blocks read past
+  weeks through `workouts.PlannedWeeks` and `RecordedSchedule`, never
+  `PlanSchedule` or `WeekProgress`, which record the week they are asked in.
+- **Plan sessions are counted once.** A week's planned and finished sessions
+  are `activity.PlanAdherence` over the schedule `/insights/training` counts
+  by, so the weeks add up to that page's figure. A week that ended before the
+  first plan was written has no plan, and the week it was written in counts
+  from that day; over a span reaching back that far the two differ on purpose.
+- **Planned sets come from the plan as it was.** Each week is read from the
+  plan version in force when it ended (`PlanForIntakeAsOf`), at that week's
+  volume. Done and planned sets per muscle are both `lift.MuscleWeights`, so
+  they are fractional; the muscles card of `/lifts/stats` counts primary
+  muscles in whole sets and is a different figure.
+- **Weeks are the person's own** (`activity.WeekStart`), never UTC's.
+- **Load is a habit, not a hazard.** A week is compared with the person's own
+  28-day average of daily sets. No read says what an amount of training does
+  to a body.
 
 ---
 

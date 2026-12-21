@@ -150,5 +150,12 @@
       ],
       "read": "2 of 6 sessions in the last six weeks. Too few to read a trend."
     }
+  ],
+  "revisions": [
+    {
+      "date": "2026-10-28",
+      "kind": "edited",
+      "text": "Plan edited: Upper Lower"
+    }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "hasPlan": false,
+  "state": "needs_data",
+  "needs": [
+    {
+      "code": "plan",
+      "have": 0,
+      "want": 1,
+      "text": "No training plan yet"
+    }
+  ],
+  "weeks": [],
+  "sessionsPct": null,
+  "setsPct": null,
+  "weeksOnTarget": 0,
+  "weeksCounted": 0,
+  "revisions": [],
+  "read": "No training plan yet, so there is nothing to set the training against."
+}

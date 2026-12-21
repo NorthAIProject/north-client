@@ -1,6 +1,7 @@
 // Package trainingstats is the history side of training: each lift's
 // estimated max over time with its records marked, the heaviest set at each
-// rep count, and body weight with the trend under its noise.
+// rep count, body weight with the trend under its noise, where the sets
+// went against where the plan sent them, and the plan against what was done.
 //
 // It owns no tables and decides nothing twice. Sets come from the lifts
 // slice, weights from the three places a weight can land (read by the same
@@ -16,6 +17,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/NorthAIProject/north-client/internal/activity/activity"
+	"github.com/NorthAIProject/north-client/internal/exercises/exercise"
 	"github.com/NorthAIProject/north-client/internal/horizon"
 	"github.com/NorthAIProject/north-client/internal/horizon/forecast"
 	"github.com/NorthAIProject/north-client/internal/lifts/lift"
@@ -25,6 +28,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 	"github.com/NorthAIProject/north-client/internal/trainingstats/tstat"
 	"github.com/NorthAIProject/north-client/internal/users"
+	"github.com/NorthAIProject/north-client/internal/workouts"
 )
 
 // Sources are the slices the stats read, in the shapes Horizon reads them
@@ -34,6 +38,27 @@ type Sources struct {
 	// Lifts is a year of sets and the moment they were read at.
 	Lifts interface {
 		History(ctx context.Context, user users.User) ([]lift.Set, lift.Weights, time.Time, error)
+	}
+	// Plans is the plan as it stood in past weeks, read without recording
+	// anything. Nil reads as nobody having a plan.
+	Plans interface {
+		PlannedWeeks(ctx context.Context, user users.User, since, until, now time.Time) ([]workouts.PlannedWeek, bool, error)
+		RecordedSchedule(ctx context.Context, user users.User, rg timerange.Range) (activity.Schedule, bool, error)
+		PlanVersions(ctx context.Context, userID uuid.UUID) ([]workouts.PlanVersion, error)
+		RecordedWeeks(ctx context.Context, userID uuid.UUID, since, until time.Time) ([]workouts.StoredWeek, error)
+	}
+	// Sessions are the activity sessions that finish plan days.
+	Sessions interface {
+		ListBetween(ctx context.Context, userID uuid.UUID, rg timerange.Range) ([]activity.Session, error)
+	}
+	// Names gives the catalogue slug a typed exercise name means, and
+	// Catalog an exercise's muscles, prime mover first. They fill in what a
+	// plan does not say about its own exercises.
+	Names interface {
+		MatchExercises(ctx context.Context, names []string) (map[string]string, error)
+	}
+	Catalog interface {
+		Resolve(ctx context.Context, slugs []string) (map[string]exercise.Exercise, error)
 	}
 	// Measurements, Readings and Checks are where a weight can land: typed
 	// in, synced from a phone or a scale (whichever make), or entered with a
@@ -103,6 +128,10 @@ type Strength struct {
 	Range    timerange.Range
 	Imperial bool
 	Lifts    []Lift
+	// Revisions are the days the plan changed inside the window, oldest
+	// first: what a chart marks so a change in a lift can be set beside a
+	// change of plan.
+	Revisions []tstat.Revision
 }
 
 // Lift is one lift's history over the window and what state it is in.
@@ -162,6 +191,10 @@ func (s *Service) Strength(ctx context.Context, user users.User, rangeKey string
 	records := lift.Records(sets)
 	for _, h := range histories {
 		out.Lifts = append(out.Lifts, liftOf(h, records, out.Range.Since, now))
+	}
+	out.Revisions, err = s.revisions(ctx, user, nil, out.Range.Since, now)
+	if err != nil {
+		return Strength{}, err
 	}
 	return out, nil
 }

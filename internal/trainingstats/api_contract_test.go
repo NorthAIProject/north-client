@@ -49,3 +49,35 @@ func TestBodyNeedsDataShape(t *testing.T) {
 	}
 	apitest.AssertGolden(t, "trainingstats_body_needs_data.golden.json", ProjectBody(context.Background(), b))
 }
+
+func TestBalanceShape(t *testing.T) {
+	b, err := service(follower()).Balance(context.Background(), user, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.AssertGolden(t, "trainingstats_balance.golden.json", ProjectBalance(context.Background(), b))
+}
+
+func TestBalanceNeedsDataShape(t *testing.T) {
+	b, err := service(person{}).Balance(context.Background(), user, DefaultBalanceWeeks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.AssertGolden(t, "trainingstats_balance_needs_data.golden.json", ProjectBalance(context.Background(), b))
+}
+
+func TestPlanShape(t *testing.T) {
+	p, err := service(follower()).Plan(context.Background(), user, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.AssertGolden(t, "trainingstats_plan.golden.json", ProjectPlan(context.Background(), p))
+}
+
+func TestPlanNoPlanShape(t *testing.T) {
+	p, err := service(beginner()).Plan(context.Background(), user, DefaultPlanWeeks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.AssertGolden(t, "trainingstats_plan_no_plan.golden.json", ProjectPlan(context.Background(), p))
+}

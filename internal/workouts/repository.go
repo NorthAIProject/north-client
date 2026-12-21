@@ -207,6 +207,49 @@ func (r *PostgresRepository) LatestPlanForIntake(ctx context.Context, userID, in
 	return planFromDB(row)
 }
 
+// PlanForIntakeAsOf is the version of one plan that was its newest at at:
+// what was being followed then, whatever has been edited since. ErrNotFound
+// when the plan had no version yet.
+func (r *PostgresRepository) PlanForIntakeAsOf(ctx context.Context, userID, intakeID uuid.UUID, at time.Time) (StoredPlan, error) {
+	row, err := r.q.PlanForIntakeAsOf(ctx, workoutsdb.PlanForIntakeAsOfParams{UserID: userID, IntakeID: intakeID, CreatedAt: at})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return StoredPlan{}, apperr.ErrNotFound
+		}
+		return StoredPlan{}, apperr.Wrap(err, "plan for intake as of %s", at.Format(time.RFC3339))
+	}
+	return planFromDB(row)
+}
+
+// PlanVersion is one stored version of a plan without its body: when it was
+// written and where it came from.
+type PlanVersion struct {
+	ID       uuid.UUID
+	IntakeID uuid.UUID
+	Name     string
+	// Source is SourceAI, SourceEdited or SourceImported.
+	Source     string
+	EditedFrom *uuid.UUID
+	CreatedAt  time.Time
+}
+
+// ListPlanVersions is every version of every plan the person has, oldest
+// first.
+func (r *PostgresRepository) ListPlanVersions(ctx context.Context, userID uuid.UUID) ([]PlanVersion, error) {
+	rows, err := r.q.ListPlanVersions(ctx, userID)
+	if err != nil {
+		return nil, apperr.Wrap(err, "list plan versions")
+	}
+	out := make([]PlanVersion, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, PlanVersion{
+			ID: row.ID, IntakeID: row.IntakeID, Name: row.Name,
+			Source: row.Source, EditedFrom: row.EditedFrom, CreatedAt: row.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
 // ListCurrentPlans returns one row per plan — the version being followed —
 // where ListPlans returns every version of every plan.
 func (r *PostgresRepository) ListCurrentPlans(ctx context.Context, userID uuid.UUID, limit int) ([]StoredPlan, error) {

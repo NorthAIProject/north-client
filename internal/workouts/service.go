@@ -82,6 +82,8 @@ type Repository interface {
 	CreatePlan(ctx context.Context, p StoredPlan) (StoredPlan, error)
 	GetPlan(ctx context.Context, id, userID uuid.UUID) (StoredPlan, error)
 	LatestPlanForIntake(ctx context.Context, userID, intakeID uuid.UUID) (StoredPlan, error)
+	PlanForIntakeAsOf(ctx context.Context, userID, intakeID uuid.UUID, at time.Time) (StoredPlan, error)
+	ListPlanVersions(ctx context.Context, userID uuid.UUID) ([]PlanVersion, error)
 	ListCurrentPlans(ctx context.Context, userID uuid.UUID, limit int) ([]StoredPlan, error)
 	ListPlans(ctx context.Context, userID uuid.UUID, limit int) ([]StoredPlan, error)
 	ActivePlan(ctx context.Context, userID uuid.UUID) (StoredPlan, error)
