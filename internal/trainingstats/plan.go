@@ -71,18 +71,35 @@ func (s *Service) Plan(ctx context.Context, user users.User, weeks int) (PlanSta
 	loc := user.Location()
 	out := PlanStats{Location: loc}
 	starts := weekStarts(now, loc, weeks)
-	current := starts[len(starts)-1]
-	end := current.AddDate(0, 0, 7)
+
+	rows, plan, err := s.planWeeks(ctx, user, sets, starts, now)
+	if err != nil || rows == nil {
+		return out, err
+	}
+	out.HasPlan, out.Weeks = true, rows
+	out.Total = tstat.Summarize(out.Weeks)
+	out.Revisions, err = s.revisions(ctx, user, plan.versions, starts[0], now)
+	return out, err
+}
+
+// planWeeks is the plan against what was done in each of the weeks starting
+// on starts (consecutive Mondays, oldest first). Nil without a plan.
+func (s *Service) planWeeks(ctx context.Context, user users.User, sets []lift.Set, starts []time.Time, now time.Time) ([]tstat.PlanWeek, planning, error) {
+	if len(starts) == 0 {
+		return nil, planning{}, nil
+	}
+	loc := user.Location()
+	current := activity.WeekStart(now, loc)
+	end := starts[len(starts)-1].AddDate(0, 0, 7)
 
 	plan, err := s.planned(ctx, user, starts[0], end, now, nil)
 	if err != nil || !plan.has {
-		return out, err
+		return nil, plan, err
 	}
 	schedule, ok, err := s.src.Plans.RecordedSchedule(ctx, user, between(starts[0], end))
 	if err != nil || !ok {
-		return out, err
+		return nil, plan, err
 	}
-	out.HasPlan = true
 
 	var sessions []activity.Session
 	if s.src.Sessions != nil {
@@ -91,11 +108,12 @@ func (s *Service) Plan(ctx context.Context, user users.User, weeks int) (PlanSta
 		// activity.Service.PlanAdherence reads them.
 		sessions, err = s.src.Sessions.ListBetween(ctx, user.ID, between(starts[0].AddDate(0, 0, -7), end.AddDate(0, 0, 7)))
 		if err != nil {
-			return PlanStats{}, err
+			return nil, plan, err
 		}
 	}
 
 	written := timerange.StartOfDay(plan.firstAt.In(loc))
+	out := make([]tstat.PlanWeek, 0, len(starts))
 	for _, start := range starts {
 		week := tstat.PlanWeek{Start: start, Complete: start.Before(current)}
 		if plan.covers(start) {
@@ -114,9 +132,7 @@ func (s *Service) Plan(ctx context.Context, user users.User, weeks int) (PlanSta
 			}
 			week.SetsPrescribed, week.SetsDone = tstat.SetsDone(plan.exercises(start, from), logged)
 		}
-		out.Weeks = append(out.Weeks, week)
+		out = append(out, week)
 	}
-	out.Total = tstat.Summarize(out.Weeks)
-	out.Revisions, err = s.revisions(ctx, user, plan.versions, starts[0], now)
-	return out, err
+	return out, plan, nil
 }

@@ -330,6 +330,10 @@ What must stay true, so the same thing never reads two ways on two screens:
   they are fractional; the muscles card of `/lifts/stats` counts primary
   muscles in whole sets and is a different figure.
 - **Weeks are the person's own** (`activity.WeekStart`), never UTC's.
+- **A month's changes are measured as their own blocks measure them**, in the
+  month and the one before, and kept only past a noise floor (`tstat.Rank`).
+  The running month is compared day for day. A change has a direction and no
+  verdict.
 - **Load is a habit, not a hazard.** A week is compared with the person's own
   28-day average of daily sets. No read says what an amount of training does
   to a body.

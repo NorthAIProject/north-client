@@ -5283,6 +5283,48 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /training-stats/changes:
+    get:
+      operationId: getTrainingStatsChanges
+      summary: What moved between a month and the one before
+      description: >-
+        At most five things that changed by more than their own noise between
+        the month asked for and the month before it, biggest first, with no
+        more than two from one family. A lift's best estimated max must move
+        2.5 percent (only lifts trained in both periods); a muscle's sets 2 a
+        week on average; planned sessions done 10 percentage points (finished
+        weeks, each in the month its Monday is in); trend weight 0.3
+        kilograms (the trend at the last weigh-in of each period). A month
+        that is over is compared with the whole month before. The running
+        month is compared over the same number of days from the start of the
+        month before, or with the whole of it when it is shorter; the read
+        says which. A month in which nothing passed its floor is ready with no
+        items and says so; the list is never padded. Each change is a fact
+        with a direction, not a verdict. Magnitudes are in kilograms whatever
+        the person's units; only the sentences are written in their units.
+        Sets and weigh-ins are read over the last year, so an older month has
+        little to compare. Every family, direction, unit and state is an open
+        string.
+      tags: [training]
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: The month to read, YYYY-MM, in the person's zone. When absent, the current month, or the one before it during the current month's first six days. The current month asked for by name in those days needs data. A month that has not started is refused.
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStatsChanges'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /today/lighter:
     get:
       operationId: getLighterDay
@@ -9951,6 +9993,57 @@ components:
         read:
           type: string
           description: One or more sentences on the last finished week, in the request's language.
+    TrainingStatsChange:
+      type: object
+      required: [key, family, direction, magnitude, unit, text]
+      properties:
+        key:
+          type: string
+          description: What moved within the family; a lift's key, a muscle key, sessions or trend_weight.
+        family:
+          type: string
+          description: strength, dose, adherence or body. An open string.
+        direction:
+          type: string
+          description: up or down. An open string.
+        magnitude:
+          type: number
+          description: The size of the change in unit, never negative, to one decimal place.
+        unit:
+          type: string
+          description: >-
+            percent (of the earlier best estimated max), sets_per_week,
+            points (percentage points of planned sessions) or kg. An open
+            string.
+        text:
+          type: string
+          description: The change as a sentence, in the request's language and the person's units.
+    TrainingStatsChanges:
+      type: object
+      required: [month, units, state, needs, items, read]
+      properties:
+        month:
+          type: string
+          description: The month compared, YYYY-MM.
+        units:
+          type: string
+          description: metric or imperial.
+        state:
+          type: string
+          description: ready or needs_data. ready with no items is a month much like the one before. An open string.
+        needs:
+          type: array
+          description: Code changes_data when nothing was measured in both periods. Empty when ready.
+          items:
+            $ref: '#/components/schemas/HorizonNeed'
+        items:
+          type: array
+          description: Biggest change first; at most five, at most two of a family.
+          items:
+            $ref: '#/components/schemas/TrainingStatsChange'
+        read:
+          type: string
+          description: Which stretches are compared, and whether anything moved.
     TrainingStatsPlanWeek:
       type: object
       required: [weekStart, planned, done, setsPrescribed, setsDone, onTarget]

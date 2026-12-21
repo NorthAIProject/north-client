@@ -1,0 +1,15 @@
+{
+  "month": "2026-11",
+  "units": "metric",
+  "state": "needs_data",
+  "needs": [
+    {
+      "code": "changes_data",
+      "have": 0,
+      "want": 1,
+      "text": "Nothing was measured in both months yet"
+    }
+  ],
+  "items": [],
+  "read": "Too little was logged in both months to compare them."
+}

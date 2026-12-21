@@ -2,6 +2,7 @@ package trainingstats
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"net/url"
@@ -39,6 +40,7 @@ func (a *API) Register(g *echo.Group) {
 	g.GET("/training-stats/body", a.body)
 	g.GET("/training-stats/balance", a.balance)
 	g.GET("/training-stats/plan", a.plan)
+	g.GET("/training-stats/changes", a.changes)
 }
 
 // StrengthPointView is one training day of a lift.
@@ -264,6 +266,68 @@ type BodyView struct {
 	Weight WeightView `json:"weight"`
 	// Measurements has an entry for each girth measured in the window.
 	Measurements []MeasurementView `json:"measurements"`
+}
+
+// ChangeView is one thing that moved between the two periods.
+type ChangeView struct {
+	// Key says what moved within the family: a lift's key, a muscle key,
+	// sessions or trend_weight.
+	Key string `json:"key"`
+	// Family is strength, dose, adherence or body.
+	Family string `json:"family"`
+	// Direction is up or down. It is a direction, not a verdict.
+	Direction string `json:"direction"`
+	// Magnitude is the size of the change in Unit, never negative.
+	Magnitude float64 `json:"magnitude"`
+	// Unit is percent, sets_per_week, points or kg.
+	Unit string `json:"unit"`
+	Text string `json:"text"`
+}
+
+// ChangesView is the changes block.
+type ChangesView struct {
+	// Month is the month compared, YYYY-MM.
+	Month string             `json:"month"`
+	Units string             `json:"units"`
+	State string             `json:"state"`
+	Needs []horizon.NeedView `json:"needs"`
+	// Items has at most five entries, biggest change first. Empty in a
+	// month much like the one before.
+	Items []ChangeView `json:"items"`
+	// Read says which stretches are compared.
+	Read string `json:"read"`
+}
+
+func (a *API) changes(c *echo.Context) error {
+	ctx := c.Request().Context()
+	ch, err := a.svc.Changes(ctx, auth.MustUser(ctx), c.QueryParam("month"))
+	if errors.Is(err, ErrMonth) {
+		msg := i18n.T(ctx, "trainingstats.api.month")
+		return httpx.Fail(apperr.FieldErrors{}.Add("month", msg), msg)
+	}
+	if err != nil {
+		return httpx.Fail(err, i18n.T(ctx, "trainingstats.api.changes"))
+	}
+	return c.JSON(http.StatusOK, ProjectChanges(ctx, ch))
+}
+
+// ProjectChanges is the changes block as the API returns it, worded in
+// ctx's language.
+func ProjectChanges(ctx context.Context, ch Changes) ChangesView {
+	tag := i18n.LocaleFrom(ctx)
+	out := ChangesView{
+		Month: ch.Month.Format("2006-01"), Units: units(ch.Imperial),
+		State: state(ch.Ready()), Needs: needs(ctx, ch.Needs()),
+		Items: make([]ChangeView, 0, len(ch.Items)),
+		Read:  ch.Read().In(tag),
+	}
+	for _, c := range ch.Items {
+		out.Items = append(out.Items, ChangeView{
+			Key: c.Key, Family: c.Family, Direction: c.Direction(),
+			Magnitude: round(c.Magnitude(), 1), Unit: c.Unit(), Text: c.In(tag, ch.Imperial),
+		})
+	}
+	return out
 }
 
 func (a *API) strength(c *echo.Context) error {
@@ -510,7 +574,7 @@ func needs(ctx context.Context, in []forecast.Need) []horizon.NeedView {
 			v.Text = i18n.Tf(ctx, "trainingstats.need.lift_sessions", n.Have, n.Want, n.Subject)
 		case forecast.NeedLiftRecent:
 			v.Text = i18n.Tf(ctx, "trainingstats.need.lift_recent", n.Subject)
-		case NeedSets, NeedLoadRecent, NeedPlan, NeedPlanWeeks:
+		case NeedSets, NeedLoadRecent, NeedPlan, NeedPlanWeeks, NeedChangesData:
 			// Nothing to count: the sentence carries no numbers.
 			v.Text = i18n.T(ctx, "trainingstats.need."+n.Code)
 		default:

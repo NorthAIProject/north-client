@@ -38,6 +38,8 @@ type person struct {
 	noPrefs  bool
 	identity map[string]string
 	records  map[string][]tstat.RepRecord
+	// now is the moment the sets are read at, when it is not at.
+	now time.Time
 	// weights are the catalogue muscle weights of the logged exercises.
 	weights lift.Weights
 	// plans is the plan side; nil is somebody the workouts slice was never
@@ -48,6 +50,9 @@ type person struct {
 }
 
 func (p person) History(context.Context, users.User) ([]lift.Set, lift.Weights, time.Time, error) {
+	if !p.now.IsZero() {
+		return p.sets, p.weights, p.now, nil
+	}
 	return p.sets, p.weights, at, nil
 }
 
