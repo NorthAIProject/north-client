@@ -1,0 +1,22 @@
+{
+  "units": "metric",
+  "key": "barbell-squat",
+  "name": "Barbell Squat",
+  "rows": [
+    {
+      "reps": 1,
+      "weightKg": 132.5,
+      "date": "2026-10-02"
+    },
+    {
+      "reps": 5,
+      "weightKg": 120,
+      "date": "2026-11-20"
+    },
+    {
+      "reps": 8,
+      "weightKg": 102.5,
+      "date": "2026-06-14"
+    }
+  ]
+}

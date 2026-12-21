@@ -1,0 +1,154 @@
+{
+  "range": "month",
+  "units": "metric",
+  "lifts": [
+    {
+      "key": "barbell-squat",
+      "name": "Barbell Squat",
+      "slug": "barbell-squat",
+      "status": "progressing",
+      "statusText": "Progressing",
+      "exposuresSincePr": 0,
+      "slopePctPerWeek": 0.75,
+      "state": "ready",
+      "needs": [],
+      "points": [
+        {
+          "date": "2026-10-23",
+          "e1rmKg": 135.8,
+          "pr": true
+        },
+        {
+          "date": "2026-10-27",
+          "e1rmKg": 136.3,
+          "pr": true
+        },
+        {
+          "date": "2026-10-30",
+          "e1rmKg": 136.9,
+          "pr": true
+        },
+        {
+          "date": "2026-11-03",
+          "e1rmKg": 137.4,
+          "pr": true
+        },
+        {
+          "date": "2026-11-06",
+          "e1rmKg": 137.9,
+          "pr": true
+        },
+        {
+          "date": "2026-11-10",
+          "e1rmKg": 138.4,
+          "pr": true
+        },
+        {
+          "date": "2026-11-13",
+          "e1rmKg": 139,
+          "pr": true
+        },
+        {
+          "date": "2026-11-17",
+          "e1rmKg": 139.5,
+          "pr": true
+        },
+        {
+          "date": "2026-11-20",
+          "e1rmKg": 140,
+          "pr": true
+        }
+      ],
+      "read": "Estimated max is rising about 0.8% a week, and the last session set a new best of 140.0 kg."
+    },
+    {
+      "key": "bench-press",
+      "name": "Bench Press",
+      "slug": "bench-press",
+      "status": "plateau",
+      "statusText": "Plateau",
+      "exposuresSincePr": 20,
+      "slopePctPerWeek": 0,
+      "state": "ready",
+      "needs": [],
+      "points": [
+        {
+          "date": "2026-10-23",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-10-27",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-10-30",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-11-03",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-11-06",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-11-10",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-11-13",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-11-17",
+          "e1rmKg": 90,
+          "pr": false
+        },
+        {
+          "date": "2026-11-20",
+          "e1rmKg": 90,
+          "pr": false
+        }
+      ],
+      "read": "No new best in 20 sessions. Estimated max is flat over the last eight weeks; the mark to beat is 90.0 kg."
+    },
+    {
+      "key": "cable curl",
+      "name": "Cable Curl",
+      "status": "insufficient",
+      "statusText": "Not enough sessions yet",
+      "exposuresSincePr": 1,
+      "slopePctPerWeek": null,
+      "state": "needs_data",
+      "needs": [
+        {
+          "code": "lift_sessions",
+          "have": 2,
+          "want": 6,
+          "text": "2 of 6 Cable Curl sessions in the last six weeks"
+        }
+      ],
+      "points": [
+        {
+          "date": "2026-11-11",
+          "e1rmKg": 30.4,
+          "pr": false
+        },
+        {
+          "date": "2026-11-20",
+          "e1rmKg": 30,
+          "pr": false
+        }
+      ],
+      "read": "2 of 6 sessions in the last six weeks. Too few to read a trend."
+    }
+  ]
+}

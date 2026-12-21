@@ -286,6 +286,38 @@ actually made can replace the recomputed backtest once enough have come due.
 
 ---
 
+# Training stats
+
+`internal/trainingstats` is the history beside Horizon's forecast: each lift's
+estimated max over time with its records marked, the heaviest set at each rep
+count, and body weight with the trend under its noise. It owns no tables; its
+arithmetic and the one-line read under each chart are in
+`internal/trainingstats/tstat`.
+
+What must stay true, so the same thing never reads two ways on two screens:
+
+- **A lift's state comes from Horizon's classifier.** The series is
+  `forecast.LiftHistories`, the state is `forecast.Progress`, and the slope and
+  what is missing come from `forecast.ProgressEvidence`, which `Progress`
+  itself reads. Horizon shows that state only for a lift it can also forecast
+  (`forecast.ForecastLift`), so a lift may have a state here while Horizon
+  still says insufficient. The two never give different states.
+- **One rule for a record.** `lift.AdjustedE1RM` (sets of twelve reps or fewer,
+  up to four reps in reserve credited) is what the records list
+  (`lift.Records`), awards, the forecast and these charts all measure by.
+- **One set of weigh-ins.** Weights are read through Horizon's own functions
+  (`horizon.TypedWeighIns`, `SyncedWeighIns`, `CheckWeighIn`), by metric and
+  never by the device that synced them.
+- **A range only cuts what is drawn.** Records, states, the weight trend and
+  its rate are computed on everything read, then cut to the window. Weights
+  are read from one fixed day whatever the range, because the trend moves per
+  reading and would otherwise be a different line in each.
+- **A read is chosen by rule and worded by the catalogue** (`trainingstats.*`),
+  with no model call. Numbers on the wire are kilograms and centimetres; only
+  sentences are written in the person's units, converted before rounding.
+
+---
+
 # Adding a new domain
 
 The checklist, in order:

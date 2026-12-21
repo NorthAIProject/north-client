@@ -1,0 +1,32 @@
+package i18n
+
+// spanishTrainingStats is the training statistics in Spanish.
+var spanishTrainingStats = map[string]string{
+	"trainingstats.api.strength":                  "No se pudieron cargar las estadísticas de fuerza.",
+	"trainingstats.api.rep_records":               "No se pudieron cargar los récords por repeticiones de ese ejercicio.",
+	"trainingstats.api.body":                      "No se pudieron cargar las estadísticas corporales.",
+	"trainingstats.need.lift_sessions":            "%[1]d de %[2]d sesiones de %[3]s en las últimas seis semanas",
+	"trainingstats.need.lift_recent":              "Vuelve a entrenar %[1]s: ninguna sesión en las últimas cuatro semanas",
+	"trainingstats.need.weigh_ins":                "%[1]d de %[2]d días con un peso registrado en las últimas dos semanas",
+	"trainingstats.need.weigh_in_span":            "%[1]d de %[2]d días entre el primer peso registrado y el último",
+	"trainingstats.lift.read.insufficient":        "%[1]d de %[2]d sesiones en las últimas seis semanas. Son pocas para leer una tendencia.",
+	"trainingstats.lift.read.insufficient_recent": "Ninguna sesión en las últimas cuatro semanas, así que no hay una tendencia actual que leer.",
+	"trainingstats.lift.read.progressing":         "El máximo estimado sube alrededor de un %[1]s%% por semana en las últimas ocho semanas.",
+	"trainingstats.lift.read.progressing_record":  "El máximo estimado sube alrededor de un %[1]s%% por semana, y la última sesión dejó una nueva mejor marca de %[2]s %[3]s.",
+	"trainingstats.lift.read.holding":             "Estable en las últimas ocho semanas, con una marca reciente que indica que no está estancado.",
+	"trainingstats.lift.read.plateau":             "El máximo estimado lleva ocho semanas estable y no supera el de hace un mes.",
+	"trainingstats.lift.read.plateau_stalled":     "Sin una nueva mejor marca en %[1]d sesiones. El máximo estimado lleva ocho semanas estable; la marca a batir es %[2]s %[3]s.",
+	"trainingstats.lift.read.sliding":             "El máximo estimado baja alrededor de un %[1]s%% por semana, y las últimas cuatro semanas quedan por debajo de las cuatro anteriores.",
+	"trainingstats.lift.read.sliding_slight":      "La mejor marca de las últimas cuatro semanas queda más de un 3%% por debajo de la de las cuatro anteriores.",
+	"trainingstats.weight.read.needs_data":        "%[1]d de %[2]d días con un peso registrado en las últimas dos semanas. Son pocos para leer un ritmo.",
+	"trainingstats.weight.read.needs_span":        "Los pesos registrados abarcan %[1]d de %[2]d días. Es un tramo demasiado corto para leer un ritmo.",
+	"trainingstats.weight.read.steady":            "El peso de tendencia se mantiene estable, en torno a %[1]s %[2]s.",
+	"trainingstats.weight.read.falling":           "El peso de tendencia es de %[1]s %[2]s y baja alrededor de %[3]s %[2]s por semana.",
+	"trainingstats.weight.read.falling_fast":      "El peso de tendencia es de %[1]s %[2]s y baja alrededor de %[3]s %[2]s por semana. Es más del 1%% del peso corporal por semana.",
+	"trainingstats.weight.read.rising":            "El peso de tendencia es de %[1]s %[2]s y sube alrededor de %[3]s %[2]s por semana.",
+	"trainingstats.girth.waist":                   "Cintura",
+	"trainingstats.girth.hips":                    "Cadera",
+	"trainingstats.girth.chest":                   "Pecho",
+	"trainingstats.girth.thigh":                   "Muslo",
+	"trainingstats.girth.arm":                     "Brazo",
+}

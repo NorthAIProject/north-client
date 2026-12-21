@@ -130,7 +130,7 @@ func weighIns(days int, endKg, perDay float64) []health.Stored {
 	for d := days; d >= 0; d-- {
 		// A fixed wobble, so the series is not a perfect line.
 		wobble := float64((d*7)%5-2) * 0.15
-		out = append(out, health.Stored{Metric: metricBodyMass, Value: endKg - perDay*float64(d) + wobble, StartedAt: at.AddDate(0, 0, -d)})
+		out = append(out, health.Stored{Metric: MetricBodyMass, Value: endKg - perDay*float64(d) + wobble, StartedAt: at.AddDate(0, 0, -d)})
 	}
 	return out
 }
