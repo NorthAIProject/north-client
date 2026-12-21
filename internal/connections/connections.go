@@ -119,6 +119,12 @@ type Connection struct {
 	// page, or granted through the OAuth consent screen. Distinct from Kind,
 	// which is which client the setup was written for.
 	Issuance Issuance
+
+	// Resource is the RFC 8707 audience an OAuth grant was issued for, such
+	// as https://kheprios.com/mcp. Fixed when the grant is approved and never
+	// rewritten, refresh included. Empty for a token pasted from the settings
+	// page, which is bound to no particular origin.
+	Resource string
 }
 
 // Issuance is how a connection's credential was issued.

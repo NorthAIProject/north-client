@@ -500,7 +500,7 @@ func TestTheChallengeHeaderPointsAtTheMetadataOnlyWhenConfigured(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := challengeHeader(tc.cfg); got != tc.want {
+			if got := challengeHeader(tc.cfg, httptest.NewRequest(http.MethodPost, "/mcp", nil)); got != tc.want {
 				t.Errorf("challengeHeader = %q, want %q", got, tc.want)
 			}
 		})

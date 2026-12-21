@@ -108,12 +108,16 @@ var machineCORS = echomw.CORSWithConfig(echomw.CORSConfig{
 	MaxAge:       3600,
 })
 
-func (h *MachineHandler) protectedResource(w http.ResponseWriter, _ *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, h.svc.ProtectedResource())
+// The discovery documents depend on which public origin the request reached.
+// r.Host is passed as a lookup key only: Service.originFor maps it onto the
+// configured allow-list and falls back to BASE_URL, so nothing the request
+// says is reflected back.
+func (h *MachineHandler) protectedResource(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteJSON(w, http.StatusOK, h.svc.ProtectedResource(r.Host))
 }
 
-func (h *MachineHandler) authorizationServer(w http.ResponseWriter, _ *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, h.svc.AuthorizationServer())
+func (h *MachineHandler) authorizationServer(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteJSON(w, http.StatusOK, h.svc.AuthorizationServer(r.Host))
 }
 
 // registrationRequest is the RFC 7591 body.

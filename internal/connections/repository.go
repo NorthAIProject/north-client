@@ -156,5 +156,6 @@ func fromDB(row connectionsdb.AgentConnection) Connection {
 		Scopes:      row.Scopes,
 		ExpiresAt:   row.ExpiresAt,
 		Issuance:    Issuance(row.Issuance),
+		Resource:    row.Resource,
 	}
 }

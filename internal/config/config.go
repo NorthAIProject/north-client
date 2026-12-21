@@ -5,8 +5,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,6 +33,26 @@ type Config struct {
 	Port     int
 	BaseURL  string
 	LogLevel string
+
+	// PublicOrigins are the extra public origins this deployment answers MCP
+	// OAuth on, comma separated in PUBLIC_ORIGINS, each a bare scheme://host.
+	//
+	// BaseURL is always one of them whether or not it is listed, so empty — the
+	// default — means BaseURL alone and nothing changes. A request whose Host is
+	// one of these gets discovery documents, an issuer and a resource for that
+	// origin; any other Host gets BaseURL's. It is a strict allow-list, because
+	// the Host header is chosen by whoever sends the request.
+	PublicOrigins []string
+
+	// MCPConnectorURL is the MCP URL the settings page tells a person to paste
+	// into their agent (MCP_CONNECTOR_URL). Defaults to BASE_URL + "/mcp".
+	//
+	// Its own value so that moving BASE_URL does not silently move what people
+	// are told to paste, and so it can point at another public origin once
+	// that origin is live. It must be "/mcp" at BASE_URL or at one of
+	// PublicOrigins: anything else would advertise a URL whose OAuth discovery
+	// documents describe a different resource.
+	MCPConnectorURL string
 
 	// TrustedProxies are the networks whose X-Forwarded-For may be believed.
 	//
@@ -632,6 +654,8 @@ func Load() (*Config, error) {
 		BaseURL:  optional(raw.BaseURL, "http://localhost:8090"),
 		LogLevel: optional(raw.LogLevel, "info"),
 
+		PublicOrigins: publicOrigins(raw.PublicOrigins, &problems),
+
 		DatabaseURL:   require("DATABASE_URL", raw.DatabaseURL),
 		MetricsSecret: optional(raw.MetricsSecret, ""),
 
@@ -969,6 +993,12 @@ func Load() (*Config, error) {
 	if cfg.Push.Subject == "" {
 		cfg.Push.Subject = cfg.BaseURL
 	}
+
+	connectorURL, connectorErr := mcpConnectorURL(raw.MCPConnectorURL, cfg.BaseURL, cfg.PublicOrigins)
+	if connectorErr != nil {
+		problems = append(problems, "MCP_CONNECTOR_URL "+connectorErr.Error())
+	}
+	cfg.MCPConnectorURL = connectorURL
 	if cfg.Push.Enabled() &&
 		!strings.HasPrefix(cfg.Push.Subject, "mailto:") &&
 		!strings.HasPrefix(cfg.Push.Subject, "https://") {
@@ -1496,6 +1526,83 @@ func parseOperators(raw string) ([]uuid.UUID, error) {
 		out = append(out, id)
 	}
 	return out, nil
+}
+
+// publicOrigins parses PUBLIC_ORIGINS into normalised scheme://host values.
+//
+// Each entry must be an origin and nothing more: a path, query, fragment or
+// userinfo is a typo that would otherwise produce discovery documents
+// pointing somewhere this server does not answer, so it is refused at boot.
+func publicOrigins(raw string, problems *[]string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, entry := range splitList(raw) {
+		origin, err := normaliseOrigin(entry)
+		if err != nil {
+			*problems = append(*problems, fmt.Sprintf("PUBLIC_ORIGINS: %q %s", entry, err))
+			continue
+		}
+		if !seen[origin] {
+			seen[origin] = true
+			out = append(out, origin)
+		}
+	}
+	return out
+}
+
+// mcpConnectorURL resolves MCP_CONNECTOR_URL, defaulting to BASE_URL's /mcp.
+//
+// The value must be exactly /mcp at BASE_URL or at one of the public origins,
+// because those are the only URLs whose discovery documents advertise
+// themselves as the resource: see internal/mcpauth's Service.ResourceFor.
+func mcpConnectorURL(raw, baseURL string, publicOrigins []string) (string, error) {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return base + "/mcp", nil
+	}
+
+	origin, ok := strings.CutSuffix(raw, "/mcp")
+	if !ok {
+		return "", fmt.Errorf("%q must end in /mcp", raw)
+	}
+	normalised, err := normaliseOrigin(origin)
+	if err != nil {
+		return "", fmt.Errorf("%q: the part before /mcp %s", raw, err)
+	}
+	if normalised != origin {
+		return "", fmt.Errorf("%q must be written as %s/mcp", raw, normalised)
+	}
+
+	allowed := append([]string{}, publicOrigins...)
+	if b, baseErr := normaliseOrigin(base); baseErr == nil {
+		allowed = append(allowed, b)
+	}
+	for _, candidate := range allowed {
+		if candidate == origin {
+			return raw, nil
+		}
+	}
+	return "", fmt.Errorf("%q is not /mcp at BASE_URL or at one of PUBLIC_ORIGINS", raw)
+}
+
+// normaliseOrigin reduces an http(s) origin to lower-case scheme://host[:port]
+// without a trailing slash, or says why it is not one.
+func normaliseOrigin(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return "", errors.New("is not a URL")
+	}
+	if u.Scheme != "https" && u.Scheme != "http" {
+		return "", errors.New("must start with https:// or http://")
+	}
+	if u.Host == "" || u.Hostname() == "" {
+		return "", errors.New("has no host")
+	}
+	if u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return "", errors.New("must be an origin only (scheme://host), with no path, query or fragment")
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host), nil
 }
 
 // splitList parses a comma-separated list, trimming and dropping empties.
