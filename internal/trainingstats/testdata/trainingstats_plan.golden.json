@@ -1,0 +1,88 @@
+{
+  "hasPlan": true,
+  "state": "ready",
+  "needs": [],
+  "weeks": [
+    {
+      "weekStart": "2026-09-28",
+      "planned": 0,
+      "done": 0,
+      "setsPrescribed": 0,
+      "setsDone": 0,
+      "onTarget": false
+    },
+    {
+      "weekStart": "2026-10-05",
+      "planned": 1,
+      "done": 1,
+      "setsPrescribed": 7,
+      "setsDone": 7,
+      "onTarget": true
+    },
+    {
+      "weekStart": "2026-10-12",
+      "planned": 2,
+      "done": 2,
+      "setsPrescribed": 16,
+      "setsDone": 14,
+      "onTarget": true
+    },
+    {
+      "weekStart": "2026-10-19",
+      "planned": 2,
+      "done": 2,
+      "setsPrescribed": 16,
+      "setsDone": 14,
+      "onTarget": true
+    },
+    {
+      "weekStart": "2026-10-26",
+      "planned": 2,
+      "done": 1,
+      "setsPrescribed": 16,
+      "setsDone": 7,
+      "onTarget": false
+    },
+    {
+      "weekStart": "2026-11-02",
+      "planned": 2,
+      "done": 2,
+      "setsPrescribed": 9,
+      "setsDone": 8,
+      "onTarget": true
+    },
+    {
+      "weekStart": "2026-11-09",
+      "planned": 2,
+      "done": 2,
+      "setsPrescribed": 16,
+      "setsDone": 14,
+      "onTarget": true
+    },
+    {
+      "weekStart": "2026-11-16",
+      "planned": 2,
+      "done": 2,
+      "setsPrescribed": 16,
+      "setsDone": 14,
+      "onTarget": true
+    }
+  ],
+  "sessionsPct": 91,
+  "setsPct": 80,
+  "weeksOnTarget": 5,
+  "weeksCounted": 6,
+  "revisions": [
+    {
+      "date": "2026-10-07",
+      "kind": "generated",
+      "text": "New plan: Upper Lower"
+    },
+    {
+      "date": "2026-10-28",
+      "kind": "edited",
+      "text": "Plan edited: Upper Lower"
+    }
+  ],
+  "read": "5 of 6 weeks on target. 10 of 11 planned sessions done (91%), and 80% of the prescribed sets."
+}

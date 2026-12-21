@@ -5105,6 +5105,226 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /training-stats/strength:
+    get:
+      operationId: getTrainingStatsStrength
+      summary: Each lift's estimated max over time, with its records marked
+      description: >-
+        The lifts trained on the most days, at most eight, each with the best
+        estimated one-rep max of every training day in the window, which of
+        those days were records, and the state the lift is in. The state is
+        read by the rule GET /horizon reads `plateau` by, from the same series:
+        Horizon shows where a lift is heading, this shows where it has been.
+        The one difference is when a state appears. Horizon gives none until it
+        can also forecast the lift (six sessions over four weeks, the last
+        within three); here six sessions in the last six weeks are enough. So
+        a lift can have a state here while Horizon still says insufficient,
+        and the two never give different states. Estimated maxes count sets of
+        twelve reps or fewer and credit up to four reps in reserve. A record day
+        holds a set the records list counts as a personal record (the same rule
+        as /lifts/stats and awards), judged over the last year whatever the
+        window; the first set a lift is logged with is its baseline. Arithmetic, with no model call. Weights are kilograms
+        whatever the person's units; only the sentences are written in their
+        units. Every status and state is an open string.
+      tags: [training]
+      parameters:
+        - $ref: '#/components/parameters/TrainingStatsRange'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStatsStrength'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /training-stats/strength/{key}/rep-records:
+    get:
+      operationId: getTrainingStatsRepRecords
+      summary: The heaviest set at each rep count for one lift
+      description: >-
+        The heaviest loaded working set done for exactly 1, 2 … 12 reps, over
+        everything the person has logged. Warm-ups and bodyweight sets are left
+        out; a drop set counts. When the same weight was done for the same reps
+        more than once, the date is the first time. A rep count never done has
+        no row.
+      tags: [training]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: The lift's key from GET /training-stats/strength — its catalog slug, or its name in lower case.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStatsRepRecords'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /training-stats/body:
+    get:
+      operationId: getTrainingStatsBody
+      summary: Body weight with its trend, and girth measurements
+      description: >-
+        Weight as one point per day weighed (the mean of that day's readings,
+        from weights typed in, synced from any phone or scale, or entered with
+        a progress check: the readings GET /horizon forecasts from), with the
+        trend under the day-to-day noise and how fast that trend is moving.
+        The trend is an exponentially weighted average that moves a tenth of
+        the way toward each new reading; it is computed from before the window
+        opens, so it is the same line whatever range is asked for. The rate
+        needs five days weighed in the last two weeks, covering at least a
+        week. Girths come from
+        progress checks. Weights are kilograms and girths centimetres whatever
+        the person's units; only the sentences are written in their units.
+      tags: [training]
+      parameters:
+        - $ref: '#/components/parameters/TrainingStatsRange'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStatsBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /training-stats/balance:
+    get:
+      operationId: getTrainingStatsBalance
+      summary: Sets per muscle against the plan, push against pull, and weekly load
+      description: >-
+        Working sets per muscle for each of the last weeks, the running one
+        included, beside what the plan asked of that muscle. A set counts 1
+        toward a muscle its exercise drives and 0.4 toward one that assists,
+        done and planned alike, so both are fractional; the muscles card of
+        /lifts/stats counts driven muscles only, in whole sets, and so reads
+        differently. Planned sets come from the plan version in force that
+        week at that week's volume (hold, build or deload), with a band of 0.8
+        to 1.2 times around them. A plan exercise that lists no muscles takes
+        the catalog's; one the catalog does not know is left out of the
+        planned figures and said so in the read. Weeks are Monday to Monday in
+        the person's zone. Pairs count each working set once, by its
+        exercise's first primary muscle: push is chest, delts, triceps, quads
+        and calves; pull is lats, rhomboids, traps, biceps, forearms,
+        hamstrings, glutes and erectors; upper is chest, delts, triceps, lats,
+        rhomboids, traps, biceps, forearms, serratus and neck; lower is quads,
+        hamstrings, glutes, calves, adductors and erectors; abs are on neither
+        side of either. Load compares a week's working sets with the person's
+        own 28-day weighted average and says nothing about what any amount of
+        training does. The reads describe the last finished week. Arithmetic,
+        with no model call. Nothing is recorded by reading. Every state,
+        position and key is an open string.
+      tags: [training]
+      parameters:
+        - name: weeks
+          in: query
+          required: false
+          description: How many weeks to return, ending with the running one.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 26
+            default: 8
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStatsBalance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training-stats/plan:
+    get:
+      operationId: getTrainingStatsPlan
+      summary: The plan against what was done, week by week
+      description: >-
+        Planned and finished sessions for each of the last weeks, the running
+        one included, counted the way GET /insights/training counts plan
+        adherence, so the weeks add up to that figure over the same days. A
+        week is on target when every planned session was done. Weeks counted
+        are finished weeks whose plan asked for at least one session: a week
+        that ended before the person's first plan, a rest week and the running
+        week are left out rather than failed, and the week the first plan was
+        written in counts from that day. Prescribed sets are the week's sets at
+        its volume, from the plan version in force that week; a done set is a
+        working set of the prescribed exercise or of the substitute it names,
+        capped at the prescribed count for each exercise. Without a plan the
+        answer is still 200, with hasPlan false and no weeks. Nothing is
+        recorded by reading. Every state and kind is an open string.
+      tags: [training]
+      parameters:
+        - name: weeks
+          in: query
+          required: false
+          description: How many weeks to return, ending with the running one.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 26
+            default: 12
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStatsPlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training-stats/changes:
+    get:
+      operationId: getTrainingStatsChanges
+      summary: What moved between a month and the one before
+      description: >-
+        At most five things that changed by more than their own noise between
+        the month asked for and the month before it, biggest first, with no
+        more than two from one family. A lift's best estimated max must move
+        2.5 percent (only lifts trained in both periods); a muscle's sets 2 a
+        week on average; planned sessions done 10 percentage points (finished
+        weeks, each in the month its Monday is in); trend weight 0.3
+        kilograms (the trend at the last weigh-in of each period). A month
+        that is over is compared with the whole month before. The running
+        month is compared over the same number of days from the start of the
+        month before, or with the whole of it when it is shorter; the read
+        says which. A month in which nothing passed its floor is ready with no
+        items and says so; the list is never padded. Each change is a fact
+        with a direction, not a verdict. Magnitudes are in kilograms whatever
+        the person's units; only the sentences are written in their units.
+        Sets and weigh-ins are read over the last year, so an older month has
+        little to compare. Every family, direction, unit and state is an open
+        string.
+      tags: [training]
+      parameters:
+        - name: month
+          in: query
+          required: false
+          description: The month to read, YYYY-MM, in the person's zone. When absent, the current month, or the one before it during the current month's first six days. The current month asked for by name in those days needs data. A month that has not started is refused.
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingStatsChanges'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /today/lighter:
     get:
       operationId: getLighterDay
@@ -8696,6 +8916,18 @@ components:
       scheme: bearer
       description: An `nk_` connection token from Settings → Connections.
   parameters:
+    TrainingStatsRange:
+      name: range
+      in: query
+      required: false
+      description: >-
+        The window to return: week (7 days), month (30), quarter (90) or year
+        (12 calendar months), ending today in the person's zone. Anything
+        else, or nothing, is quarter. The window only cuts the points sent;
+        states, records, rates and reads are the same whatever it is.
+      schema:
+        type: string
+        default: quarter
     MCPRequestID:
       name: requestID
       in: path
@@ -9536,6 +9768,450 @@ components:
                 type: number
               lastReps:
                 type: integer
+    TrainingStatsStrengthPoint:
+      type: object
+      required: [date, e1rmKg, pr]
+      properties:
+        date:
+          type: string
+          format: date
+          description: The person's calendar date.
+        e1rmKg:
+          type: number
+          description: The day's best estimated one-rep max, in kilograms.
+        pr:
+          type: boolean
+          description: True on a day holding a personal record, by the same rule as the /lifts/stats records list.
+    TrainingStatsLift:
+      type: object
+      required: [key, name, status, statusText, exposuresSincePr, slopePctPerWeek, state, needs, points, read]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+          description: The catalog slug. Absent for a lift typed in by hand.
+        status:
+          type: string
+          description: >-
+            progressing, holding, plateau, sliding or insufficient, by the rule
+            GET /horizon reads a lift's `plateau` by. An open string.
+        statusText:
+          type: string
+        exposuresSincePr:
+          type: integer
+          description: Sessions since the lift's last record, or since its first session when it has had none. Counted over the last year, not the window.
+        slopePctPerWeek:
+          type: [number, 'null']
+          description: The trend over the last eight weeks, in percent of the estimated max per week. Null when state is needs_data.
+        state:
+          type: string
+          description: ready or needs_data. An open string. Points are sent either way.
+        needs:
+          type: array
+          description: What is missing when state is needs_data; codes lift_sessions or lift_recent. Empty when ready.
+          items:
+            $ref: '#/components/schemas/HorizonNeed'
+        points:
+          type: array
+          description: The training days inside the window, oldest first.
+          items:
+            $ref: '#/components/schemas/TrainingStatsStrengthPoint'
+        read:
+          type: string
+          description: One sentence on what the chart shows, in the request's language and the person's units.
+    TrainingStatsStrength:
+      type: object
+      required: [range, units, lifts, revisions]
+      properties:
+        range:
+          type: string
+          description: The window the points cover; week, month, quarter or year.
+        units:
+          type: string
+          description: metric or imperial; the units the sentences are written in. Numbers are always kilograms.
+        lifts:
+          type: array
+          description: Most-trained first, at most eight. Empty when nothing has been logged.
+          items:
+            $ref: '#/components/schemas/TrainingStatsLift'
+        revisions:
+          type: array
+          description: The days the plan changed inside the window, oldest first. Empty without a plan.
+          items:
+            $ref: '#/components/schemas/TrainingStatsRevision'
+    TrainingStatsRevision:
+      type: object
+      required: [date, kind, text]
+      properties:
+        date:
+          type: string
+          format: date
+          description: The person's calendar date. A switch is dated to the Monday of the week it first shows in.
+        kind:
+          type: string
+          description: >-
+            generated (a new plan, written or imported), edited (a change to a
+            plan; several on one day are one) or switched (going back to an
+            older plan). An open string.
+        text:
+          type: string
+          description: The change in the request's language, naming the plan.
+    TrainingStatsMuscleDose:
+      type: object
+      required: [muscle, label, sets, plannedLow, planned, plannedHigh, previousSets]
+      properties:
+        muscle:
+          type: string
+          description: A muscle key, as in the exercise catalog. An open string.
+        label:
+          type: string
+        sets:
+          type: number
+          description: Working sets done, to one decimal place.
+        plannedLow:
+          type: [number, 'null']
+          description: 0.8 times planned. Null in a week with no plan.
+        planned:
+          type: [number, 'null']
+          description: Sets the plan asked of the muscle that week; 0 when it asked none. Null in a week with no plan.
+        plannedHigh:
+          type: [number, 'null']
+          description: 1.2 times planned. Null in a week with no plan.
+        previousSets:
+          type: number
+          description: Sets of the week before.
+    TrainingStatsBalanceWeek:
+      type: object
+      required: [weekStart, muscles]
+      properties:
+        weekStart:
+          type: string
+          format: date
+          description: The week's Monday in the person's zone.
+        muscles:
+          type: array
+          description: Every muscle trained or planned in any week returned, in the same order each week.
+          items:
+            $ref: '#/components/schemas/TrainingStatsMuscleDose'
+    TrainingStatsPairSide:
+      type: object
+      required: [key, label, sets]
+      properties:
+        key:
+          type: string
+          description: push, pull, upper or lower. An open string.
+        label:
+          type: string
+        sets:
+          type: integer
+          description: Working sets, over the weeks returned, of exercises whose first primary muscle is on this side.
+    TrainingStatsPair:
+      type: object
+      required: [key, a, b, read]
+      properties:
+        key:
+          type: string
+          description: push_pull or upper_lower. An open string.
+        a:
+          $ref: '#/components/schemas/TrainingStatsPairSide'
+        b:
+          $ref: '#/components/schemas/TrainingStatsPairSide'
+        read:
+          type: string
+          description: The two counts and their ratio, beside the ratio of the plan as written when there is one.
+    TrainingStatsLoadWeek:
+      type: object
+      required: [weekStart, sets, baseline]
+      properties:
+        weekStart:
+          type: string
+          format: date
+        sets:
+          type: integer
+          description: Working sets in the week.
+        baseline:
+          type: number
+          description: A usual week's sets; seven times the 28-day weighted average of daily sets at the end of the week. 0 before the first set.
+    TrainingStatsLoad:
+      type: object
+      required: [state, needs, weekly, position, read]
+      properties:
+        state:
+          type: string
+          description: ready or needs_data. An open string. Weekly is sent either way.
+        needs:
+          type: array
+          description: Code load_days when there are under 28 days of training history, load_recent when there are but none of the training is recent. Empty when ready.
+          items:
+            $ref: '#/components/schemas/HorizonNeed'
+        weekly:
+          type: array
+          description: The weeks returned, oldest first.
+          items:
+            $ref: '#/components/schemas/TrainingStatsLoadWeek'
+        position:
+          type: string
+          description: >-
+            below, steady or above; the last finished week against its
+            baseline, below under 0.8 times and above over 1.2 times. Empty
+            when state is needs_data. An open string.
+        read:
+          type: string
+    TrainingStatsBalance:
+      type: object
+      required: [units, weeks, pairs, load, unmappedSets, state, needs, read]
+      properties:
+        units:
+          type: string
+          description: metric or imperial.
+        weeks:
+          type: array
+          description: Oldest first, ending with the running week.
+          items:
+            $ref: '#/components/schemas/TrainingStatsBalanceWeek'
+        pairs:
+          type: array
+          description: push_pull, then upper_lower.
+          items:
+            $ref: '#/components/schemas/TrainingStatsPair'
+        load:
+          $ref: '#/components/schemas/TrainingStatsLoad'
+        unmappedSets:
+          type: integer
+          description: Working sets, over the weeks returned, of exercises with no known muscles. They are in no muscle's count.
+        state:
+          type: string
+          description: ready or needs_data. An open string.
+        needs:
+          type: array
+          description: Code sets when no working set was logged in the weeks returned. Empty when ready.
+          items:
+            $ref: '#/components/schemas/HorizonNeed'
+        read:
+          type: string
+          description: One or more sentences on the last finished week, in the request's language.
+    TrainingStatsChange:
+      type: object
+      required: [key, family, direction, magnitude, unit, text]
+      properties:
+        key:
+          type: string
+          description: What moved within the family; a lift's key, a muscle key, sessions or trend_weight.
+        family:
+          type: string
+          description: strength, dose, adherence or body. An open string.
+        direction:
+          type: string
+          description: up or down. An open string.
+        magnitude:
+          type: number
+          description: The size of the change in unit, never negative, to one decimal place.
+        unit:
+          type: string
+          description: >-
+            percent (of the earlier best estimated max), sets_per_week,
+            points (percentage points of planned sessions) or kg. An open
+            string.
+        text:
+          type: string
+          description: The change as a sentence, in the request's language and the person's units.
+    TrainingStatsChanges:
+      type: object
+      required: [month, units, state, needs, items, read]
+      properties:
+        month:
+          type: string
+          description: The month compared, YYYY-MM.
+        units:
+          type: string
+          description: metric or imperial.
+        state:
+          type: string
+          description: ready or needs_data. ready with no items is a month much like the one before. An open string.
+        needs:
+          type: array
+          description: Code changes_data when nothing was measured in both periods. Empty when ready.
+          items:
+            $ref: '#/components/schemas/HorizonNeed'
+        items:
+          type: array
+          description: Biggest change first; at most five, at most two of a family.
+          items:
+            $ref: '#/components/schemas/TrainingStatsChange'
+        read:
+          type: string
+          description: Which stretches are compared, and whether anything moved.
+    TrainingStatsPlanWeek:
+      type: object
+      required: [weekStart, planned, done, setsPrescribed, setsDone, onTarget]
+      properties:
+        weekStart:
+          type: string
+          format: date
+        planned:
+          type: integer
+          description: Plan days in the week. 0 in a week with no plan.
+        done:
+          type: integer
+          description: Plan days finished.
+        setsPrescribed:
+          type: integer
+        setsDone:
+          type: integer
+          description: Never more than setsPrescribed.
+        onTarget:
+          type: boolean
+          description: True when planned is above 0 and done reaches it.
+    TrainingStatsPlan:
+      type: object
+      required: [hasPlan, state, needs, weeks, sessionsPct, setsPct, weeksOnTarget, weeksCounted, revisions, read]
+      properties:
+        hasPlan:
+          type: boolean
+        state:
+          type: string
+          description: ready or needs_data. An open string.
+        needs:
+          type: array
+          description: Code plan without a plan, plan_weeks before the first finished week on one. Empty when ready.
+          items:
+            $ref: '#/components/schemas/HorizonNeed'
+        weeks:
+          type: array
+          description: Oldest first, ending with the running week. Empty without a plan.
+          items:
+            $ref: '#/components/schemas/TrainingStatsPlanWeek'
+        sessionsPct:
+          type: [integer, 'null']
+          description: Finished sessions as a percentage of planned, over the weeks counted. Null when none are counted.
+        setsPct:
+          type: [integer, 'null']
+          description: Done sets as a percentage of prescribed, over the weeks counted. Null when nothing was prescribed in them.
+        weeksOnTarget:
+          type: integer
+        weeksCounted:
+          type: integer
+          description: Finished weeks whose plan asked for at least one session.
+        revisions:
+          type: array
+          description: The days the plan changed inside the weeks returned, oldest first.
+          items:
+            $ref: '#/components/schemas/TrainingStatsRevision'
+        read:
+          type: string
+    TrainingStatsRepRecord:
+      type: object
+      required: [reps, weightKg, date]
+      properties:
+        reps:
+          type: integer
+          description: 1 to 12.
+        weightKg:
+          type: number
+        date:
+          type: string
+          format: date
+          description: The day the weight was first done for these reps.
+    TrainingStatsRepRecords:
+      type: object
+      required: [units, key, name, rows]
+      properties:
+        units:
+          type: string
+          description: metric or imperial. Numbers are always kilograms.
+        key:
+          type: string
+        name:
+          type: string
+          description: The name on the lift's newest set.
+        rows:
+          type: array
+          description: Fewest reps first. Empty for a lift with no loaded working set of twelve reps or fewer.
+          items:
+            $ref: '#/components/schemas/TrainingStatsRepRecord'
+    TrainingStatsWeightPoint:
+      type: object
+      required: [date, kg]
+      properties:
+        date:
+          type: string
+          format: date
+        kg:
+          type: number
+    TrainingStatsWeight:
+      type: object
+      required: [state, needs, raw, trend, ratePerWeekKg, read]
+      properties:
+        state:
+          type: string
+          description: ready or needs_data. An open string. Raw and trend are sent either way.
+        needs:
+          type: array
+          description: >-
+            What is missing when state is needs_data. Code weigh_ins when fewer
+            than five days were weighed in the last two weeks, weigh_in_span
+            when there are five but they cover under a week. Empty when ready.
+          items:
+            $ref: '#/components/schemas/HorizonNeed'
+        raw:
+          type: array
+          description: One point per day weighed inside the window; the mean of that day's readings.
+          items:
+            $ref: '#/components/schemas/TrainingStatsWeightPoint'
+        trend:
+          type: array
+          description: The trend on each of the days in raw.
+          items:
+            $ref: '#/components/schemas/TrainingStatsWeightPoint'
+        ratePerWeekKg:
+          type: [number, 'null']
+          description: How fast the trend is moving now, in kilograms per week; negative when falling. Null when state is needs_data.
+        read:
+          type: string
+          description: One sentence on what the chart shows, in the request's language and the person's units.
+    TrainingStatsGirthPoint:
+      type: object
+      required: [date, cm]
+      properties:
+        date:
+          type: string
+          format: date
+        cm:
+          type: number
+    TrainingStatsMeasurement:
+      type: object
+      required: [key, label, points]
+      properties:
+        key:
+          type: string
+          description: waist, hips, chest, thigh or arm. An open string.
+        label:
+          type: string
+        points:
+          type: array
+          description: Oldest first; never empty.
+          items:
+            $ref: '#/components/schemas/TrainingStatsGirthPoint'
+    TrainingStatsBody:
+      type: object
+      required: [range, units, weight, measurements]
+      properties:
+        range:
+          type: string
+          description: The window the points cover; week, month, quarter or year.
+        units:
+          type: string
+          description: metric or imperial; the units the sentences are written in. Numbers are always kilograms and centimetres.
+        weight:
+          $ref: '#/components/schemas/TrainingStatsWeight'
+        measurements:
+          type: array
+          description: One entry for each girth measured inside the window, in the order waist, hips, chest, thigh, arm.
+          items:
+            $ref: '#/components/schemas/TrainingStatsMeasurement'
     LighterDay:
       type: object
       required: [offered, readiness]
@@ -11100,10 +11776,13 @@ components:
           description: The heaviest set by estimated max, e.g. "105 kg × 5". Absent for bodyweight.
         e1rmKg:
           type: number
+          description: The best estimated one-rep max. Counts sets of twelve reps or fewer and credits up to four reps in reserve; 0 when no set gives an estimate.
         previousVolumeKg:
           type: number
+          description: Volume last time. Absent when the exercise was not done before with a load.
         previousE1rmKg:
           type: number
+          description: Absent, with changeE1rmKg, unless both sessions give an estimate.
         changeE1rmKg:
           type: number
     LiftLast:
@@ -11143,16 +11822,23 @@ components:
           type: number
         bestE1rmKg:
           type: number
+          description: The best estimated one-rep max. Counts sets of twelve reps or fewer and credits up to four reps in reserve; 0 when no set gives an estimate.
         lastOn:
           type: string
           format: date
         trend:
           type: array
-          description: The best estimated max on each day it was trained, oldest first.
+          description: The best estimated max on each day that gives one, oldest first.
           items:
             $ref: '#/components/schemas/LiftDayValue'
     LiftRecord:
       type: object
+      description: >-
+        A set that raised its exercise's best estimated max. Judged by the
+        adjusted estimate the forecast and the training stats use: only sets of
+        twelve reps or fewer count, and up to four reps in reserve are credited
+        as reps. A warm-up, a bodyweight set or a longer set never sets a
+        record.
       required: [exerciseName, date, weightKg, reps, e1rmKg, previousE1rmKg]
       properties:
         exerciseName:
@@ -11166,8 +11852,10 @@ components:
           type: integer
         e1rmKg:
           type: number
+          description: The set's adjusted estimated max. With reps in reserve logged it is higher than Epley's formula on the reps alone.
         previousE1rmKg:
           type: number
+          description: The adjusted estimated max it beat.
     BodyMap:
       type: object
       required: [days, muscles]

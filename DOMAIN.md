@@ -286,6 +286,60 @@ actually made can replace the recomputed backtest once enough have come due.
 
 ---
 
+# Training stats
+
+`internal/trainingstats` is the history beside Horizon's forecast: each lift's
+estimated max over time with its records marked, the heaviest set at each rep
+count, and body weight with the trend under its noise. It owns no tables; its
+arithmetic and the one-line read under each chart are in
+`internal/trainingstats/tstat`.
+
+What must stay true, so the same thing never reads two ways on two screens:
+
+- **A lift's state comes from Horizon's classifier.** The series is
+  `forecast.LiftHistories`, the state is `forecast.Progress`, and the slope and
+  what is missing come from `forecast.ProgressEvidence`, which `Progress`
+  itself reads. Horizon shows that state only for a lift it can also forecast
+  (`forecast.ForecastLift`), so a lift may have a state here while Horizon
+  still says insufficient. The two never give different states.
+- **One rule for strength.** `lift.AdjustedE1RM` (sets of twelve reps or fewer,
+  up to four reps in reserve credited) is what the records list
+  (`lift.Records`), exercise bests, session recaps, awards, the forecast and
+  these charts all measure by. A lift with no such set has no estimate.
+- **One set of weigh-ins.** Weights are read through Horizon's own functions
+  (`horizon.TypedWeighIns`, `SyncedWeighIns`, `CheckWeighIn`), by metric and
+  never by the device that synced them.
+- **A range only cuts what is drawn.** Records, states, the weight trend and
+  its rate are computed on everything read, then cut to the window. Weights
+  are read from one fixed day whatever the range, because the trend moves per
+  reading and would otherwise be a different line in each.
+- **A read is chosen by rule and worded by the catalogue** (`trainingstats.*`),
+  with no model call. Numbers on the wire are kilograms and centimetres; only
+  sentences are written in the person's units, converted before rounding.
+- **Reading history records nothing.** The balance and plan blocks read past
+  weeks through `workouts.PlannedWeeks` and `RecordedSchedule`, never
+  `PlanSchedule` or `WeekProgress`, which record the week they are asked in.
+- **Plan sessions are counted once.** A week's planned and finished sessions
+  are `activity.PlanAdherence` over the schedule `/insights/training` counts
+  by, so the weeks add up to that page's figure. A week that ended before the
+  first plan was written has no plan, and the week it was written in counts
+  from that day; over a span reaching back that far the two differ on purpose.
+- **Planned sets come from the plan as it was.** Each week is read from the
+  plan version in force when it ended (`PlanForIntakeAsOf`), at that week's
+  volume. Done and planned sets per muscle are both `lift.MuscleWeights`, so
+  they are fractional; the muscles card of `/lifts/stats` counts primary
+  muscles in whole sets and is a different figure.
+- **Weeks are the person's own** (`activity.WeekStart`), never UTC's.
+- **A month's changes are measured as their own blocks measure them**, in the
+  month and the one before, and kept only past a noise floor (`tstat.Rank`).
+  The running month is compared day for day. A change has a direction and no
+  verdict.
+- **Load is a habit, not a hazard.** A week is compared with the person's own
+  28-day average of daily sets. No read says what an amount of training does
+  to a body.
+
+---
+
 # Adding a new domain
 
 The checklist, in order:

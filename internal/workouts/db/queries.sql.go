@@ -7,6 +7,7 @@ package workoutsdb
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -395,6 +396,51 @@ func (q *Queries) ListCurrentPlans(ctx context.Context, arg ListCurrentPlansPara
 	return items, nil
 }
 
+const listPlanVersions = `-- name: ListPlanVersions :many
+SELECT p.id, p.intake_id, p.name, p.source, p.edited_from, p.created_at
+FROM workout_plans p
+WHERE p.user_id = $1
+ORDER BY p.created_at, p.id
+`
+
+type ListPlanVersionsRow struct {
+	ID         uuid.UUID
+	IntakeID   uuid.UUID
+	Name       string
+	Source     string
+	EditedFrom *uuid.UUID
+	CreatedAt  time.Time
+}
+
+// ListPlanVersions is every version of every plan, oldest first, without the
+// plan bodies: enough to say when the plan changed and how.
+func (q *Queries) ListPlanVersions(ctx context.Context, userID uuid.UUID) ([]ListPlanVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listPlanVersions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPlanVersionsRow{}
+	for rows.Next() {
+		var i ListPlanVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IntakeID,
+			&i.Name,
+			&i.Source,
+			&i.EditedFrom,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlans = `-- name: ListPlans :many
 SELECT id, user_id, intake_id, name, plan, model, provider, created_at, source, edited_from FROM workout_plans
 WHERE user_id = $1
@@ -474,6 +520,40 @@ func (q *Queries) ListWeeksBetween(ctx context.Context, arg ListWeeksBetweenPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const planForIntakeAsOf = `-- name: PlanForIntakeAsOf :one
+SELECT id, user_id, intake_id, name, plan, model, provider, created_at, source, edited_from FROM workout_plans
+WHERE user_id = $1 AND intake_id = $2 AND created_at <= $3
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type PlanForIntakeAsOfParams struct {
+	UserID    uuid.UUID
+	IntakeID  uuid.UUID
+	CreatedAt time.Time
+}
+
+// PlanForIntakeAsOf is the version of one plan that was the newest at a past
+// moment: what the person was following then, before any later edit. Rows are
+// never updated, so the answer for a moment never changes.
+func (q *Queries) PlanForIntakeAsOf(ctx context.Context, arg PlanForIntakeAsOfParams) (WorkoutPlan, error) {
+	row := q.db.QueryRow(ctx, planForIntakeAsOf, arg.UserID, arg.IntakeID, arg.CreatedAt)
+	var i WorkoutPlan
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.IntakeID,
+		&i.Name,
+		&i.Plan,
+		&i.Model,
+		&i.Provider,
+		&i.CreatedAt,
+		&i.Source,
+		&i.EditedFrom,
+	)
+	return i, err
 }
 
 const previousWeekWithIntake = `-- name: PreviousWeekWithIntake :one

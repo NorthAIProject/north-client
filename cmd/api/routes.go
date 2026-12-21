@@ -102,6 +102,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/supplements"
 	appsync "github.com/NorthAIProject/north-client/internal/sync"
 	"github.com/NorthAIProject/north-client/internal/toolaudit"
+	"github.com/NorthAIProject/north-client/internal/trainingstats"
 	"github.com/NorthAIProject/north-client/internal/users"
 	"github.com/NorthAIProject/north-client/internal/vault"
 	vaultdb "github.com/NorthAIProject/north-client/internal/vault/db"
@@ -679,6 +680,21 @@ func routes(
 		Snapshots:    horizon.NewRepository(pool),
 	})
 
+	// Training stats owns no tables either. It reads the same slices, by the
+	// same rules, as Horizon, so a lift or a weight reads the same on both.
+	trainingStatsSvc := trainingstats.NewService(trainingstats.Sources{
+		Lifts:        liftSvc,
+		Measurements: biometricSvc,
+		Readings:     healthSvc,
+		Checks:       progressSvc,
+		Preferences:  preferencesSvc,
+		Records:      trainingstats.NewRepository(pool),
+		Plans:        workoutSvc,
+		Sessions:     activitySvc,
+		Names:        liftSvc,
+		Catalog:      exerciseSvc,
+	})
+
 	// Built here rather than beside the other slices because a weekly review
 	// reads the whole week through insights: it has to come after everything
 	// insights itself depends on. Without Context the generator still runs and
@@ -1170,10 +1186,11 @@ func routes(
 		lighter: lighterday.NewAPI(lighterSvc).WithCoveredBy(func(ctx context.Context, u users.User) bool {
 			return outreachSvc != nil && outreachSvc.CoversRecovery(ctx, u)
 		}),
-		outreach:  outreach.NewAPI(outreachSvc),
-		horizon:   horizon.NewAPI(horizonSvc),
-		firstWeek: firstweek.NewAPI(firstWeekSvc),
-		push:      push.NewAPI(pushSvc),
+		outreach:      outreach.NewAPI(outreachSvc),
+		horizon:       horizon.NewAPI(horizonSvc),
+		trainingStats: trainingstats.NewAPI(trainingStatsSvc),
+		firstWeek:     firstweek.NewAPI(firstWeekSvc),
+		push:          push.NewAPI(pushSvc),
 	})
 
 	// Health ingest sits beside /mcp for exactly the reasons above: the caller is

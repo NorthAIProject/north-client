@@ -1,0 +1,133 @@
+{
+  "units": "metric",
+  "weeks": [
+    {
+      "weekStart": "2026-09-28",
+      "muscles": []
+    },
+    {
+      "weekStart": "2026-10-05",
+      "muscles": []
+    },
+    {
+      "weekStart": "2026-10-12",
+      "muscles": []
+    },
+    {
+      "weekStart": "2026-10-19",
+      "muscles": []
+    },
+    {
+      "weekStart": "2026-10-26",
+      "muscles": []
+    },
+    {
+      "weekStart": "2026-11-02",
+      "muscles": []
+    },
+    {
+      "weekStart": "2026-11-09",
+      "muscles": []
+    },
+    {
+      "weekStart": "2026-11-16",
+      "muscles": []
+    }
+  ],
+  "pairs": [
+    {
+      "key": "push_pull",
+      "a": {
+        "key": "push",
+        "label": "Push",
+        "sets": 0
+      },
+      "b": {
+        "key": "pull",
+        "label": "Pull",
+        "sets": 0
+      },
+      "read": "No working sets on either side in these weeks."
+    },
+    {
+      "key": "upper_lower",
+      "a": {
+        "key": "upper",
+        "label": "Upper body",
+        "sets": 0
+      },
+      "b": {
+        "key": "lower",
+        "label": "Lower body",
+        "sets": 0
+      },
+      "read": "No working sets on either side in these weeks."
+    }
+  ],
+  "load": {
+    "state": "needs_data",
+    "needs": [
+      {
+        "code": "load_days",
+        "have": 0,
+        "want": 28,
+        "text": "0 of 28 days of training history"
+      }
+    ],
+    "weekly": [
+      {
+        "weekStart": "2026-09-28",
+        "sets": 0,
+        "baseline": 0
+      },
+      {
+        "weekStart": "2026-10-05",
+        "sets": 0,
+        "baseline": 0
+      },
+      {
+        "weekStart": "2026-10-12",
+        "sets": 0,
+        "baseline": 0
+      },
+      {
+        "weekStart": "2026-10-19",
+        "sets": 0,
+        "baseline": 0
+      },
+      {
+        "weekStart": "2026-10-26",
+        "sets": 0,
+        "baseline": 0
+      },
+      {
+        "weekStart": "2026-11-02",
+        "sets": 0,
+        "baseline": 0
+      },
+      {
+        "weekStart": "2026-11-09",
+        "sets": 0,
+        "baseline": 0
+      },
+      {
+        "weekStart": "2026-11-16",
+        "sets": 0,
+        "baseline": 0
+      }
+    ],
+    "position": "",
+    "read": "0 of 28 days of training history. Too few to say what a usual week is."
+  },
+  "unmappedSets": 0,
+  "state": "needs_data",
+  "needs": [
+    {
+      "code": "sets",
+      "have": 0,
+      "want": 1,
+      "text": "Log a working set: none in these weeks"
+    }
+  ],
+  "read": "No working sets logged in these weeks, so there is no balance to read."
+}

@@ -1,0 +1,37 @@
+{
+  "range": "month",
+  "units": "metric",
+  "lifts": [
+    {
+      "key": "goblet squat",
+      "name": "Goblet Squat",
+      "status": "insufficient",
+      "statusText": "Not enough sessions yet",
+      "exposuresSincePr": 1,
+      "slopePctPerWeek": null,
+      "state": "needs_data",
+      "needs": [
+        {
+          "code": "lift_sessions",
+          "have": 2,
+          "want": 6,
+          "text": "2 of 6 Goblet Squat sessions in the last six weeks"
+        }
+      ],
+      "points": [
+        {
+          "date": "2026-11-17",
+          "e1rmKg": 40,
+          "pr": false
+        },
+        {
+          "date": "2026-11-20",
+          "e1rmKg": 40,
+          "pr": false
+        }
+      ],
+      "read": "2 of 6 sessions in the last six weeks. Too few to read a trend."
+    }
+  ],
+  "revisions": []
+}

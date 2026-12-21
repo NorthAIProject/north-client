@@ -52,6 +52,23 @@ WHERE user_id = $1 AND intake_id = $2
 ORDER BY created_at DESC
 LIMIT 1;
 
+-- PlanForIntakeAsOf is the version of one plan that was the newest at a past
+-- moment: what the person was following then, before any later edit. Rows are
+-- never updated, so the answer for a moment never changes.
+-- name: PlanForIntakeAsOf :one
+SELECT * FROM workout_plans
+WHERE user_id = $1 AND intake_id = $2 AND created_at <= $3
+ORDER BY created_at DESC
+LIMIT 1;
+
+-- ListPlanVersions is every version of every plan, oldest first, without the
+-- plan bodies: enough to say when the plan changed and how.
+-- name: ListPlanVersions :many
+SELECT p.id, p.intake_id, p.name, p.source, p.edited_from, p.created_at
+FROM workout_plans p
+WHERE p.user_id = $1
+ORDER BY p.created_at, p.id;
+
 -- ListCurrentPlans returns one row per plan: the version the person is
 -- currently following.
 --

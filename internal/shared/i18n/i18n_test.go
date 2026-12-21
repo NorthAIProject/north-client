@@ -197,3 +197,50 @@ func TestFormatIndexesSitBeforeTheVerb(t *testing.T) {
 		}
 	}
 }
+
+// A sentence is formatted with the same arguments in every language, so a
+// translation that uses a verb English does not (or drops one English has)
+// prints "%!d(BADINDEX)" or silently loses a number. Checked for the
+// training statistics, whose reads are nearly all formatted: every key in
+// every catalogue, with the same verbs on the same arguments as English.
+func TestTrainingStatsFormatVerbsMatchEnglish(t *testing.T) {
+	verb := regexp.MustCompile(`%\[\d+\][a-zA-Z]`)
+	verbs := func(s string) string {
+		set := map[string]bool{}
+		for _, m := range verb.FindAllString(s, -1) {
+			set[m] = true
+		}
+		out := make([]string, 0, len(set))
+		for m := range set {
+			out = append(out, m)
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	checked := 0
+	for key, source := range english {
+		if !strings.HasPrefix(key, "trainingstats.") {
+			continue
+		}
+		checked++
+		if bare := regexp.MustCompile(`%[a-zA-Z]`).FindString(strings.ReplaceAll(source, "%%", "")); bare != "" {
+			t.Errorf("%s: %q has no argument index; write %%[1]%s", key, bare, bare[1:])
+		}
+		for locale, catalogue := range catalogues {
+			translated, ok := catalogue[key]
+			if !ok || translated == "" {
+				t.Errorf("%s: %s is missing", locale, key)
+				continue
+			}
+			if got, want := verbs(translated), verbs(source); got != want {
+				t.Errorf("%s: %s formats [%s], English formats [%s]", locale, key, got, want)
+			}
+			if strings.Count(translated, "%%") != strings.Count(source, "%%") {
+				t.Errorf("%s: %s has a different number of literal percent signs than English", locale, key)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no trainingstats keys found")
+	}
+}

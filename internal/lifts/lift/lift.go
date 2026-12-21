@@ -92,8 +92,9 @@ func (s Set) Volume() float64 {
 }
 
 // E1RM is the set's estimated one-rep max by Epley's formula, the one most
-// training apps use. It is least reliable past about ten reps, so those sets
-// still count but rarely set a record.
+// training apps use, on the reps as logged. It is least reliable past about
+// ten reps. It describes the one set; everything that compares sets (records,
+// exercise bests, recaps, the forecast) reads AdjustedE1RM.
 func (s Set) E1RM() float64 { return E1RM(s.WeightKg, s.Reps) }
 
 // E1RM for a weight and reps. A single is its own max.
@@ -104,7 +105,40 @@ func E1RM(weightKg float64, reps int) float64 {
 	return weightKg * (1 + float64(reps)/30)
 }
 
+// Limits on which sets say anything about maximal strength.
+const (
+	// maxRepsForE1RM: an estimated max from a set of twenty says more about
+	// endurance than strength, and Epley's formula drifts badly up there.
+	maxRepsForE1RM = 12
+	// maxRIRCredit caps the reps in reserve added to a set. "Five left" is a
+	// guess; crediting all of them would let a guess set the trend.
+	maxRIRCredit = 4
+)
+
+// AdjustedE1RM is a set's estimated one-rep max, crediting the reps the
+// person said they had left: 100 kg for 5 with 2 in reserve is treated as
+// 100 kg for 7. Without that, a deliberately easy week reads as a loss of
+// strength.
+//
+// False for a set that says nothing about maximal strength: a warm-up, a
+// bodyweight set, or one past maxRepsForE1RM reps.
+//
+// It is the one rule for what strength is compared in: the records list,
+// exercise bests, session recaps, awards, the forecast and the training stats
+// all read it.
+func AdjustedE1RM(s Set) (float64, bool) {
+	if !s.Counts() || s.WeightKg <= 0 || s.Reps <= 0 || s.Reps > maxRepsForE1RM {
+		return 0, false
+	}
+	reps := s.Reps
+	if s.RIR != nil && *s.RIR > 0 {
+		reps += min(*s.RIR, maxRIRCredit)
+	}
+	return E1RM(s.WeightKg, reps), true
+}
+
 // Record is a set that beat every earlier estimated max for its exercise.
+// E1RM and Previous are adjusted maxes (see AdjustedE1RM).
 type Record struct {
 	Set      Set
 	E1RM     float64
@@ -112,18 +146,20 @@ type Record struct {
 }
 
 // Records walks sets oldest first and returns each that raised its
-// exercise's best estimated max. The first set of an exercise is its
-// baseline, not a record. Bodyweight sets and warm-ups never count.
+// exercise's best adjusted max. The first set of an exercise is its
+// baseline, not a record. A set AdjustedE1RM rejects (a warm-up, a
+// bodyweight set, one past twelve reps) neither sets a record nor raises
+// the bar for later ones.
 func Records(sets []Set) []Record {
-	sorted := Working(sets)
+	sorted := append([]Set(nil), sets...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].PerformedAt.Before(sorted[j].PerformedAt) })
 	best := map[string]float64{}
 	var out []Record
 	for _, s := range sorted {
-		if s.WeightKg <= 0 {
+		e, ok := AdjustedE1RM(s)
+		if !ok {
 			continue
 		}
-		e := s.E1RM()
 		prev, seen := best[s.Key()]
 		if seen && e > prev+0.05 {
 			out = append(out, Record{Set: s, E1RM: util.RoundHalfUpToScale(e, 1), Previous: util.RoundHalfUpToScale(prev, 1)})
@@ -143,11 +179,12 @@ type Exercise struct {
 	Sets     int
 	Reps     int
 	VolumeKg float64
-	// Best weight moved for any reps, and the best estimated max.
+	// Best weight moved for any reps, and the best adjusted max (see
+	// AdjustedE1RM). BestE1RM is 0 when no set gives an estimate.
 	BestWeightKg float64
 	BestE1RM     float64
 	LastOn       time.Time
-	// Trend is the best estimated max on each day it was trained, oldest first.
+	// Trend is the best adjusted max on each day that gives one, oldest first.
 	Trend []DayValue
 }
 
@@ -181,9 +218,9 @@ func ByExercise(sets []Set) []Exercise {
 		e.Reps += s.Reps
 		e.VolumeKg += s.Volume()
 		e.BestWeightKg = math.Max(e.BestWeightKg, s.WeightKg)
-		e.BestE1RM = math.Max(e.BestE1RM, s.E1RM())
-		if s.E1RM() > days[s.Key()][s.LogDate] {
-			days[s.Key()][s.LogDate] = s.E1RM()
+		if v, ok := AdjustedE1RM(s); ok {
+			e.BestE1RM = math.Max(e.BestE1RM, v)
+			days[s.Key()][s.LogDate] = math.Max(days[s.Key()][s.LogDate], v)
 		}
 	}
 	for i := range out {
@@ -289,7 +326,11 @@ func Summary(sets []Set, records []Record) string {
 		if i == 5 {
 			break
 		}
-		fmt.Fprintf(&b, " %s: %d sets, best %.1f kg, est. 1RM %.1f kg.", e.Name, e.Sets, e.BestWeightKg, e.BestE1RM)
+		fmt.Fprintf(&b, " %s: %d sets, best %.1f kg", e.Name, e.Sets, e.BestWeightKg)
+		if e.BestE1RM > 0 {
+			fmt.Fprintf(&b, ", est. 1RM %.1f kg", e.BestE1RM)
+		}
+		b.WriteByte('.')
 	}
 	for _, r := range records {
 		fmt.Fprintf(&b, " New record on %s: %s %.1f kg x %d (est. 1RM %.1f kg).",

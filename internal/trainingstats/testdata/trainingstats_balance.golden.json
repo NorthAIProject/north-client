@@ -1,0 +1,447 @@
+{
+  "units": "metric",
+  "weeks": [
+    {
+      "weekStart": "2026-10-26",
+      "muscles": [
+        {
+          "muscle": "quads",
+          "label": "Quads",
+          "sets": 0,
+          "plannedLow": 3.2,
+          "planned": 4,
+          "plannedHigh": 4.8,
+          "previousSets": 4
+        },
+        {
+          "muscle": "glutes",
+          "label": "Glutes",
+          "sets": 0,
+          "plannedLow": 3.7,
+          "planned": 4.6,
+          "plannedHigh": 5.5,
+          "previousSets": 4.6
+        },
+        {
+          "muscle": "hamstrings",
+          "label": "Hamstrings",
+          "sets": 0,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 3
+        },
+        {
+          "muscle": "delts",
+          "label": "Delts",
+          "sets": 1.6,
+          "plannedLow": 1.3,
+          "planned": 1.6,
+          "plannedHigh": 1.9,
+          "previousSets": 1.6
+        },
+        {
+          "muscle": "biceps",
+          "label": "Biceps",
+          "sets": 1.2,
+          "plannedLow": 1,
+          "planned": 1.2,
+          "plannedHigh": 1.4,
+          "previousSets": 1.2
+        },
+        {
+          "muscle": "triceps",
+          "label": "Triceps",
+          "sets": 1.6,
+          "plannedLow": 1.3,
+          "planned": 1.6,
+          "plannedHigh": 1.9,
+          "previousSets": 1.6
+        },
+        {
+          "muscle": "lats",
+          "label": "Lats",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 3
+        },
+        {
+          "muscle": "rhomboids",
+          "label": "Rhomboids",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 3
+        },
+        {
+          "muscle": "erectors",
+          "label": "Erectors",
+          "sets": 0,
+          "plannedLow": 1,
+          "planned": 1.2,
+          "plannedHigh": 1.4,
+          "previousSets": 1.2
+        },
+        {
+          "muscle": "chest",
+          "label": "Chest",
+          "sets": 4,
+          "plannedLow": 3.2,
+          "planned": 4,
+          "plannedHigh": 4.8,
+          "previousSets": 4
+        }
+      ]
+    },
+    {
+      "weekStart": "2026-11-02",
+      "muscles": [
+        {
+          "muscle": "quads",
+          "label": "Quads",
+          "sets": 2,
+          "plannedLow": 1.6,
+          "planned": 2,
+          "plannedHigh": 2.4,
+          "previousSets": 0
+        },
+        {
+          "muscle": "glutes",
+          "label": "Glutes",
+          "sets": 2.8,
+          "plannedLow": 2.2,
+          "planned": 2.8,
+          "plannedHigh": 3.4,
+          "previousSets": 0
+        },
+        {
+          "muscle": "hamstrings",
+          "label": "Hamstrings",
+          "sets": 2,
+          "plannedLow": 1.6,
+          "planned": 2,
+          "plannedHigh": 2.4,
+          "previousSets": 0
+        },
+        {
+          "muscle": "delts",
+          "label": "Delts",
+          "sets": 0.8,
+          "plannedLow": 0.6,
+          "planned": 0.8,
+          "plannedHigh": 1,
+          "previousSets": 1.6
+        },
+        {
+          "muscle": "biceps",
+          "label": "Biceps",
+          "sets": 0.8,
+          "plannedLow": 0.6,
+          "planned": 0.8,
+          "plannedHigh": 1,
+          "previousSets": 1.2
+        },
+        {
+          "muscle": "triceps",
+          "label": "Triceps",
+          "sets": 0.8,
+          "plannedLow": 0.6,
+          "planned": 0.8,
+          "plannedHigh": 1,
+          "previousSets": 1.6
+        },
+        {
+          "muscle": "lats",
+          "label": "Lats",
+          "sets": 2,
+          "plannedLow": 1.6,
+          "planned": 2,
+          "plannedHigh": 2.4,
+          "previousSets": 3
+        },
+        {
+          "muscle": "rhomboids",
+          "label": "Rhomboids",
+          "sets": 2,
+          "plannedLow": 1.6,
+          "planned": 2,
+          "plannedHigh": 2.4,
+          "previousSets": 3
+        },
+        {
+          "muscle": "erectors",
+          "label": "Erectors",
+          "sets": 0.8,
+          "plannedLow": 0.6,
+          "planned": 0.8,
+          "plannedHigh": 1,
+          "previousSets": 0
+        },
+        {
+          "muscle": "chest",
+          "label": "Chest",
+          "sets": 2,
+          "plannedLow": 1.6,
+          "planned": 2,
+          "plannedHigh": 2.4,
+          "previousSets": 4
+        }
+      ]
+    },
+    {
+      "weekStart": "2026-11-09",
+      "muscles": [
+        {
+          "muscle": "quads",
+          "label": "Quads",
+          "sets": 4,
+          "plannedLow": 3.2,
+          "planned": 4,
+          "plannedHigh": 4.8,
+          "previousSets": 2
+        },
+        {
+          "muscle": "glutes",
+          "label": "Glutes",
+          "sets": 4.6,
+          "plannedLow": 3.7,
+          "planned": 4.6,
+          "plannedHigh": 5.5,
+          "previousSets": 2.8
+        },
+        {
+          "muscle": "hamstrings",
+          "label": "Hamstrings",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 2
+        },
+        {
+          "muscle": "delts",
+          "label": "Delts",
+          "sets": 0,
+          "plannedLow": 1.3,
+          "planned": 1.6,
+          "plannedHigh": 1.9,
+          "previousSets": 0.8
+        },
+        {
+          "muscle": "biceps",
+          "label": "Biceps",
+          "sets": 1.2,
+          "plannedLow": 1,
+          "planned": 1.2,
+          "plannedHigh": 1.4,
+          "previousSets": 0.8
+        },
+        {
+          "muscle": "triceps",
+          "label": "Triceps",
+          "sets": 1.6,
+          "plannedLow": 1.3,
+          "planned": 1.6,
+          "plannedHigh": 1.9,
+          "previousSets": 0.8
+        },
+        {
+          "muscle": "lats",
+          "label": "Lats",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 2
+        },
+        {
+          "muscle": "rhomboids",
+          "label": "Rhomboids",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 2
+        },
+        {
+          "muscle": "erectors",
+          "label": "Erectors",
+          "sets": 1.2,
+          "plannedLow": 1,
+          "planned": 1.2,
+          "plannedHigh": 1.4,
+          "previousSets": 0.8
+        },
+        {
+          "muscle": "chest",
+          "label": "Chest",
+          "sets": 4,
+          "plannedLow": 3.2,
+          "planned": 4,
+          "plannedHigh": 4.8,
+          "previousSets": 2
+        }
+      ]
+    },
+    {
+      "weekStart": "2026-11-16",
+      "muscles": [
+        {
+          "muscle": "quads",
+          "label": "Quads",
+          "sets": 4,
+          "plannedLow": 3.2,
+          "planned": 4,
+          "plannedHigh": 4.8,
+          "previousSets": 4
+        },
+        {
+          "muscle": "glutes",
+          "label": "Glutes",
+          "sets": 4.6,
+          "plannedLow": 3.7,
+          "planned": 4.6,
+          "plannedHigh": 5.5,
+          "previousSets": 4.6
+        },
+        {
+          "muscle": "hamstrings",
+          "label": "Hamstrings",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 3
+        },
+        {
+          "muscle": "delts",
+          "label": "Delts",
+          "sets": 1.6,
+          "plannedLow": 1.3,
+          "planned": 1.6,
+          "plannedHigh": 1.9,
+          "previousSets": 0
+        },
+        {
+          "muscle": "biceps",
+          "label": "Biceps",
+          "sets": 1.2,
+          "plannedLow": 1,
+          "planned": 1.2,
+          "plannedHigh": 1.4,
+          "previousSets": 1.2
+        },
+        {
+          "muscle": "triceps",
+          "label": "Triceps",
+          "sets": 1.6,
+          "plannedLow": 1.3,
+          "planned": 1.6,
+          "plannedHigh": 1.9,
+          "previousSets": 1.6
+        },
+        {
+          "muscle": "lats",
+          "label": "Lats",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 3
+        },
+        {
+          "muscle": "rhomboids",
+          "label": "Rhomboids",
+          "sets": 3,
+          "plannedLow": 2.4,
+          "planned": 3,
+          "plannedHigh": 3.6,
+          "previousSets": 3
+        },
+        {
+          "muscle": "erectors",
+          "label": "Erectors",
+          "sets": 1.2,
+          "plannedLow": 1,
+          "planned": 1.2,
+          "plannedHigh": 1.4,
+          "previousSets": 1.2
+        },
+        {
+          "muscle": "chest",
+          "label": "Chest",
+          "sets": 4,
+          "plannedLow": 3.2,
+          "planned": 4,
+          "plannedHigh": 4.8,
+          "previousSets": 4
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "key": "push_pull",
+      "a": {
+        "key": "push",
+        "label": "Push",
+        "sets": 24
+      },
+      "b": {
+        "key": "pull",
+        "label": "Pull",
+        "sets": 19
+      },
+      "read": "Working sets, Push to Pull: 24 to 19, or 1.26 to 1. The plan as written is 1.27 to 1."
+    },
+    {
+      "key": "upper_lower",
+      "a": {
+        "key": "upper",
+        "label": "Upper body",
+        "sets": 25
+      },
+      "b": {
+        "key": "lower",
+        "label": "Lower body",
+        "sets": 18
+      },
+      "read": "Working sets, Upper body to Lower body: 25 to 18, or 1.39 to 1. The plan as written is 1.00 to 1."
+    }
+  ],
+  "load": {
+    "state": "ready",
+    "needs": [],
+    "weekly": [
+      {
+        "weekStart": "2026-10-26",
+        "sets": 7,
+        "baseline": 9.8
+      },
+      {
+        "weekStart": "2026-11-02",
+        "sets": 8,
+        "baseline": 8.7
+      },
+      {
+        "weekStart": "2026-11-09",
+        "sets": 17,
+        "baseline": 11.2
+      },
+      {
+        "weekStart": "2026-11-16",
+        "sets": 14,
+        "baseline": 13.5
+      }
+    ],
+    "position": "above",
+    "read": "Last week had 17 working sets, above the usual 11."
+  },
+  "unmappedSets": 3,
+  "state": "ready",
+  "needs": [],
+  "read": "Last week 9 of 10 planned muscle groups landed inside their planned range. Below it: Delts. 3 working sets in these weeks were exercises outside the catalog, so their muscles are not counted. 1 planned exercise has no muscles listed, so the planned range leaves it out."
+}

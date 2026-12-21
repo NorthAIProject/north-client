@@ -4,14 +4,58 @@ import (
 	"context"
 	"time"
 
+	"github.com/NorthAIProject/north-client/internal/biometrics"
 	"github.com/NorthAIProject/north-client/internal/bodymap"
+	"github.com/NorthAIProject/north-client/internal/health"
 	"github.com/NorthAIProject/north-client/internal/horizon/forecast"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/users"
 )
 
-const metricBodyMass = "body_mass"
+// MetricBodyMass is the health metric a synced weight is stored under,
+// whichever phone or scale it came from.
+const MetricBodyMass = "body_mass"
+
+// typedWeighInsRead is how many typed-in measurements are asked for.
+const typedWeighInsRead = 400
+
+// A weight can land in three places: typed into the app, synced from a phone
+// or scale, or entered with a progress check. The three functions below turn
+// each into weigh-ins, so everything that reads weight (the forecast, the
+// training stats) counts the same readings.
+
+// TypedWeighIns is the weights typed into the app on or after since.
+func TypedWeighIns(rows []biometrics.Biometric, user users.User, since time.Time) []forecast.Point {
+	var out []forecast.Point
+	for _, b := range rows {
+		if b.WeightKg > 0 && !b.CreatedAt.Before(since) {
+			out = append(out, forecast.Point{At: b.CreatedAt.In(user.Location()), Value: b.WeightKg})
+		}
+	}
+	return out
+}
+
+// SyncedWeighIns is the weights synced from a phone or a scale.
+func SyncedWeighIns(rows []health.Stored, user users.User) []forecast.Point {
+	var out []forecast.Point
+	for _, r := range rows {
+		if r.Value > 0 {
+			out = append(out, forecast.Point{At: r.StartedAt.In(user.Location()), Value: r.Value})
+		}
+	}
+	return out
+}
+
+// CheckWeighIn is the weight entered with a progress check. False for a
+// check with none, or whose weight was only carried over from an earlier
+// one: that is not a weigh-in.
+func CheckWeighIn(c progresscheck.Check, user users.User) (forecast.Point, bool) {
+	if c.WeightKg == nil || *c.WeightKg <= 0 || c.WeightCarried {
+		return forecast.Point{}, false
+	}
+	return forecast.Point{At: CheckTime(c, user), Value: *c.WeightKg}, true
+}
 
 // bodyData is what the weight, waist and figure forecasts are read from.
 type bodyData struct {
@@ -34,29 +78,21 @@ func (s *Service) body(ctx context.Context, user users.User, now time.Time) (bod
 	since := now.Add(-bodyWindow)
 
 	if s.o.Measurements != nil {
-		rows, err := s.o.Measurements.History(ctx, user.ID, 400)
+		rows, err := s.o.Measurements.History(ctx, user.ID, typedWeighInsRead)
 		if err != nil {
 			return bodyData{}, err
 		}
-		for i, b := range rows {
-			if i == 0 {
-				out.heightCm = b.HeightCm // newest first
-			}
-			if b.WeightKg > 0 && !b.CreatedAt.Before(since) {
-				out.weighIns = append(out.weighIns, forecast.Point{At: b.CreatedAt.In(user.Location()), Value: b.WeightKg})
-			}
+		if len(rows) > 0 {
+			out.heightCm = rows[0].HeightCm // newest first
 		}
+		out.weighIns = append(out.weighIns, TypedWeighIns(rows, user, since)...)
 	}
 	if s.o.Readings != nil {
-		rows, err := s.o.Readings.Between(ctx, user.ID, metricBodyMass, since, now)
+		rows, err := s.o.Readings.Between(ctx, user.ID, MetricBodyMass, since, now)
 		if err != nil {
 			return bodyData{}, err
 		}
-		for _, r := range rows {
-			if r.Value > 0 {
-				out.weighIns = append(out.weighIns, forecast.Point{At: r.StartedAt.In(user.Location()), Value: r.Value})
-			}
-		}
+		out.weighIns = append(out.weighIns, SyncedWeighIns(rows, user)...)
 	}
 	if s.o.Checks != nil {
 		checks, err := s.o.Checks.History(ctx, user)
@@ -65,15 +101,15 @@ func (s *Service) body(ctx context.Context, user users.User, now time.Time) (bod
 		}
 		var newest time.Time
 		for _, c := range checks {
-			at := checkTime(c, user)
+			at := CheckTime(c, user)
 			if !at.Before(newest) {
 				newest, out.latest, out.hasCheck = at, c.Measurements, true
 			}
 			if at.Before(since) {
 				continue
 			}
-			if c.WeightKg != nil && *c.WeightKg > 0 && !c.WeightCarried {
-				out.weighIns = append(out.weighIns, forecast.Point{At: at, Value: *c.WeightKg})
+			if p, ok := CheckWeighIn(c, user); ok {
+				out.weighIns = append(out.weighIns, p)
 			}
 			if c.WaistCm != nil && *c.WaistCm > 0 {
 				out.waists = append(out.waists, forecast.Point{At: at, Value: *c.WaistCm})
@@ -92,10 +128,10 @@ func (s *Service) body(ctx context.Context, user users.User, now time.Time) (bod
 	return out, nil
 }
 
-// checkTime is noon of the day a check was measured on, in the person's
+// CheckTime is noon of the day a check was measured on, in the person's
 // zone: a date has no time of day, and noon keeps it on its own day
 // wherever it is read.
-func checkTime(c progresscheck.Check, user users.User) time.Time {
+func CheckTime(c progresscheck.Check, user users.User) time.Time {
 	y, m, d := c.MeasuredOn.Date()
 	return time.Date(y, m, d, 12, 0, 0, 0, user.Location())
 }

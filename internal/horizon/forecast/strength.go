@@ -21,31 +21,7 @@ const (
 	liftRecent = 21 * Day
 	// MaxLifts is how many lifts are forecast: the ones trained most.
 	MaxLifts = 6
-	// maxRepsForE1RM: an estimated max from a set of twenty says more about
-	// endurance than strength, and Epley's formula drifts badly up there.
-	maxRepsForE1RM = 12
-	// maxRIRCredit caps the reps in reserve added to a set. "Five left" is a
-	// guess; crediting all of them would let a guess set the trend.
-	maxRIRCredit = 4
 )
-
-// AdjustedE1RM is a set's estimated one-rep max, crediting the reps the
-// person said they had left: 100 kg for 5 with 2 in reserve is treated as
-// 100 kg for 7. Without that, a deliberately easy week reads as a loss of
-// strength.
-//
-// False for a set that says nothing about maximal strength: a warm-up, a
-// bodyweight set, or one past maxRepsForE1RM reps.
-func AdjustedE1RM(s lift.Set) (float64, bool) {
-	if !s.Counts() || s.WeightKg <= 0 || s.Reps <= 0 || s.Reps > maxRepsForE1RM {
-		return 0, false
-	}
-	reps := s.Reps
-	if s.RIR != nil && *s.RIR > 0 {
-		reps += min(*s.RIR, maxRIRCredit)
-	}
-	return lift.E1RM(s.WeightKg, reps), true
-}
 
 // LiftHistory is one lift's sets reduced to a series: the best adjusted max
 // of each day it was trained.
@@ -80,7 +56,7 @@ func LiftHistories(sets []lift.Set) []LiftHistory {
 	at := map[dayKey]time.Time{}
 	meta := map[string]*LiftHistory{}
 	for _, s := range sets {
-		value, ok := AdjustedE1RM(s)
+		value, ok := lift.AdjustedE1RM(s)
 		if !ok {
 			continue
 		}

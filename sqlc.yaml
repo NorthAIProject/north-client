@@ -676,3 +676,13 @@ sql:
         package: aiconsentdb
         out: internal/aiconsent/db
         overrides: *overrides
+
+  - engine: postgresql
+    schema: migrations
+    queries: internal/trainingstats/db/queries.sql
+    gen:
+      go:
+        <<: *gen
+        package: trainingstatsdb
+        out: internal/trainingstats/db
+        overrides: *overrides

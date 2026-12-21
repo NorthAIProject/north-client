@@ -18,18 +18,31 @@ const (
 
 // Plateau thresholds.
 const (
-	plateauWindow      = 6 * 7 * Day
-	plateauMinSessions = 6
-	plateauHalf        = 4 * 7 * Day
+	plateauWindow = 6 * 7 * Day
+	// ProgressMinSessions is how many sessions in the last six weeks it
+	// takes to read a lift's state.
+	ProgressMinSessions = 6
+	plateauHalf         = 4 * 7 * Day
 	// risingPerWeek is the slope, in percent of the max per week, that
 	// counts as progress. A quarter of a percent a week is 1 kg on a 100 kg
 	// lift in a month: about the smallest change a barbell can show.
 	risingPerWeek = 0.25
-	// A best within 1 % of the earlier best is the same lift on a different
-	// day, not an improvement.
-	sameBest = 1.01
+	// SameBest: a best within 1 % of the earlier best is the same lift on a
+	// different day, not an improvement.
+	SameBest = 1.01
 	lostBest = 0.97
 )
+
+// ProgressEvidence is what Progress reads a lift's state from: how many
+// sessions the last six weeks hold, and the trend over the last eight. ok is
+// false when no trend can be fitted. Anything that words a state (a slope,
+// what is still missing) reads these, so it cannot disagree with the state.
+func ProgressEvidence(points []Point, now time.Time) (sessions int, trend Trend, ok bool) {
+	pts := until(sorted(points), now)
+	sessions = len(since(pts, now.Add(-plateauWindow)))
+	trend, ok = Fit(since(pts, now.Add(-2*plateauHalf)))
+	return sessions, trend, ok
+}
 
 // Progress reads the state of one lift from its per-day maxes.
 //
@@ -39,13 +52,13 @@ const (
 // flat trend after one early spike hides steady work.
 func Progress(points []Point, now time.Time) string {
 	pts := until(sorted(points), now)
-	if len(since(pts, now.Add(-plateauWindow))) < plateauMinSessions {
+	sessions, trend, ok := ProgressEvidence(pts, now)
+	if sessions < ProgressMinSessions {
 		return ProgressInsufficient
 	}
 
 	recent := since(pts, now.Add(-plateauHalf))
 	earlier := until(since(pts, now.Add(-2*plateauHalf)), now.Add(-plateauHalf))
-	trend, ok := Fit(since(pts, now.Add(-2*plateauHalf)))
 	if !ok || len(recent) == 0 {
 		return ProgressInsufficient
 	}
@@ -63,7 +76,7 @@ func Progress(points []Point, now time.Time) string {
 		return ProgressProgressing
 	case now4 < before4*lostBest && trend.SlopePerDay < 0:
 		return ProgressSliding
-	case now4 <= before4*sameBest:
+	case now4 <= before4*SameBest:
 		return ProgressPlateau
 	default:
 		return ProgressHolding

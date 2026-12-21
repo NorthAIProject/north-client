@@ -684,7 +684,27 @@ func (s *Service) PlanSchedule(ctx context.Context, user users.User, rg timerang
 	if _, err = s.WeekProgress(ctx, user, time.Now()); err != nil {
 		return activity.Schedule{}, false, err
 	}
+	return s.schedule(ctx, user, active, rg)
+}
 
+// RecordedSchedule is PlanSchedule without recording anything: the weeks as
+// they stand in the database, and the active plan's usual week for the rest.
+// For a reader that must not write, such as a statistics page. It differs
+// from PlanSchedule only in a current week nobody has opened yet, which is
+// read as the plan's usual week rather than recorded as it.
+func (s *Service) RecordedSchedule(ctx context.Context, user users.User, rg timerange.Range) (activity.Schedule, bool, error) {
+	active, err := s.repo.ActivePlan(ctx, user.ID)
+	if err != nil {
+		if apperr.Is(err, apperr.ErrNotFound) {
+			return activity.Schedule{}, false, nil
+		}
+		return activity.Schedule{}, false, err
+	}
+	return s.schedule(ctx, user, active, rg)
+}
+
+// schedule is the training days of every week in rg under the active plan.
+func (s *Service) schedule(ctx context.Context, user users.User, active StoredPlan, rg timerange.Range) (activity.Schedule, bool, error) {
 	loc := user.Location()
 	out := activity.Schedule{Weeks: make(map[string][]activity.PlanSlot)}
 	for _, slot := range plan.DefaultWeek(active.Plan, active.IntakeID, 0) {

@@ -171,30 +171,6 @@ func liftSets(slug string, weeks int, perWeek int, endKg, perDay float64) []lift
 	return out
 }
 
-func TestAdjustedE1RM(t *testing.T) {
-	rir := func(n int) *int { return &n }
-	cases := []struct {
-		name string
-		set  lift.Set
-		want float64
-		ok   bool
-	}{
-		{"as logged", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5}, lift.E1RM(100, 5), true},
-		{"two in reserve", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5, RIR: rir(2)}, lift.E1RM(100, 7), true},
-		{"reserve is capped", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5, RIR: rir(9)}, lift.E1RM(100, 9), true},
-		{"to failure", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5, RIR: rir(0)}, lift.E1RM(100, 5), true},
-		{"warm-up", lift.Set{Kind: lift.KindWarmup, WeightKg: 60, Reps: 5}, 0, false},
-		{"bodyweight", lift.Set{Kind: lift.KindWork, Reps: 12}, 0, false},
-		{"too many reps", lift.Set{Kind: lift.KindWork, WeightKg: 40, Reps: 20}, 0, false},
-	}
-	for _, c := range cases {
-		got, ok := AdjustedE1RM(c.set)
-		if ok != c.ok || math.Abs(got-c.want) > 1e-9 {
-			t.Errorf("%s: got %.2f %v, want %.2f %v", c.name, got, ok, c.want, c.ok)
-		}
-	}
-}
-
 func TestForecastLiftReady(t *testing.T) {
 	hist := LiftHistories(liftSets("squat", 30, 2, 140, 0.05))
 	if len(hist) != 1 {

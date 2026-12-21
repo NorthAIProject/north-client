@@ -1,0 +1,49 @@
+{
+  "month": "2026-11",
+  "units": "metric",
+  "state": "ready",
+  "needs": [],
+  "items": [
+    {
+      "key": "barbell-squat",
+      "family": "strength",
+      "direction": "up",
+      "magnitude": 16.7,
+      "unit": "percent",
+      "text": "Barbell Squat: best estimated max up 16.7%, from 76.0 to 88.7 kg."
+    },
+    {
+      "key": "bench-press",
+      "family": "strength",
+      "direction": "down",
+      "magnitude": 9.1,
+      "unit": "percent",
+      "text": "Bench Press: best estimated max down 9.1%, from 83.6 to 76.0 kg."
+    },
+    {
+      "key": "biceps",
+      "family": "dose",
+      "direction": "up",
+      "magnitude": 6.3,
+      "unit": "sets_per_week",
+      "text": "Biceps: up from 1.3 to 7.6 sets a week on average."
+    },
+    {
+      "key": "trend_weight",
+      "family": "body",
+      "direction": "down",
+      "magnitude": 0.9,
+      "unit": "kg",
+      "text": "Trend weight down 0.9 kg, from 80.0 to 79.1 kg."
+    },
+    {
+      "key": "sessions",
+      "family": "adherence",
+      "direction": "down",
+      "magnitude": 25,
+      "unit": "points",
+      "text": "Planned sessions done: down from 100% to 75%."
+    }
+  ],
+  "read": "The month so far, 20 days, against the first 20 days of the month before."
+}

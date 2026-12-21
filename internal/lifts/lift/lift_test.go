@@ -1,6 +1,7 @@
 package lift_test
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -146,5 +147,90 @@ func TestValidKind(t *testing.T) {
 	}
 	if lift.ValidKind("failure") || lift.ValidKind("") {
 		t.Error("an unknown or empty kind is valid")
+	}
+}
+
+func TestAdjustedE1RM(t *testing.T) {
+	t.Parallel()
+	rir := func(n int) *int { return &n }
+	cases := []struct {
+		name string
+		set  lift.Set
+		want float64
+		ok   bool
+	}{
+		{"as logged", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5}, lift.E1RM(100, 5), true},
+		{"two in reserve", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5, RIR: rir(2)}, lift.E1RM(100, 7), true},
+		{"reserve is capped", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5, RIR: rir(9)}, lift.E1RM(100, 9), true},
+		{"to failure", lift.Set{Kind: lift.KindWork, WeightKg: 100, Reps: 5, RIR: rir(0)}, lift.E1RM(100, 5), true},
+		{"twelve reps still counts", lift.Set{Kind: lift.KindWork, WeightKg: 60, Reps: 12}, lift.E1RM(60, 12), true},
+		{"warm-up", lift.Set{Kind: lift.KindWarmup, WeightKg: 60, Reps: 5}, 0, false},
+		{"bodyweight", lift.Set{Kind: lift.KindWork, Reps: 12}, 0, false},
+		{"too many reps", lift.Set{Kind: lift.KindWork, WeightKg: 40, Reps: 20}, 0, false},
+	}
+	for _, c := range cases {
+		got, ok := lift.AdjustedE1RM(c.set)
+		if ok != c.ok || math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("%s: got %.2f %v, want %.2f %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+// Records are judged by the adjusted max, the rule the forecast reads: a
+// high-rep set says more about endurance than strength, and reps in reserve
+// are strength the person chose not to spend.
+func TestRecordsUseTheAdjustedMax(t *testing.T) {
+	t.Parallel()
+	rir := func(n int) *int { return &n }
+
+	// Plain Epley would call 80 kg x 15 (120.0) a record over 100 kg x 5
+	// (116.7). It is not one, and it does not raise the bar either: the
+	// 102.5 kg x 5 (119.6) that follows is a record against 116.7.
+	recs := lift.Records([]lift.Set{
+		set("Squat", 3, 100, 5),
+		set("Squat", 10, 80, 15),
+		set("Squat", 17, 102.5, 5),
+	})
+	if len(recs) != 1 || recs[0].Set.WeightKg != 102.5 || recs[0].Previous != 116.7 {
+		t.Fatalf("records = %+v, want only 102.5 kg x 5 against 116.7", recs)
+	}
+
+	// The same load and reps with two left in reserve is a stronger set.
+	easy := set("Bench", 10, 100, 5)
+	easy.RIR = rir(2)
+	recs = lift.Records([]lift.Set{set("Bench", 3, 100, 5), easy})
+	if len(recs) != 1 || recs[0].E1RM != 123.3 || recs[0].Previous != 116.7 {
+		t.Fatalf("records = %+v, want 100 kg x 5 with 2 in reserve read as 100 kg x 7 (123.3)", recs)
+	}
+
+	// A first set past twelve reps is not the baseline: the next countable
+	// set is, so it is not a record.
+	recs = lift.Records([]lift.Set{set("Curl", 3, 10, 20), set("Curl", 10, 20, 8)})
+	if len(recs) != 0 {
+		t.Fatalf("records = %+v, want none: 20 kg x 8 is the first countable set", recs)
+	}
+}
+
+// The best estimated max and its trend read the same formula as records: reps
+// in reserve are credited and sets past twelve reps give no estimate.
+func TestByExerciseMeasuresByTheAdjustedMax(t *testing.T) {
+	t.Parallel()
+	two := 2
+	reserve := set("Squat", 1, 100, 5)
+	reserve.RIR = &two
+	ex := lift.ByExercise([]lift.Set{reserve, set("Squat", 2, 90, 20)})
+	if len(ex) != 1 || ex[0].Sets != 2 || ex[0].BestE1RM != 123.3 {
+		t.Fatalf("squat = %+v, want both sets and 123.3 (100 kg for 5 with 2 left)", ex)
+	}
+	if len(ex[0].Trend) != 1 || ex[0].Trend[0].Value != 123.3 {
+		t.Errorf("trend = %+v, want only the day that gives an estimate", ex[0].Trend)
+	}
+
+	high := lift.ByExercise([]lift.Set{set("Calf raise", 1, 60, 20)})
+	if high[0].BestE1RM != 0 || len(high[0].Trend) != 0 || high[0].BestWeightKg != 60 {
+		t.Errorf("calf raise = %+v, want a best weight and no estimate", high[0])
+	}
+	if s := lift.Summary([]lift.Set{set("Calf raise", 1, 60, 20)}, nil); strings.Contains(s, "1RM") {
+		t.Errorf("summary states an estimate nobody has: %q", s)
 	}
 }

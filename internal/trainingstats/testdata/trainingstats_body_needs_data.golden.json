@@ -1,0 +1,38 @@
+{
+  "range": "month",
+  "units": "metric",
+  "weight": {
+    "state": "needs_data",
+    "needs": [
+      {
+        "code": "weigh_ins",
+        "have": 2,
+        "want": 5,
+        "text": "2 of 5 days with a weigh-in in the last two weeks"
+      }
+    ],
+    "raw": [
+      {
+        "date": "2026-11-16",
+        "kg": 70.15
+      },
+      {
+        "date": "2026-11-20",
+        "kg": 69.7
+      }
+    ],
+    "trend": [
+      {
+        "date": "2026-11-16",
+        "kg": 70.15
+      },
+      {
+        "date": "2026-11-20",
+        "kg": 70.11
+      }
+    ],
+    "ratePerWeekKg": null,
+    "read": "2 of 5 days with a weigh-in in the last two weeks. Too few to read a rate."
+  },
+  "measurements": []
+}

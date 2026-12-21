@@ -61,6 +61,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/soreness"
 	"github.com/NorthAIProject/north-client/internal/stats"
 	"github.com/NorthAIProject/north-client/internal/supplements"
+	"github.com/NorthAIProject/north-client/internal/trainingstats"
 	"github.com/NorthAIProject/north-client/internal/vault"
 	"github.com/NorthAIProject/north-client/internal/voice"
 	"github.com/NorthAIProject/north-client/internal/weekly"
@@ -188,6 +189,7 @@ func registerBearer(g *echo.Group, apis apiSet) {
 	apis.inbox.Register(g)
 	apis.lighter.Register(g)
 	apis.horizon.Register(g)
+	apis.trainingStats.Register(g)
 	apis.outreach.Register(g)
 	apis.firstWeek.Register(g)
 	apis.push.Register(g)
@@ -256,4 +258,6 @@ type apiSet struct {
 	outreach     *outreach.API
 	firstWeek    *firstweek.API
 	push         *push.API
+
+	trainingStats *trainingstats.API
 }
