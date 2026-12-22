@@ -4,7 +4,7 @@ package i18n
 var spanishOAuth = map[string]string{
 	"oauth.title": "Conectar un agente",
 
-	"oauth.asking":            "%[1]s quiere conectarse a tu cuenta de Khepri.",
+	"oauth.asking":            "%[1]s quiere conectarse a tu cuenta de Rumosol.",
 	"oauth.destination":       "Enviará tu acceso a %[1]s.",
 	"oauth.destination.local": "Enviará tu acceso a este ordenador.",
 
@@ -23,7 +23,7 @@ var spanishOAuth = map[string]string{
 	"oauth.deny":        "Cancelar",
 	"oauth.revoke.note": "Puedes revocarlo cuando quieras en Ajustes → Conexiones.",
 
-	"oauth.new.title":    "Crea tu cuenta de Khepri",
+	"oauth.new.title":    "Crea tu cuenta de Rumosol",
 	"oauth.new.desc":     "Estás a punto de darle a un agente una memoria que dura. Necesita dónde guardarla.",
 	"oauth.new.name":     "Tu nombre",
 	"oauth.new.email":    "Correo electrónico",
@@ -40,9 +40,9 @@ var spanishOAuth = map[string]string{
 	"oauth.passkey": "Continuar con una passkey",
 
 	"oauth.error.title":          "Esa solicitud no se puede completar",
-	"oauth.error.unknown-client": "La aplicación que hace esta solicitud no está registrada en Khepri.",
+	"oauth.error.unknown-client": "La aplicación que hace esta solicitud no está registrada en Rumosol.",
 	"oauth.error.bad-redirect":   "Esta solicitud pedía enviar tu acceso a un sitio que la aplicación no ha registrado.",
 	"oauth.error.no-client":      "Esta solicitud no indicó qué aplicación la hace.",
 	"oauth.error.expired":        "Esta solicitud ha caducado. Vuelve a empezar desde tu agente.",
-	"oauth.error.home":           "Ir a Khepri",
+	"oauth.error.home":           "Ir a Rumosol",
 }

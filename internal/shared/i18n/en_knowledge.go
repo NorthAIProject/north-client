@@ -47,13 +47,13 @@ var englishKnowledge = map[string]string{
 	"knowledge.add.formats":    "PDF, Markdown, or plain text, up to 8 MB.",
 	"knowledge.add.note_label": "Or write a note",
 	"knowledge.add.title_ph":   "e.g. Physio notes, March",
-	"knowledge.add.body_ph":    "Markdown headings help Khepri quote the right part.",
+	"knowledge.add.body_ph":    "Markdown headings help Rumosol quote the right part.",
 	"knowledge.add.save":       "Save note",
 	"knowledge.drop.title":     "Drop a file, or browse",
 	"knowledge.drop.formats":   "PDF · Markdown · text",
 
 	"knowledge.empty.title": "The coach has nothing to quote yet",
-	"knowledge.empty.body":  "Add a note, or drop a PDF, Markdown, or text file. Khepri only uses what it has read here.",
+	"knowledge.empty.body":  "Add a note, or drop a PDF, Markdown, or text file. Rumosol only uses what it has read here.",
 	"knowledge.empty.cta":   "Write a note",
 
 	// Library table columns, and the document page's facts.
@@ -76,7 +76,7 @@ var englishKnowledge = map[string]string{
 	"knowledge.detail.lines":  "%[1]d lines",
 	"knowledge.detail.read":   "read %[1]s",
 
-	"knowledge.export.body": "Take everything Khepri knows about you — Markdown and original files.",
+	"knowledge.export.body": "Take everything Rumosol knows about you — Markdown and original files.",
 	"knowledge.export.cta":  "Download export",
 
 	// One document.
@@ -85,7 +85,7 @@ var englishKnowledge = map[string]string{
 	"knowledge.doc.contents": "Contents",
 
 	// Passage results, inline and behind a reply's sources.
-	"knowledge.results.none_inline": "Nothing matched. Khepri can only find what it has read — check the list below for anything still waiting.",
+	"knowledge.results.none_inline": "Nothing matched. Rumosol can only find what it has read — check the list below for anything still waiting.",
 	"knowledge.results.all":         "See all passages",
 	"knowledge.results.gone":        "The documents behind this reply are no longer in your knowledge.",
 	"knowledge.sources.one":         "1 source",
@@ -94,12 +94,12 @@ var englishKnowledge = map[string]string{
 	// The dedicated search page.
 	"knowledge.search.title":      "Search knowledge",
 	"knowledge.search.heading":    "Search passages",
-	"knowledge.search.intro":      "Find what Khepri has read across your notes and files.",
+	"knowledge.search.intro":      "Find what Rumosol has read across your notes and files.",
 	"knowledge.search.ph":         "Search passages…",
-	"knowledge.search.aria":       "Search what Khepri has read",
+	"knowledge.search.aria":       "Search what Rumosol has read",
 	"knowledge.search.searching":  "Searching…",
-	"knowledge.search.prompt":     "Type a phrase to search what Khepri has read.",
-	"knowledge.search.none":       "Nothing matched. Khepri can only find what it has read.",
+	"knowledge.search.prompt":     "Type a phrase to search what Rumosol has read.",
+	"knowledge.search.none":       "Nothing matched. Rumosol can only find what it has read.",
 	"knowledge.search.more":       "Show more",
 	"knowledge.search.count.one":  "1 passage",
 	"knowledge.search.count.many": "%[1]d passages",

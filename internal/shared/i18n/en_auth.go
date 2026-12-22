@@ -24,7 +24,7 @@ var englishAuth = map[string]string{
 	"auth.signin.create":    "Create one",
 
 	"auth.signup.title":      "Create your account",
-	"auth.signup.desc":       "Khepri remembers your goals and your progress. Start by telling it who you are.",
+	"auth.signup.desc":       "Rumosol remembers your goals and your progress. Start by telling it who you are.",
 	"auth.signup.passkey":    "Create account with a passkey",
 	"auth.signup.orpassword": "or with password",
 	"auth.signup.submit":     "Create account",
@@ -36,13 +36,13 @@ var englishAuth = map[string]string{
 	"auth.consent.terms":   "terms",
 	"auth.consent.and":     "and the",
 	"auth.consent.privacy": "privacy policy",
-	"auth.consent.health":  ", and you explicitly consent to Khepri storing and processing the health data you choose to record — weight, sleep, activity and anything health-related you write. You can export or delete all of it at any time.",
+	"auth.consent.health":  ", and you explicitly consent to Rumosol storing and processing the health data you choose to record — weight, sleep, activity and anything health-related you write. You can export or delete all of it at any time.",
 
 	"auth.forgot.page":       "Reset your password",
 	"auth.forgot.title":      "Forgot your password?",
 	"auth.forgot.sent":       "If an account exists for that address, we sent a reset link.",
-	"auth.forgot.desc":       "Enter the email you use with Khepri and we will send a link to choose a new password.",
-	"auth.forgot.check":      "Check your inbox for a message from Khepri. The link expires in one hour. If nothing arrives, check spam or try again in a few minutes.",
+	"auth.forgot.desc":       "Enter the email you use with Rumosol and we will send a link to choose a new password.",
+	"auth.forgot.check":      "Check your inbox for a message from Rumosol. The link expires in one hour. If nothing arrives, check spam or try again in a few minutes.",
 	"auth.forgot.submit":     "Send reset link",
 	"auth.forgot.remembered": "Remembered it?",
 
@@ -95,8 +95,8 @@ var englishAuth = map[string]string{
 	"auth.api.passkeys":           "Passkeys are not available.",
 	"auth.api.fields":             "Please check the highlighted fields.",
 	// The password-reset email. %[1]s in the body is the greeting line, %[2]s the link.
-	"auth.email.subject": "Reset your Khepri password",
+	"auth.email.subject": "Reset your Rumosol password",
 	"auth.email.hi":      "Hi",
 	"auth.email.hi.name": "Hi %[1]s",
-	"auth.email.body":    "%[1]s,\n\nSomeone asked to reset the password on your Khepri account.\n\nOpen this link to choose a new password (it expires in one hour):\n\n%[2]s\n\nIf you did not ask for this, you can ignore this email. Your password will stay the same.\n\n— Khepri\n",
+	"auth.email.body":    "%[1]s,\n\nSomeone asked to reset the password on your Rumosol account.\n\nOpen this link to choose a new password (it expires in one hour):\n\n%[2]s\n\nIf you did not ask for this, you can ignore this email. Your password will stay the same.\n\n— Rumosol\n",
 }

@@ -39,11 +39,11 @@ func TestPasswordResetEmailIsInTheAccountLanguage(t *testing.T) {
 	cases := []struct {
 		tag, subject, greeting, phrase string
 	}{
-		{"en", "Reset your Khepri password", "Hi Ana,", "it expires in one hour"},
-		{"es", "Restablece tu contraseña de Khepri", "Hola, Ana:", "caduca en una hora"},
-		{"pt-BR", "Redefina sua senha do Khepri", "Olá, Ana,", "Sua senha continua a mesma."},
+		{"en", "Reset your Rumosol password", "Hi Ana,", "it expires in one hour"},
+		{"es", "Restablece tu contraseña de Rumosol", "Hola, Ana:", "caduca en una hora"},
+		{"pt-BR", "Redefina sua senha do Rumosol", "Olá, Ana,", "Sua senha continua a mesma."},
 		// An account with no locale yet reads English rather than a key.
-		{"", "Reset your Khepri password", "Hi Ana,", "it expires in one hour"},
+		{"", "Reset your Rumosol password", "Hi Ana,", "it expires in one hour"},
 	}
 	for _, tc := range cases {
 		msg := passwordResetEmail(tc.tag, "Ana", link)
@@ -53,7 +53,7 @@ func TestPasswordResetEmailIsInTheAccountLanguage(t *testing.T) {
 		if !strings.HasPrefix(msg.Body, tc.greeting) {
 			t.Errorf("%q: body starts %q, want greeting %q", tc.tag, firstLine(msg.Body), tc.greeting)
 		}
-		for _, want := range []string{tc.phrase, link, "— Khepri"} {
+		for _, want := range []string{tc.phrase, link, "— Rumosol"} {
 			if !strings.Contains(msg.Body, want) {
 				t.Errorf("%q: body is missing %q:\n%s", tc.tag, want, msg.Body)
 			}

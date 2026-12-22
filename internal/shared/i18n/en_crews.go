@@ -44,7 +44,7 @@ var englishCrews = map[string]string{
 	"crews.challenge.set":          "Set",
 
 	"crews.join.title":        "Join %[1]s",
-	"crews.join.heading":      "Join %[1]s on Khepri",
+	"crews.join.heading":      "Join %[1]s on Rumosol",
 	"crews.join.desc.one":     "1 person keeping going and looking for company. In a crew you see each other's check-ins, training, streaks and the week's challenge. Messages you post are seen by everyone in the crew.",
 	"crews.join.desc.many":    "%[1]d people keeping each other going. In a crew you see each other's check-ins, training, streaks and the week's challenge. Messages you post are seen by everyone in the crew.",
 	"crews.join.signup":       "Create your account",

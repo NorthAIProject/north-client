@@ -4,7 +4,7 @@ package i18n
 // labels.
 var englishGoals = map[string]string{
 	"goals.mono":  "Direction",
-	"goals.intro": "What you are working toward. Khepri reads these before every reply.",
+	"goals.intro": "What you are working toward. Rumosol reads these before every reply.",
 	"goals.add":   "Add a goal",
 
 	"goals.empty.title": "Nothing to aim at yet",
@@ -36,7 +36,7 @@ var englishGoals = map[string]string{
 	"goals.progress.ph":     "Ran 5k three times this week without stopping.",
 
 	"goals.progress.q":    "How is it going?",
-	"goals.progress.desc": "Khepri reads your most recent note, so this is how the coach stays current.",
+	"goals.progress.desc": "Rumosol reads your most recent note, so this is how the coach stays current.",
 
 	"goals.action.achieved":   "Mark achieved",
 	"goals.action.pause":      "Pause",

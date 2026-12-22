@@ -13,7 +13,7 @@ var englishNews = map[string]string{
 	"news.settings.toggle.desc": "Turn it off and the dashboard strip disappears.",
 	"news.settings.save":        "Save",
 	"news.settings.feeds":       "Your feeds",
-	"news.settings.feeds.desc":  "Add a site or feed address; Khepri finds the feed behind it.",
+	"news.settings.feeds.desc":  "Add a site or feed address; Rumosol finds the feed behind it.",
 	"news.settings.feeds.used":  "%[1]d of %[2]d used.",
 	"news.settings.url":         "Site or feed address",
 	"news.settings.add":         "Follow",

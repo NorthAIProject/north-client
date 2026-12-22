@@ -22,7 +22,7 @@ var portugueseBrazilianAuth = map[string]string{
 	"auth.signin.create":    "Crie uma",
 
 	"auth.signup.title":      "Crie sua conta",
-	"auth.signup.desc":       "O Khepri lembra dos seus objetivos e do seu progresso. Comece contando quem você é.",
+	"auth.signup.desc":       "O Rumosol lembra dos seus objetivos e do seu progresso. Comece contando quem você é.",
 	"auth.signup.passkey":    "Criar conta com uma chave de acesso",
 	"auth.signup.orpassword": "ou com senha",
 	"auth.signup.submit":     "Criar conta",
@@ -32,13 +32,13 @@ var portugueseBrazilianAuth = map[string]string{
 	"auth.consent.terms":   "termos",
 	"auth.consent.and":     "e a",
 	"auth.consent.privacy": "política de privacidade",
-	"auth.consent.health":  ", e consente explicitamente que o Khepri armazene e trate os dados de saúde que você decidir registrar — peso, sono, atividade e qualquer coisa relacionada à saúde que você escrever. Você pode exportar ou excluir tudo a qualquer momento.",
+	"auth.consent.health":  ", e consente explicitamente que o Rumosol armazene e trate os dados de saúde que você decidir registrar — peso, sono, atividade e qualquer coisa relacionada à saúde que você escrever. Você pode exportar ou excluir tudo a qualquer momento.",
 
 	"auth.forgot.page":       "Redefina sua senha",
 	"auth.forgot.title":      "Esqueceu sua senha?",
 	"auth.forgot.sent":       "Se existir uma conta com esse endereço, enviamos um link de redefinição.",
-	"auth.forgot.desc":       "Informe o e-mail que você usa no Khepri e enviaremos um link para escolher uma nova senha.",
-	"auth.forgot.check":      "Procure na sua caixa de entrada uma mensagem do Khepri. O link expira em uma hora. Se nada chegar, confira o spam ou tente de novo em alguns minutos.",
+	"auth.forgot.desc":       "Informe o e-mail que você usa no Rumosol e enviaremos um link para escolher uma nova senha.",
+	"auth.forgot.check":      "Procure na sua caixa de entrada uma mensagem do Rumosol. O link expira em uma hora. Se nada chegar, confira o spam ou tente de novo em alguns minutos.",
 	"auth.forgot.submit":     "Enviar link",
 	"auth.forgot.remembered": "Lembrou?",
 
@@ -88,8 +88,8 @@ var portugueseBrazilianAuth = map[string]string{
 	"auth.api.reset":              "Não foi possível processar a solicitação de redefinição de senha.",
 	"auth.api.passkeys":           "As chaves de acesso não estão disponíveis.",
 	"auth.api.fields":             "Confira os campos destacados.",
-	"auth.email.subject":          "Redefina sua senha do Khepri",
+	"auth.email.subject":          "Redefina sua senha do Rumosol",
 	"auth.email.hi":               "Olá",
 	"auth.email.hi.name":          "Olá, %[1]s",
-	"auth.email.body":             "%[1]s,\n\nAlguém pediu para redefinir a senha da sua conta Khepri.\n\nAbra este link para escolher uma nova senha (ele expira em uma hora):\n\n%[2]s\n\nSe não foi você que pediu, pode ignorar este e-mail. Sua senha continua a mesma.\n\n— Khepri\n",
+	"auth.email.body":             "%[1]s,\n\nAlguém pediu para redefinir a senha da sua conta Rumosol.\n\nAbra este link para escolher uma nova senha (ele expira em uma hora):\n\n%[2]s\n\nSe não foi você que pediu, pode ignorar este e-mail. Sua senha continua a mesma.\n\n— Rumosol\n",
 }

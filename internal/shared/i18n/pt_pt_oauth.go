@@ -4,7 +4,7 @@ package i18n
 var portugueseEuropeanOAuth = map[string]string{
 	"oauth.title": "Ligar um agente",
 
-	"oauth.asking":            "%[1]s quer ligar-se à tua conta Khepri.",
+	"oauth.asking":            "%[1]s quer ligar-se à tua conta Rumosol.",
 	"oauth.destination":       "Vai enviar o teu acesso para %[1]s.",
 	"oauth.destination.local": "Vai enviar o teu acesso para este computador.",
 
@@ -23,7 +23,7 @@ var portugueseEuropeanOAuth = map[string]string{
 	"oauth.deny":        "Cancelar",
 	"oauth.revoke.note": "Podes revogar isto quando quiseres em Definições → Ligações.",
 
-	"oauth.new.title":    "Cria a tua conta Khepri",
+	"oauth.new.title":    "Cria a tua conta Rumosol",
 	"oauth.new.desc":     "Estás a dar a um agente uma memória que dura. Precisa de um sítio para a guardar.",
 	"oauth.new.name":     "O teu nome",
 	"oauth.new.email":    "Email",
@@ -40,9 +40,9 @@ var portugueseEuropeanOAuth = map[string]string{
 	"oauth.passkey": "Continuar com uma passkey",
 
 	"oauth.error.title":          "Não é possível completar esse pedido",
-	"oauth.error.unknown-client": "A aplicação que faz este pedido não está registada no Khepri.",
+	"oauth.error.unknown-client": "A aplicação que faz este pedido não está registada no Rumosol.",
 	"oauth.error.bad-redirect":   "Este pedido queria enviar o teu acesso para um sítio que a aplicação não registou.",
 	"oauth.error.no-client":      "Este pedido não disse qual é a aplicação que está a pedir.",
 	"oauth.error.expired":        "Este pedido expirou. Começa outra vez a partir do teu agente.",
-	"oauth.error.home":           "Ir para o Khepri",
+	"oauth.error.home":           "Ir para o Rumosol",
 }

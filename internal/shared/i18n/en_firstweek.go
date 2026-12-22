@@ -35,7 +35,7 @@ var englishFirstWeek = map[string]string{
 
 	"firstweek.review.title":         "Your first week",
 	"firstweek.review.next":          "What next?",
-	"firstweek.review.next.intro":    "The rest of Khepri is open now. Pick one thing to keep going with.",
+	"firstweek.review.next.intro":    "The rest of Rumosol is open now. Pick one thing to keep going with.",
 	"firstweek.review.next.habits":   "Build a habit",
 	"firstweek.review.next.training": "Pick a training plan",
 	"firstweek.review.next.crews":    "Join a crew",

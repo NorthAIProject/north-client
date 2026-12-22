@@ -1,15 +1,15 @@
 package i18n
 
 var portugueseBrazilianOnboarding = map[string]string{
-	"onboarding.page":  "Boas-vindas ao Khepri",
-	"onboarding.title": "Diga ao Khepri por onde começar",
-	"onboarding.desc":  "Três respostas rápidas. O Khepri usa elas para treinar você desde o primeiro dia — não do zero.",
+	"onboarding.page":  "Boas-vindas ao Rumosol",
+	"onboarding.title": "Diga ao Rumosol por onde começar",
+	"onboarding.desc":  "Três respostas rápidas. O Rumosol usa elas para treinar você desde o primeiro dia — não do zero.",
 	"onboarding.fix":   "Corrija os campos destacados e tente de novo.",
 
-	"onboarding.focus.label": "Em que você quer que o Khepri foque?",
+	"onboarding.focus.label": "Em que você quer que o Rumosol foque?",
 	"onboarding.focus.hint":  "Escolha uma ou mais.",
 
-	"onboarding.style.label":           "Como o Khepri deve treinar você?",
+	"onboarding.style.label":           "Como o Rumosol deve treinar você?",
 	"onboarding.style.direct":          "Direto",
 	"onboarding.style.direct.desc":     "Sem discurso motivacional. Me desafie.",
 	"onboarding.style.supportive":      "Acolhedor",
@@ -23,22 +23,22 @@ var portugueseBrazilianOnboarding = map[string]string{
 	"onboarding.goal.label":       "Um objetivo em que você está trabalhando agora",
 	"onboarding.goal.placeholder": "Por exemplo: Correr 10 km até novembro",
 
-	"onboarding.submit": "Começar com o Khepri",
+	"onboarding.submit": "Começar com o Rumosol",
 	"onboarding.skip":   "Pular por enquanto",
 
 	"onboarding.done.page":      "Tudo pronto",
-	"onboarding.done.title":     "O Khepri já sabe por onde começar, %[1]s",
-	"onboarding.done.writing":   "Suas áreas de foco, seu estilo de treino e seu primeiro objetivo estão definidos. O Khepri já está respondendo.",
-	"onboarding.done.ready":     "Suas áreas de foco, seu estilo de treino e seu primeiro objetivo estão definidos. Fale com o Khepri quando quiser.",
-	"onboarding.done.read":      "Ler o que o Khepri disse",
-	"onboarding.done.talk":      "Falar com o Khepri",
+	"onboarding.done.title":     "O Rumosol já sabe por onde começar, %[1]s",
+	"onboarding.done.writing":   "Suas áreas de foco, seu estilo de treino e seu primeiro objetivo estão definidos. O Rumosol já está respondendo.",
+	"onboarding.done.ready":     "Suas áreas de foco, seu estilo de treino e seu primeiro objetivo estão definidos. Fale com o Rumosol quando quiser.",
+	"onboarding.done.read":      "Ler o que o Rumosol disse",
+	"onboarding.done.talk":      "Falar com o Rumosol",
 	"onboarding.done.dashboard": "Ir para o painel",
 
 	"onboarding.firstweek.label": "O que você quer mudar nos próximos 7 dias?",
-	"onboarding.firstweek.hint":  "O Khepri organiza sua primeira semana em torno disso: uma pequena ação por dia.",
+	"onboarding.firstweek.hint":  "O Rumosol organiza sua primeira semana em torno disso: uma pequena ação por dia.",
 
 	"onboarding.done.connect.title":    "Conecte uma fonte",
-	"onboarding.done.connect.desc":     "O Khepri treina você melhor com algo seu para ler. Escolha uma; você pode adicionar mais depois.",
+	"onboarding.done.connect.desc":     "O Rumosol treina você melhor com algo seu para ler. Escolha uma; você pode adicionar mais depois.",
 	"onboarding.done.connect.strava":   "Conectar o Strava",
 	"onboarding.done.connect.telegram": "Falar pelo Telegram",
 	"onboarding.done.connect.upload":   "Enviar um documento",

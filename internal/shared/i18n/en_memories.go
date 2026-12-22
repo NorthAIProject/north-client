@@ -6,7 +6,7 @@ package i18n
 var englishMemories = map[string]string{
 	"memories.title": "Memory",
 	"memories.label": "Long-term",
-	"memories.intro": "Facts Khepri may use in coaching. Proposed facts from conversations wait here until you approve them.",
+	"memories.intro": "Facts Rumosol may use in coaching. Proposed facts from conversations wait here until you approve them.",
 
 	"memories.kpi.pending":  "Pending",
 	"memories.kpi.approved": "Approved",
@@ -49,7 +49,7 @@ var englishMemories = map[string]string{
 	"memories.delete":  "Delete",
 
 	"memories.delete.title": "Delete this fact?",
-	"memories.delete.body":  "Khepri will stop remembering it. This cannot be undone from here.",
+	"memories.delete.body":  "Rumosol will stop remembering it. This cannot be undone from here.",
 	"memories.delete.keep":  "Keep it",
 
 	"memories.reflection.ask":  "Save anything from this reflection?",

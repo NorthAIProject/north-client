@@ -78,7 +78,7 @@ var englishAwards = map[string]string{
 	"awards.unlock.title.one":                    "You earned a medal",
 	"awards.unlock.title.many":                   "You earned %d medals",
 	"awards.unlock.earned":                       "Earned %s",
-	"awards.unlock.rarity":                       "Earned by %s of Khepri members",
+	"awards.unlock.rarity":                       "Earned by %s of Rumosol members",
 	"awards.unlock.view":                         "View on profile",
 	"awards.unlock.done":                         "Done",
 	"awards.card.title":                          "Awards",

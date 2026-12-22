@@ -3,7 +3,7 @@ package i18n
 var portugueseBrazilianChat = map[string]string{
 	"chat.empty.mono":    "Dia 1 · ainda sem sessões",
 	"chat.empty.heading": "Converse com seu treinador",
-	"chat.empty.body":    "O Khepri lembra o que você conta. Comece pelo que você está trabalhando.",
+	"chat.empty.body":    "O Rumosol lembra o que você conta. Comece pelo que você está trabalhando.",
 
 	"chat.new":              "Nova conversa",
 	"chat.reflection":       "Reflexão",
@@ -18,7 +18,7 @@ var portugueseBrazilianChat = map[string]string{
 
 	"chat.thread.mono":    "Esta conversa",
 	"chat.thread.heading": "O que você está pensando?",
-	"chat.thread.body":    "Conte ao Khepri o que você está trabalhando. Ele lembra, então você só precisa explicar uma vez.",
+	"chat.thread.body":    "Conte ao Rumosol o que você está trabalhando. Ele lembra, então você só precisa explicar uma vez.",
 
 	"chat.starter.1": "Quero ficar mais forte mas não sei por onde começar.",
 	"chat.starter.2": "Me ajude a criar um hábito que eu consiga manter de verdade.",
@@ -36,7 +36,7 @@ var portugueseBrazilianChat = map[string]string{
 	"chat.attach_remove": "Remover o arquivo",
 	"chat.placeholder":   "No que você está trabalhando?",
 
-	"chat.approval.title": "O Khepri quer mudar algo",
+	"chat.approval.title": "O Rumosol quer mudar algo",
 	"chat.approval.yes":   "Sim, pode ir",
 	"chat.approval.no":    "Não",
 

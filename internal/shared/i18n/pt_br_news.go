@@ -13,7 +13,7 @@ var portugueseBrazilianNews = map[string]string{
 	"news.settings.toggle.desc": "Ao desligar, a faixa some do painel.",
 	"news.settings.save":        "Salvar",
 	"news.settings.feeds":       "Seus feeds",
-	"news.settings.feeds.desc":  "Adicione o endereço de um site ou feed; o Khepri encontra o feed por trás.",
+	"news.settings.feeds.desc":  "Adicione o endereço de um site ou feed; o Rumosol encontra o feed por trás.",
 	"news.settings.feeds.used":  "%[1]d de %[2]d usados.",
 	"news.settings.url":         "Endereço do site ou feed",
 	"news.settings.add":         "Seguir",

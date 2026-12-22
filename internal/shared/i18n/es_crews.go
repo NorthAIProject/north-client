@@ -43,7 +43,7 @@ var spanishCrews = map[string]string{
 	"crews.challenge.set":          "Fijar",
 
 	"crews.join.title":        "Únete a %[1]s",
-	"crews.join.heading":      "Únete a %[1]s en Khepri",
+	"crews.join.heading":      "Únete a %[1]s en Rumosol",
 	"crews.join.desc.one":     "1 persona que busca compañía para seguir adelante. En un grupo veis los registros, los entrenamientos, las rachas y el reto de la semana de los demás. Todos en el grupo ven los mensajes que publicas.",
 	"crews.join.desc.many":    "%[1]d personas que se animan entre sí. En un grupo veis los registros, los entrenamientos, las rachas y el reto de la semana de los demás. Todos en el grupo ven los mensajes que publicas.",
 	"crews.join.signup":       "Crear tu cuenta",

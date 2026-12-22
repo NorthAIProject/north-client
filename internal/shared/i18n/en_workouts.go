@@ -8,7 +8,7 @@ var englishWorkouts = map[string]string{
 
 	"workouts.intake.page":             "Build a plan",
 	"workouts.intake.title":            "Build your training plan",
-	"workouts.intake.lede":             "Khepri only programmes what you can actually do. Be honest about the equipment and the time — the plan is checked against your answers.",
+	"workouts.intake.lede":             "Rumosol only programmes what you can actually do. Be honest about the equipment and the time — the plan is checked against your answers.",
 	"workouts.intake.import.q":         "Already have a plan from a coach or a spreadsheet?",
 	"workouts.intake.import.link":      "Import it from a file",
 	"workouts.intake.goal":             "What are you training for?",
@@ -22,7 +22,7 @@ var englishWorkouts = map[string]string{
 	"workouts.intake.days":             "Days per week",
 	"workouts.intake.minutes":          "Minutes per session",
 	"workouts.intake.weekdays":         "Which days?",
-	"workouts.intake.weekdays.desc":    "Optional. Tick the days you can train and they set the days per week; leave them empty and Khepri spreads the days across your week.",
+	"workouts.intake.weekdays.desc":    "Optional. Tick the days you can train and they set the days per week; leave them empty and Rumosol spreads the days across your week.",
 	"workouts.intake.equipment":        "What equipment do you have?",
 	"workouts.intake.equipment.desc":   "Leave everything unticked for bodyweight only. Nothing outside this list will appear in your plan.",
 	"workouts.intake.equip.dumbbell":   "Dumbbells",
@@ -38,7 +38,7 @@ var englishWorkouts = map[string]string{
 	"workouts.intake.limitations":      "Injuries or anything to work around?",
 	"workouts.intake.limitations.ph":   "Left shoulder is fine pressing but not overhead. Optional.",
 	"workouts.intake.submit":           "Build my plan",
-	"workouts.intake.wait":             "This takes a few seconds while Khepri writes and checks the plan.",
+	"workouts.intake.wait":             "This takes a few seconds while Rumosol writes and checks the plan.",
 
 	"workouts.plans.lede":      "Every plan you have built. Opening one shows it as it stands now, including any changes you have made.",
 	"workouts.plans.import":    "Import",
