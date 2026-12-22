@@ -43,7 +43,7 @@ func newPasskeyAuth(sessions *SessionStore, opts ServiceOptions, baseURL string,
 	}
 	display := strings.TrimSpace(opts.WebAuthnDisplayName)
 	if display == "" {
-		display = "Khepri"
+		display = "Rumosol"
 	}
 
 	wa, err := webauthn.New(&webauthn.Config{

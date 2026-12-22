@@ -334,7 +334,7 @@ func (s *Service) seedFirstConversation(ctx context.Context, user users.User, in
 // would make the transcript a lie.
 func openingMessage(in Answers) string {
 	var b strings.Builder
-	b.WriteString("I am starting with Khepri. My focus areas are ")
+	b.WriteString("I am starting with Rumosol. My focus areas are ")
 	b.WriteString(strings.Join(in.FocusAreas, ", "))
 	b.WriteString(". The goal I am working toward is: ")
 	b.WriteString(in.NearTermGoal)
@@ -385,7 +385,7 @@ func (s *Service) SeedForAgent(ctx context.Context, user users.User, clientName 
 	// ask_coach is a coach that knows one true thing and asks for the rest,
 	// which is a better first impression than a wizard and needs no new
 	// machinery to produce.
-	provenance := "Connected Khepri to " + agentLabel(clientName) +
+	provenance := "Connected Rumosol to " + agentLabel(clientName) +
 		" as an agent connector on " + s.now().Format("2 January 2006") +
 		". Has not answered the onboarding questions yet — ask about focus areas " +
 		"and one near-term goal before assuming any."

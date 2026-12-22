@@ -513,7 +513,7 @@ Optional in development, required before signups open.
 | `SMTP_USERNAME` | — | Optional for an IP-authenticated relay; hosted providers want it. |
 | `SMTP_PASSWORD` | — | Belongs in the sealed secret, not in values. |
 | `SMTP_FROM` | — | Must be an address the provider sends for. Required with `SMTP_HOST`. |
-| `SMTP_FROM_NAME` | `Khepri` | Display name only. |
+| `SMTP_FROM_NAME` | `Rumosol` | Display name only. |
 
 `SMTP_HOST` and `SMTP_FROM` are required together — setting one without the
 other fails the boot rather than failing on the first reset request.

@@ -220,7 +220,7 @@ func (s *Service) FindOrCreateGoogleUser(ctx context.Context, profile GoogleProf
 		if local, _, ok := strings.Cut(profile.Email, "@"); ok && local != "" {
 			profile.Name = local
 		} else {
-			profile.Name = "Khepri user"
+			profile.Name = "Rumosol user"
 		}
 	}
 

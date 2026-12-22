@@ -912,7 +912,7 @@ paths:
           $ref: '#/components/responses/Unavailable'
     delete:
       operationId: removeAIProvider
-      summary: Go back to Khepri's providers
+      summary: Go back to Rumosol's providers
       tags: [settings]
       responses:
         '204':
@@ -6408,7 +6408,7 @@ paths:
   /friends/match:
     post:
       operationId: matchContacts
-      summary: Find people already on Khepri among your contacts, by hashed email or phone number
+      summary: Find people already on Rumosol among your contacts, by hashed email or phone number
       description: >-
         Send SHA-256 hex digests of lower-cased email addresses and of E.164
         phone numbers ("+351912345678"), never the addresses or numbers. Only
@@ -6644,7 +6644,7 @@ paths:
       description: >-
         Connects the Facebook account behind code and imports which of its
         friends are here. 409 when that Facebook account is connected to
-        another Khepri account.
+        another Rumosol account.
       tags: [social]
       requestBody:
         required: true
@@ -6672,7 +6672,7 @@ paths:
       description: >-
         Public, called by Facebook; always redirects to
         khepri://friends/facebook. taken means that Facebook account is
-        connected to a different Khepri account.
+        connected to a different Rumosol account.
       tags: [social]
       security: []
       parameters:
@@ -7850,7 +7850,7 @@ paths:
         Multipart with the same front, side and back parts as createProgressCheck;
         front or side is required. Photos go only to the provider
         GET /progress/assist names — the person's own connected key when it reads
-        photos, otherwise Khepri's Anthropic client — and never to any other.
+        photos, otherwise Rumosol's Anthropic client — and never to any other.
         Nothing is stored. Show the result as an estimate; when the person saves,
         send source "assisted" with the confidence and notes. Each photo is JPEG,
         PNG or WebP, at most 3.5 MB.
@@ -10553,7 +10553,7 @@ components:
           format: uuid
         kind:
           type: string
-          description: text or system. Show other kinds as "Update Khepri to see this".
+          description: text or system. Show other kinds as "Update Rumosol to see this".
         body:
           type: string
           description: Empty when deleted. A system message's body is already in the reader's language.
@@ -13730,7 +13730,7 @@ components:
         locale:
           type: string
           description: |
-            BCP 47 tag the account reads Khepri in (en, pt-PT, pt-BR, es). A
+            BCP 47 tag the account reads Rumosol in (en, pt-PT, pt-BR, es). A
             plain string rather than an enum, so a language added later does
             not break a shipped client's decode.
         appearance:

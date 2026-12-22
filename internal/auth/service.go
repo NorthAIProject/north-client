@@ -70,7 +70,7 @@ type ServiceOptions struct {
 	AppleBundleID      string
 
 	// WebAuthn relying party. RP ID defaults to the host of BaseURL; Origins
-	// defaults to BaseURL. Display name defaults to "North".
+	// defaults to BaseURL. Display name defaults to "Rumosol".
 	WebAuthnRPID        string
 	WebAuthnRPOrigins   []string
 	WebAuthnDisplayName string

@@ -148,7 +148,7 @@ func (s *Service) CreateNote(ctx context.Context, userID uuid.UUID, title, body 
 	}
 	switch {
 	case body == "":
-		errs = errs.Add("body", "Write something for Khepri to remember.")
+		errs = errs.Add("body", "Write something for Rumosol to remember.")
 	case len(body) > maxNoteLen:
 		errs = errs.Add("body", "This note is too long. Split it into a few.")
 	}
@@ -183,7 +183,7 @@ func (s *Service) Upload(ctx context.Context, userID uuid.UUID, filename, mime s
 	ext := strings.ToLower(filepath.Ext(filename))
 	if !acceptedExtensions[ext] {
 		return Document{}, apperr.FieldErrors{}.Add("file",
-			"Khepri can read Markdown, plain text, and PDF files.").OrNil()
+			"Rumosol can read Markdown, plain text, and PDF files.").OrNil()
 	}
 	if s.storage == nil {
 		return Document{}, fmt.Errorf("documents: no object storage configured")
@@ -467,7 +467,7 @@ func (s *Service) Attention(ctx context.Context, userID uuid.UUID) ([]Problem, e
 			p.Kind = ProblemFailed
 			p.Detail = d.ParseError
 			if p.Detail == "" {
-				p.Detail = "Khepri could not read this one."
+				p.Detail = "Rumosol could not read this one."
 			}
 
 		case d.Status == StatusPending && time.Since(d.CreatedAt) > stuckAfter:
@@ -476,15 +476,15 @@ func (s *Service) Attention(ctx context.Context, userID uuid.UUID) ([]Problem, e
 
 		case d.Status == StatusReady && d.LineCount == 0:
 			p.Kind = ProblemEmpty
-			p.Detail = "Khepri read this and found no text in it."
+			p.Detail = "Rumosol read this and found no text in it."
 
 		case d.IsStale():
 			p.Kind = ProblemStale
-			p.Detail = "This changed after Khepri last read it."
+			p.Detail = "This changed after Rumosol last read it."
 
 		case d.ReadByAnotherChunker(fingerprint):
 			p.Kind = ProblemOldReader
-			p.Detail = "Khepri reads documents differently now. Re-reading this will improve what it finds."
+			p.Detail = "Rumosol reads documents differently now. Re-reading this will improve what it finds."
 
 		default:
 			continue
@@ -604,7 +604,7 @@ func classifyUpload(ext string, content []byte) (string, error) {
 	if ext == ".pdf" {
 		if sniffed != "application/pdf" && !bytes.HasPrefix(content, []byte("%PDF")) {
 			return "", apperr.FieldErrors{}.Add("file",
-				"That does not look like a PDF Khepri can read.").OrNil()
+				"That does not look like a PDF Rumosol can read.").OrNil()
 		}
 		return "application/pdf", nil
 	}

@@ -18,7 +18,7 @@ const KindPDF = "pdf"
 // does not do OCR. Its own error so the person can be told that specifically,
 // rather than "this document produced nothing to search", which sounds like a
 // bug in North rather than a property of their file.
-var ErrNoText = errors.New("this PDF has no text in it — it looks like a scan, and Khepri cannot read images yet")
+var ErrNoText = errors.New("this PDF has no text in it — it looks like a scan, and Rumosol cannot read images yet")
 
 // PDF extracts a PDF's text into the same shape as any other document.
 //
