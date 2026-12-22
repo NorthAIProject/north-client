@@ -52,6 +52,10 @@ type Catalog interface {
 	// narrower than the browse page's filter so this package kept depending on
 	// "somewhere to look exercises up" rather than on the exercises slice.
 	SearchByName(ctx context.Context, query string, equipment []string, limit int) ([]exercise.Exercise, error)
+
+	// MatchNames returns the slug for each name it recognises, for a plan
+	// written outside the app. A name that is unknown or ambiguous is absent.
+	MatchNames(ctx context.Context, names []string) (map[string]string, error)
 }
 
 // ActivityTracker is the slice of activity this service needs: which plan
@@ -738,6 +742,10 @@ func (s *Service) PlanForDisplay(ctx context.Context, id, userID uuid.UUID) (Sto
 	if err != nil {
 		return StoredPlan{}, nil, err
 	}
+	if stored.Source == SourceImported || stored.Provider == importProvider {
+		// Plans imported before importing matched names have no slugs stored.
+		s.matchCatalog(ctx, &stored.Plan)
+	}
 	s.applyCatalog(ctx, &stored.Plan)
 
 	// What the plan no longer satisfies about the intake it was built from.
@@ -861,6 +869,41 @@ func catalogContext(candidates []exercise.Exercise) string {
 	}
 
 	return b.String()
+}
+
+// matchCatalog gives each exercise with no catalog slug the one its name means,
+// where exactly one does. The name stays as the person's plan wrote it.
+//
+// Only for imported plans: a generated one was shown the catalog, so a missing
+// slug there is the model saying nothing fits. A failure leaves p as it was, for
+// the reason applyCatalog gives.
+func (s *Service) matchCatalog(ctx context.Context, p *Plan) {
+	if s.catalog == nil {
+		return
+	}
+	var names []string
+	for _, day := range p.Days {
+		for _, ex := range day.Exercises {
+			if ex.CatalogSlug == "" {
+				names = append(names, ex.Name)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+	slugs, err := s.catalog.MatchNames(ctx, names)
+	if err != nil {
+		middleware.FromContext(ctx).Warn("could not match exercise names to the catalog", slog.Any("error", err))
+		return
+	}
+	for _, day := range p.Days {
+		for i := range day.Exercises {
+			if ex := &day.Exercises[i]; ex.CatalogSlug == "" {
+				ex.CatalogSlug = slugs[ex.Name]
+			}
+		}
+	}
 }
 
 // applyCatalog replaces the model's muscle keys with the catalog's wherever an

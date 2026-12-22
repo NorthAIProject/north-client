@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // matchExtraWords is how many words a catalog name may have beyond the ones
@@ -83,6 +85,23 @@ func (m *Matcher) Match(name string) (string, bool) {
 	return best, true
 }
 
+// MatchNames returns the catalog slug for each of names it recognises, however
+// another app, a coach's sheet or a Portuguese or Spanish plan wrote it. A name
+// that matches nothing, or more than one thing, is absent.
+func (s *Service) MatchNames(ctx context.Context, names []string) (map[string]string, error) {
+	m, err := s.Matcher(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(names))
+	for _, name := range names {
+		if slug, ok := m.Match(name); ok {
+			out[name] = slug
+		}
+	}
+	return out, nil
+}
+
 // Matcher loads the whole catalog into a Matcher.
 func (s *Service) Matcher(ctx context.Context) (*Matcher, error) {
 	// Equipment must be an empty slice, not nil: the query reads a NULL array
@@ -102,7 +121,7 @@ const wholeCatalog = 5000
 // plurals folded, filler words removed. "Bench Press (Barbell)" and
 // "barbell bench-press" give the same set.
 func nameWords(name string) map[string]bool {
-	fields := strings.FieldsFunc(compounds.Replace(strings.ToLower(name)), func(r rune) bool {
+	fields := strings.FieldsFunc(compounds.Replace(withoutAccents(strings.ToLower(name))), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	})
 	words := make(map[string]bool, len(fields))
@@ -112,6 +131,17 @@ func nameWords(name string) map[string]bool {
 		}
 	}
 	return words
+}
+
+// withoutAccents drops accents: plans are typed "Triceps" as often as
+// "Tríceps", and "flexoes" for "flexões".
+func withoutAccents(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(s))
 }
 
 func foldWord(w string) string {
@@ -128,7 +158,11 @@ func foldWord(w string) string {
 var compounds = strings.NewReplacer("pullups", "pull ups", "pullup", "pull up", "pushups", "push ups", "pushup", "push up",
 	"chinups", "chin ups", "chinup", "chin up")
 
-var fillerWords = map[string]bool{"a": true, "an": true, "the": true, "with": true, "and": true, "on": true, "of": true, "to": true}
+var fillerWords = map[string]bool{"a": true, "an": true, "the": true, "with": true, "and": true, "on": true, "of": true, "to": true,
+	// Portuguese and Spanish. "e" and "y" stay: an exercise can be named for
+	// a letter ("Y Raise").
+	"de": true, "da": true, "do": true, "com": true, "na": true, "no": true, "em": true,
+	"con": true, "en": true, "el": true, "la": true, "al": true, "del": true}
 
 // wordForms folds abbreviations and plurals onto one spelling.
 var wordForms = map[string]string{
@@ -138,6 +172,14 @@ var wordForms = map[string]string{
 	"flye": "fly", "flies": "fly", "crunches": "crunch", "lunges": "lunge", "squats": "squat", "deadlifts": "deadlift",
 	"dips": "dip", "presses": "press", "shrugs": "shrug", "pulldowns": "pulldown", "pushdowns": "pushdown",
 	"thrusts": "thrust", "triceps": "tricep", "biceps": "bicep", "skullcrushers": "skullcrusher",
+
+	// Portuguese and Spanish, folded to their own singular.
+	"halteres": "haltere", "halter": "haltere", "mancuernas": "mancuerna", "polias": "polia", "poleas": "polea",
+	"elevacoes": "elevacao", "elevaciones": "elevacion", "laterais": "lateral", "laterales": "lateral",
+	"frontais": "frontal", "frontales": "frontal", "agachamentos": "agachamento", "sentadillas": "sentadilla",
+	"flexoes": "flexao", "zancada": "zancadas", "avancos": "avanco", "afundos": "afundo", "passadas": "passada",
+	"remadas": "remada", "puxadas": "puxada", "roscas": "rosca", "dominada": "dominadas", "pranchas": "prancha",
+	"planchas": "plancha", "gemeo": "gemeos", "gemelo": "gemelos", "gluteos": "gluteo",
 }
 
 func wordsKey(words map[string]bool) string {

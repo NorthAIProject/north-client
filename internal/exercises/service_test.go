@@ -2,6 +2,7 @@ package exercises_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -380,5 +381,31 @@ func TestAnExerciseIsFoundFromItsLinks(t *testing.T) {
 				t.Errorf("found %v, want [%s]", got, tc.want)
 			}
 		})
+	}
+}
+
+// The catalog is written in English; people search it in their own language.
+func TestSearchFindsPortugueseAndSpanishNames(t *testing.T) {
+	t.Parallel()
+	svc := newService(t)
+
+	for query, want := range map[string]string{
+		"agachamento búlgaro": "bulgarian-split-squat",
+		"peso muerto rum":     "romanian-deadlift",
+		"gemeos sentado":      "seated-calf-raise",
+	} {
+		found, total, err := svc.Search(context.Background(), exercises.Filter{Query: query, Limit: 20})
+		if err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+		if total != len(found) || !slices.ContainsFunc(found, func(e exercises.Exercise) bool { return e.Slug == want }) {
+			t.Errorf("%s: %d found, want %s among them", query, total, want)
+		}
+	}
+
+	// The filters still hold.
+	found, _, err := svc.Search(context.Background(), exercises.Filter{Query: "agachamento", Muscle: "biceps", Limit: 20})
+	if err != nil || len(found) != 0 {
+		t.Errorf("a squat was offered for biceps: %v (err %v)", found, err)
 	}
 }

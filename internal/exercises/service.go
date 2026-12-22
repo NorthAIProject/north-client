@@ -88,8 +88,41 @@ func (s *Service) Search(ctx context.Context, f Filter) ([]Exercise, int, error)
 	if err != nil {
 		return nil, 0, err
 	}
+	if total == 0 && f.Query != "" {
+		return s.searchOtherNames(ctx, f)
+	}
 
 	return found, total, nil
+}
+
+// searchOtherNames answers a search the catalog's own names had nothing for
+// from the names other apps and Portuguese and Spanish plans use, keeping the
+// search's filters.
+func (s *Service) searchOtherNames(ctx context.Context, f Filter) ([]Exercise, int, error) {
+	slugs := slugsNamed(f.Query)
+	if len(slugs) == 0 {
+		return []Exercise{}, 0, nil
+	}
+	rows, err := s.repo.BySlugs(ctx, slugs)
+	if err != nil {
+		return nil, 0, err
+	}
+	found := make([]Exercise, 0, len(rows))
+	for _, slug := range slugs {
+		if e, ok := rows[slug]; ok && f.allows(e) {
+			found = append(found, e)
+		}
+	}
+	total := len(found)
+	start := min(max(f.Offset, 0), total)
+	return found[start:min(start+f.Limit, total)], total, nil
+}
+
+// allows applies the filters a name search leaves out, as SearchExercises does.
+func (f Filter) allows(e Exercise) bool {
+	return (f.Muscle == "" || slices.Contains(e.Primary, f.Muscle) || slices.Contains(e.Secondary, f.Muscle)) &&
+		(f.Category == "" || e.Category == f.Category) &&
+		(len(f.Equipment) == 0 || slices.Contains(f.Equipment, e.Equipment))
 }
 
 // SearchByName finds catalog exercises by name, optionally narrowed to

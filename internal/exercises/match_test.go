@@ -2,6 +2,7 @@ package exercises
 
 import (
 	"context"
+	"maps"
 	"testing"
 
 	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
@@ -27,8 +28,12 @@ func TestMatcherFoldsSpellingAndRefusesAmbiguity(t *testing.T) {
 		{"pullups", "pull-up"},                                       // closed compound
 		{"Hammer Curls", "hammer-curl"},                              // exact beats a superset
 		{"Bench Press (Barbell)", "barbell-bench-press-medium-grip"}, // alias
-		{"Row", ""},           // two catalog rows are equally close
-		{"Zercher carry", ""}, // nothing like it
+		{"Supino com Halteres", "dumbbell-bench-press"},              // Portuguese
+		{"supino c/ halteres", ""},                                   // shorthand it was never taught
+		{"PRESS DE BANCA CON MANCUERNAS", "dumbbell-bench-press"},    // Spanish
+		{"Elevacoes na barra", "pull-up"},                            // accents left out
+		{"Row", ""},                                                  // two catalog rows are equally close
+		{"Zercher carry", ""},                                        // nothing like it
 		{"   ", ""},
 	} {
 		got, ok := m.Match(tc.name)
@@ -45,7 +50,9 @@ func TestAliasesPointAtCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, slug := range otherAppNames {
+	names := maps.Clone(iberianNames)
+	maps.Copy(names, otherAppNames)
+	for name, slug := range names {
 		if !m.slugs[slug] {
 			t.Errorf("alias %q points at %q, which is not in the catalog", name, slug)
 			continue

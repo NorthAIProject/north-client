@@ -5,7 +5,10 @@ import (
 	"testing"
 
 	"github.com/NorthAIProject/north-client/internal/ai/fake"
+	"github.com/NorthAIProject/north-client/internal/exercises"
+	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/users"
 	"github.com/NorthAIProject/north-client/internal/workouts"
 )
 
@@ -116,4 +119,60 @@ func TestImportPlanRefusesWhatCannotBeTrainedFrom(t *testing.T) {
 	if len(plans) != 0 {
 		t.Fatalf("%d plans stored by refused imports", len(plans))
 	}
+}
+
+// An imported exercise has pictures, muscles and stats only once it is tied to
+// the catalog. What the person's plan calls it stays.
+func TestImportPlanTiesExercisesToTheCatalog(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.New(t)
+	user, err := users.NewService(users.NewRepository(pool)).Register(ctx, users.Registration{
+		Email: "match@north.test", PasswordHash: "$2a$12$notarealhashbutthatisfineheretestonly",
+		DisplayName: "Matcher", Timezone: "Europe/Lisbon",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := workouts.NewRepository(pool)
+	svc := workouts.NewService(workouts.Options{Repository: repo, Catalog: exercises.NewService(exercises.NewRepository(pool))})
+
+	written := func(unknown string) workouts.Plan {
+		return workouts.Plan{Name: "Plano", Days: []workouts.PlanDay{{Weekday: "Monday", Exercises: []workouts.Exercise{
+			{Name: "Supino com Halteres"},
+			{Name: "Aquecimento da Ana"},
+			{Name: "Agachamento", CatalogSlug: unknown},
+			{Name: "O do costume", CatalogSlug: unknown},
+			{Name: "Exercício 5", CatalogSlug: "goblet-squat"},
+		}}}}
+	}
+	want := []string{"dumbbell-bench-press", "", "barbell-full-squat", "", "goblet-squat"}
+	check := func(when string, got workouts.Plan) {
+		t.Helper()
+		for i, ex := range got.Days[0].Exercises {
+			if ex.CatalogSlug != want[i] || ex.Name != written("").Days[0].Exercises[i].Name {
+				t.Errorf("%s: %q is %q, want %q", when, ex.Name, ex.CatalogSlug, want[i])
+			}
+			if want[i] != "" && len(ex.Primary) == 0 {
+				t.Errorf("%s: %q has no muscles", when, ex.Name)
+			}
+		}
+	}
+
+	stored, err := svc.ImportPlan(ctx, user, written("not-in-the-catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("imported", stored.Plan)
+
+	// One imported before names were matched gets them on the way to the page.
+	older := workouts.NewService(workouts.Options{Repository: repo})
+	stored, err = older.ImportPlan(ctx, user, written(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, _, err := svc.PlanForDisplay(ctx, stored.ID, user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("shown", shown.Plan)
 }
