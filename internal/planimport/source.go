@@ -221,3 +221,13 @@ func imageMIME(data []byte) (string, bool) {
 	}
 	return "", false
 }
+
+// readByModel reports whether a source is read by the model rather than by its
+// columns or keys.
+func (s Source) readByModel() bool {
+	switch s.Kind {
+	case KindCSV, KindTSV, KindXLSX, KindJSON:
+		return false
+	}
+	return true
+}

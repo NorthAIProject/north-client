@@ -135,6 +135,10 @@ func explainImportError(err error, filename string) error {
 	if errors.Is(err, planimport.ErrQuotaUsed) {
 		return apperr.Wrap(apperr.ErrValidation, "nothing was imported: %s", err.Error())
 	}
+	if holds := planimport.Holds(err); holds != "" {
+		return apperr.Wrap(apperr.ErrValidation,
+			"nothing was imported: %s is a %s plan; import it again with kind %q", filename, holds, holds)
+	}
 	switch reason := planimport.ReasonOf(err); reason {
 	case "":
 	case planimport.ReasonBusy:

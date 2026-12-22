@@ -32,6 +32,9 @@ var (
 	}
 )
 
+// headerRows is how many rows from the top the header is looked for in.
+const headerRows = 6
+
 var (
 	bracketed = regexp.MustCompile(`[(\[].*?[)\]]`)
 	nonWord   = regexp.MustCompile(`[^a-z0-9]+`)
@@ -77,7 +80,7 @@ func mapHeader(header []string, columns map[string][]string) map[string]int {
 func splitHeader(rows [][]string, columns map[string][]string, required string) (map[string]int, [][]string, string, error) {
 	var title string
 	for i, row := range rows {
-		if i > 5 {
+		if i >= headerRows {
 			break
 		}
 		if blankRow(row) {

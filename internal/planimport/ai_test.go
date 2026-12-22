@@ -4,18 +4,20 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/ai/fake"
+	"github.com/NorthAIProject/north-client/internal/shared/i18n"
 	"github.com/NorthAIProject/north-client/internal/users"
 )
 
 func readerWith(client *fake.Client) *AIReader {
 	registry := ai.NewRegistry()
 	registry.Register(client)
-	return NewAIReader(ai.NewRunner(registry, ai.NewChainSet([]string{client.Name()}, nil)), "", nil)
+	return NewAIReader(ai.NewRunner(registry, ai.NewChainSet([]string{client.Name()}, nil)), "", nil, nil)
 }
 
 func TestAIReaderTranscribesThroughTheSameCellParsers(t *testing.T) {
@@ -30,11 +32,11 @@ func TestAIReaderTranscribesThroughTheSameCellParsers(t *testing.T) {
 	reader := readerWith(client)
 
 	src := Source{Kind: KindPDF, Filename: "plan.pdf", Text: "Day 1\nBench Press 3x8 80 kg"}
-	name, rows, unparsed, err := reader.ReadWorkout(context.Background(), users.User{}, src, "")
+	reading, err := reader.ReadWorkout(context.Background(), users.User{}, src, "")
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	draft, err := buildWorkout("en", name, rows, unparsed)
+	draft, err := buildWorkout("en", reading.Name, reading.Rows, reading.Unparsed)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -92,7 +94,7 @@ func TestAIReaderRefusesWhatIsNotAPlan(t *testing.T) {
 	t.Parallel()
 
 	client := fake.Text(`{"is_plan":"no","not_plan_reason":"it is a recipe for banana bread.","name":"","rows":[],"unparsed":[]}`)
-	_, _, _, err := readerWith(client).ReadWorkout(context.Background(), users.User{}, Source{Kind: KindText, Text: "banana bread"}, "")
+	_, err := readerWith(client).ReadWorkout(context.Background(), users.User{}, Source{Kind: KindText, Text: "banana bread"}, "")
 	if ReasonOf(err) != ReasonNotAPlan {
 		t.Fatalf("err = %v, want not a plan", err)
 	}
@@ -153,7 +155,7 @@ func TestAIReaderReadsOptionsStandInsNotesAndSameAs(t *testing.T) {
 	reader := NewAIReader(ai.NewRunner(registryOf(client), ai.NewChainSet([]string{client.Name()}, nil)), "", func(context.Context) ([]string, error) {
 		catalogCalls++
 		return []string{"Wholemeal bread", "Hake fillet"}, nil
-	})
+	}, nil)
 
 	src := Source{Kind: KindPDF, Filename: "plano.pdf", Text: "Pequeno-almoço Opção 1: 2 fatias pão integral"}
 	reading, err := reader.ReadMeal(context.Background(), users.User{}, src, "only the weekday meals")
@@ -229,7 +231,7 @@ func TestAIReaderReadsWithoutACatalogWhenItCannotBeLoaded(t *testing.T) {
 			return nil, errors.New("database is down")
 		}
 		return []string{"Basmati rice"}, nil
-	})
+	}, nil)
 	if _, err := reader.ReadMeal(context.Background(), users.User{}, src, ""); err != nil {
 		t.Fatalf("read with a failing catalog: %v", err)
 	}
@@ -263,14 +265,14 @@ func TestMealSchemaRequiresEveryField(t *testing.T) {
 	if got := strings.Join(row.Required, ","); got != "day,meal,meal_optional,option,food,food_en,quantity,unit,grams_estimate,optional,protein,carbs,fat,confidence" {
 		t.Fatalf("row required = %s", got)
 	}
-	if got := strings.Join(mealSchema.Required, ","); got != "is_plan,not_plan_reason,name,rows,unparsed,notes,same_as" {
+	if got := strings.Join(mealSchema.Required, ","); got != "is_plan,not_plan_reason,other_plan,name,rows,unparsed,notes,same_as" {
 		t.Fatalf("reply required = %s", got)
 	}
 	if got := strings.Join(mealSchema.Properties["same_as"].Items.Required, ","); got != "meal,same_as" {
 		t.Fatalf("same_as required = %s", got)
 	}
-	if got := strings.Join(workoutSchema.Required, ","); got != "is_plan,not_plan_reason,name,rows,unparsed" {
-		t.Fatalf("workout reply required = %s, want it unchanged", got)
+	if got := strings.Join(workoutSchema.Required, ","); got != "is_plan,not_plan_reason,other_plan,name,rows,unparsed" {
+		t.Fatalf("workout reply required = %s", got)
 	}
 }
 
@@ -332,8 +334,98 @@ func TestAPDFDocumentNoProviderCouldReadSaysWhatToDo(t *testing.T) {
 		return fake.Response{}, errors.New("provider: unsupported content type")
 	}}
 	src := Source{Kind: KindPDFDocument, Filename: "plano.pdf", Document: []byte("%PDF-1.4"), MIME: "application/pdf"}
-	_, _, _, err := readerWith(client).ReadWorkout(context.Background(), users.User{}, src, "")
+	_, err := readerWith(client).ReadWorkout(context.Background(), users.User{}, src, "")
 	if ReasonOf(err) != ReasonCannotRead || !strings.Contains(err.Error(), "PDF") {
 		t.Fatalf("err = %v, want a cannot-read refusal about the PDF", err)
+	}
+}
+
+// Someone importing a plan is never asked which kind it is: the file says.
+func TestParseAnyFindsWhateverPlansAFileHolds(t *testing.T) {
+	t.Parallel()
+
+	const (
+		workout = `{"is_plan":"yes","not_plan_reason":"","other_plan":"%s","name":"Treino","rows":[{"day":"Segunda","exercise":"Agachamento","catalog_slug":"barbell-full-squat","sets":"3","reps":"5","load":"","rest":"","notes":"","confidence":"high"}],"unparsed":[]}`
+		noPlan  = `{"is_plan":"no","not_plan_reason":"something else","other_plan":"%s","name":"","rows":[],"unparsed":[]}`
+	)
+	// Which reading a request is, from the prompt it carries.
+	isWorkout := func(req ai.Request) bool { return strings.Contains(req.System, "training app") }
+
+	for name, tc := range map[string]struct {
+		expect       PlanKind
+		workoutReply string
+		mealReply    string
+		wantWorkout  bool
+		wantReads    int
+		wantReason   Reason
+		wantUnread   bool
+	}{
+		"a workout from Training":  {expect: KindWorkoutPlan, workoutReply: fmt.Sprintf(workout, "no"), wantWorkout: true, wantReads: 1},
+		"a workout from Nutrition": {expect: KindMealPlan, mealReply: fmt.Sprintf(noPlan, "yes"), workoutReply: fmt.Sprintf(workout, "yes"), wantWorkout: true, wantReads: 2},
+		"no hint at all":           {expect: "banana", workoutReply: fmt.Sprintf(workout, "no"), wantWorkout: true, wantReads: 1},
+		"neither, one read":        {expect: KindMealPlan, mealReply: fmt.Sprintf(noPlan, "no"), wantReads: 1, wantReason: ReasonNotAPlan},
+		"neither after a second look": {
+			expect: KindMealPlan, mealReply: fmt.Sprintf(noPlan, "yes"), workoutReply: fmt.Sprintf(noPlan, "no"),
+			wantReads: 2, wantReason: ReasonNotAPlan,
+		},
+		"both, the second unreadable": {
+			expect: KindWorkoutPlan, workoutReply: fmt.Sprintf(workout, "yes"), mealReply: fmt.Sprintf(noPlan, "no"),
+			wantWorkout: true, wantReads: 2, wantUnread: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			client := &fake.Client{Handler: func(_ context.Context, req ai.Request) (fake.Response, error) {
+				if isWorkout(req) {
+					return fake.Response{Text: tc.workoutReply}, nil
+				}
+				return fake.Response{Text: tc.mealReply}, nil
+			}}
+			svc := NewService(Options{Reader: readerWith(client)})
+			got, err := svc.ParseAny(context.Background(), users.User{}, "plano.txt", []byte("Segunda: agachamento 3x5"), tc.expect)
+			if ReasonOf(err) != tc.wantReason || (err != nil && tc.wantReason == "") {
+				t.Fatalf("err = %v, want reason %q", err, tc.wantReason)
+			}
+			if (got.Workout != nil) != tc.wantWorkout || got.Meal != nil || (got.Unread != "") != tc.wantUnread {
+				t.Fatalf("got = %+v", got)
+			}
+			if reads := len(client.Calls()); reads != tc.wantReads {
+				t.Fatalf("the model was asked %d times, want %d", reads, tc.wantReads)
+			}
+			if got.Workout != nil && got.Workout.Days[0].Exercises[0].CatalogSlug != "barbell-full-squat" {
+				t.Fatalf("exercise = %+v, want the reader's catalog entry", got.Workout.Days[0].Exercises[0])
+			}
+		})
+	}
+}
+
+// Shipped apps still send a file to one importer. The refusal tells the person
+// where it belongs, in their language.
+func TestTheWrongImporterSaysWhereTheFileBelongs(t *testing.T) {
+	t.Parallel()
+
+	client := fake.Text(`{"is_plan":"no","not_plan_reason":"a diet","other_plan":"yes","name":"","rows":[],"unparsed":[]}`)
+	svc := NewService(Options{Reader: readerWith(client)})
+	ctx := i18n.WithLocale(context.Background(), "pt-PT")
+
+	for file, data := range map[string]string{"dieta.txt": "Almoço: arroz", "dieta.csv": "day,meal,food,quantity\nMonday,Lunch,Rice,100"} {
+		_, err := svc.ParseWorkout(ctx, users.User{}, file, []byte(data), "")
+		if ReasonOf(err) != ReasonNotAPlan || Holds(err) != KindMealPlan || !strings.Contains(err.Error(), "Nutrição") {
+			t.Errorf("%s: err = %v", file, err)
+		}
+	}
+}
+
+func TestTheWorkoutReaderIsOfferedTheExerciseCatalog(t *testing.T) {
+	t.Parallel()
+
+	client := fake.Text(`{"is_plan":"yes","rows":[]}`)
+	reader := NewAIReader(ai.NewRunner(registryOf(client), ai.NewChainSet([]string{client.Name()}, nil)), "", nil,
+		func(context.Context) ([]string, error) { return []string{"goblet-squat"}, nil })
+	if _, err := reader.ReadWorkout(context.Background(), users.User{}, Source{Kind: KindText, Text: "x"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(client.LastCall().System, "- goblet-squat") {
+		t.Fatal("the prompt does not list the catalog")
 	}
 }

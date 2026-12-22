@@ -21,7 +21,7 @@ func TestARefusedImportLogsItsReasonAndNothingFromTheFile(t *testing.T) {
 	var logged bytes.Buffer
 	ctx := middleware.WithLogger(context.Background(), slog.New(slog.NewJSONHandler(&logged, nil)))
 
-	refusal := notAPlan(modelReply{IsPlan: "no", NotPlanReason: "a blood test for Ana"}, "workout")
+	refusal := notAPlan(modelReply{IsPlan: "no", NotPlanReason: "a blood test for Ana"}, KindWorkoutPlan)
 	logRefusal(ctx, uuid.New(), "workout", "ana-results.PDF", 42, refusal)
 
 	line := logged.String()

@@ -438,3 +438,27 @@ func TestAnOptionalImportedMealIsShownButNotCounted(t *testing.T) {
 		t.Fatalf("ceia total %+v, plan total %+v: want Ceia's own total kept and the plan's without it", got[1].TotalMacros, saved.TotalMacros)
 	}
 }
+
+// Both kinds of sheet can have a "Name" column. The rest of the header tells
+// them apart, whichever screen the file came from.
+func TestParseAnyTellsSheetsApartByTheirColumns(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	got, err := f.svc.ParseAny(ctx, f.user, "week.csv", []byte("Day,Meal,Name,Quantity,Unit\nMonday,Lunch,Rice,100,g"), planimport.KindWorkoutPlan)
+	if err != nil || got.Meal == nil || got.Workout != nil {
+		t.Fatalf("meal sheet = %+v (err %v)", got, err)
+	}
+	got, err = f.svc.ParseAny(ctx, f.user, "block.csv", []byte("Day,Name,Sets,Reps\nMonday,Squat,3,5"), planimport.KindMealPlan)
+	if err != nil || got.Workout == nil || got.Meal != nil {
+		t.Fatalf("workout sheet = %+v (err %v)", got, err)
+	}
+	got, err = f.svc.ParseAny(ctx, f.user, "week.json", []byte(`[{"day":"Monday","meals":[{"meal":"Lunch","food":"Rice","quantity":100,"unit":"g"}]}]`), planimport.KindWorkoutPlan)
+	if err != nil || got.Meal == nil {
+		t.Fatalf("meal JSON = %+v (err %v)", got, err)
+	}
+	if _, err = f.svc.ParseAny(ctx, f.user, "bills.csv", []byte("Bill,Paid\nWater,30"), planimport.KindWorkoutPlan); planimport.ReasonOf(err) != planimport.ReasonNotAPlan ||
+		!strings.Contains(err.Error(), "Exercise") {
+		t.Fatalf("err = %v, want the columns a workout sheet needs", err)
+	}
+}

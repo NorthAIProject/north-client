@@ -102,6 +102,19 @@ func (s *Service) MatchNames(ctx context.Context, names []string) (map[string]st
 	return out, nil
 }
 
+// Slugs lists every slug in the catalog, A to Z by name.
+func (s *Service) Slugs(ctx context.Context) ([]string, error) {
+	all, err := s.repo.Search(ctx, Filter{Limit: wholeCatalog, Equipment: []string{}})
+	if err != nil {
+		return nil, err
+	}
+	slugs := make([]string, len(all))
+	for i, e := range all {
+		slugs[i] = e.Slug
+	}
+	return slugs, nil
+}
+
 // Matcher loads the whole catalog into a Matcher.
 func (s *Service) Matcher(ctx context.Context) (*Matcher, error) {
 	// Equipment must be an empty slice, not nil: the query reads a NULL array
@@ -158,11 +171,13 @@ func foldWord(w string) string {
 var compounds = strings.NewReplacer("pullups", "pull ups", "pullup", "pull up", "pushups", "push ups", "pushup", "push up",
 	"chinups", "chin ups", "chinup", "chin up")
 
-var fillerWords = map[string]bool{"a": true, "an": true, "the": true, "with": true, "and": true, "on": true, "of": true, "to": true,
+var fillerWords = map[string]bool{
+	"a": true, "an": true, "the": true, "with": true, "and": true, "on": true, "of": true, "to": true,
 	// Portuguese and Spanish. "e" and "y" stay: an exercise can be named for
 	// a letter ("Y Raise").
 	"de": true, "da": true, "do": true, "com": true, "na": true, "no": true, "em": true,
-	"con": true, "en": true, "el": true, "la": true, "al": true, "del": true}
+	"con": true, "en": true, "el": true, "la": true, "al": true, "del": true,
+}
 
 // wordForms folds abbreviations and plurals onto one spelling.
 var wordForms = map[string]string{

@@ -75,7 +75,11 @@ not a skipped line.
   is meant to eat, by day or meal. "no" for anything else: a single recipe, a
   workout plan, a menu, a receipt, a food diary of what was already eaten with
   no plan in it, a blank or unreadable page. When "no", give a short
-  `not_plan_reason` and leave everything else empty.
+  `not_plan_reason` and leave everything else but `other_plan` empty.
+- `other_plan`: "yes" when the source holds a workout or training plan —
+  exercises to do, by day or session — whether instead of the meal plan or
+  beside it. General advice ("walk every day") is not a workout plan. "no"
+  otherwise.
 - `name`: the plan's title if the source has one, otherwise "".
 - `rows`: one row per food, in the order they appear.
   - `day`: the day heading the food sits under, exactly as written ("Monday",

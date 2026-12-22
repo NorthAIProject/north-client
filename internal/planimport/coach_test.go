@@ -48,8 +48,8 @@ type stubReader struct {
 	started, release chan struct{}
 }
 
-func (r *stubReader) ReadWorkout(context.Context, users.User, planimport.Source, string) (string, []planimport.WorkoutRow, []string, error) {
-	return "", nil, nil, errors.New("stubReader reads meals only")
+func (r *stubReader) ReadWorkout(context.Context, users.User, planimport.Source, string) (planimport.WorkoutReading, error) {
+	return planimport.WorkoutReading{}, errors.New("stubReader reads meals only")
 }
 
 func (r *stubReader) ReadMeal(_ context.Context, _ users.User, _ planimport.Source, hint string) (planimport.MealReading, error) {

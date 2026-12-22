@@ -104,7 +104,8 @@ func (s *Service) hold(ctx context.Context, user users.User, filename string, da
 // document or a photo; a spreadsheet or JSON is read whole. Empty from the
 // import pages.
 func (s *Service) ParseWorkout(ctx context.Context, user users.User, filename string, data []byte, hint string) (WorkoutDraft, error) {
-	return s.parseWorkout(ctx, user, filename, data, hint, nil)
+	draft, err := s.parseWorkout(ctx, user, filename, data, hint, nil)
+	return draft, sayWhereItGoes(ctx, err)
 }
 
 // parseWorkout is ParseWorkout, spending spend (nil for nothing) once the file
@@ -116,25 +117,36 @@ func (s *Service) parseWorkout(ctx context.Context, user users.User, filename st
 	}
 	defer s.end(user.ID)
 
+	draft, _, err := s.readWorkout(ctx, user, src, hint)
+	return draft, err
+}
+
+// readWorkout reads src as a workout plan, and reports whether it holds a meal
+// plan too.
+func (s *Service) readWorkout(ctx context.Context, user users.User, src Source, hint string) (WorkoutDraft, bool, error) {
 	tag := i18n.LocaleFrom(ctx)
 	switch src.Kind {
 	case KindCSV, KindTSV, KindXLSX:
-		return WorkoutFromRows(tag, src.Filename, src.Rows)
+		draft, err := WorkoutFromRows(tag, src.Filename, src.Rows)
+		return draft, false, refusedSheet(err, KindWorkoutPlan, src.Rows)
 	case KindJSON:
-		return WorkoutFromJSON(tag, src.Filename, src.JSON)
+		draft, err := WorkoutFromJSON(tag, src.Filename, src.JSON)
+		return draft, false, err
 	}
 
-	name, rows, unparsed, err := s.reader.ReadWorkout(ctx, user, src, hint)
+	reading, err := s.reader.ReadWorkout(ctx, user, src, hint)
 	if err != nil {
-		return WorkoutDraft{}, err
+		return WorkoutDraft{}, false, err
 	}
-	return buildWorkout(tag, nameOr(name, src.Filename), rows, unparsed)
+	draft, err := buildWorkout(tag, nameOr(reading.Name, src.Filename), reading.Rows, reading.Unparsed)
+	return draft, reading.HoldsMealPlan, err
 }
 
 // ParseMeal reads a meal plan out of a file and previews it against the
 // person's target. It writes nothing. hint is as for ParseWorkout.
 func (s *Service) ParseMeal(ctx context.Context, user users.User, filename string, data []byte, hint string) (MealDraft, error) {
-	return s.parseMeal(ctx, user, filename, data, hint, nil)
+	draft, err := s.parseMeal(ctx, user, filename, data, hint, nil)
+	return draft, sayWhereItGoes(ctx, err)
 }
 
 // parseMeal is ParseMeal, spending as parseWorkout does.
@@ -145,11 +157,23 @@ func (s *Service) parseMeal(ctx context.Context, user users.User, filename strin
 	}
 	defer s.end(user.ID)
 
-	var draft MealDraft
+	draft, _, err := s.readMeal(ctx, user, src, hint)
+	return draft, err
+}
+
+// readMeal reads src as a meal plan, previewed, and reports whether it holds a
+// workout plan too.
+func (s *Service) readMeal(ctx context.Context, user users.User, src Source, hint string) (MealDraft, bool, error) {
+	var (
+		draft        MealDraft
+		holdsWorkout bool
+		err          error
+	)
 	tag := i18n.LocaleFrom(ctx)
 	switch src.Kind {
 	case KindCSV, KindTSV, KindXLSX:
 		draft, err = MealFromRows(tag, src.Filename, src.Rows)
+		err = refusedSheet(err, KindMealPlan, src.Rows)
 	case KindJSON:
 		draft, err = MealFromJSON(tag, src.Filename, src.JSON)
 	default:
@@ -157,13 +181,14 @@ func (s *Service) parseMeal(ctx context.Context, user users.User, filename strin
 		reading, err = s.reader.ReadMeal(ctx, user, src, hint)
 		if err == nil {
 			reading.Name = nameOr(reading.Name, src.Filename)
+			holdsWorkout = reading.HoldsWorkoutPlan
 			draft, err = buildMeal(tag, reading)
 		}
 	}
 	if err != nil {
-		return MealDraft{}, err
+		return MealDraft{}, holdsWorkout, err
 	}
-	return s.PreviewMeal(ctx, user.ID, draft), nil
+	return s.PreviewMeal(ctx, user.ID, draft), holdsWorkout, nil
 }
 
 // CommitWorkout saves a reviewed workout draft as a plan.
@@ -255,10 +280,11 @@ func workoutPlanFromDraft(tag string, d WorkoutDraft) (plan.Plan, []string) {
 		}
 		for _, ex := range day.Exercises {
 			e := plan.Exercise{
-				Name:     strings.TrimSpace(ex.Name),
-				Reps:     strings.TrimSpace(ex.Reps),
-				Load:     strings.TrimSpace(ex.Load),
-				FormCues: strings.TrimSpace(ex.Notes),
+				Name:        strings.TrimSpace(ex.Name),
+				Reps:        strings.TrimSpace(ex.Reps),
+				Load:        strings.TrimSpace(ex.Load),
+				FormCues:    strings.TrimSpace(ex.Notes),
+				CatalogSlug: strings.TrimSpace(ex.CatalogSlug),
 			}
 			e.Sets = util.Val(ex.Sets)
 			e.RestSeconds = util.Val(ex.RestSeconds)

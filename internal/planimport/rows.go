@@ -20,6 +20,10 @@ import (
 type WorkoutRow struct {
 	Day, Exercise, Sets, Reps, Load, Rest, Notes string
 
+	// CatalogSlug is the reader's catalog entry for Exercise; empty from a
+	// spreadsheet, and when nothing fits.
+	CatalogSlug string
+
 	// Uncertain is set by the model when it had to guess which column a value
 	// belonged to. Spreadsheets have headers and never set it.
 	Uncertain bool
@@ -42,6 +46,15 @@ type MealRow struct {
 	MealOptional bool
 }
 
+// WorkoutReading is everything a reader made of a workout plan, still as text.
+type WorkoutReading struct {
+	Name     string
+	Rows     []WorkoutRow
+	Unparsed []string
+	// HoldsMealPlan is set when the source has a meal plan in it as well.
+	HoldsMealPlan bool
+}
+
 // MealReading is everything a reader made of a meal plan, still as text.
 type MealReading struct {
 	Name     string
@@ -52,6 +65,8 @@ type MealReading struct {
 	// SameAs lists meals the file said are the same as another ("Jantar
 	// igual ao almoço"), copied by buildMeal rather than repeated as rows.
 	SameAs []SameMeal
+	// HoldsWorkoutPlan is set when the source has a workout plan in it as well.
+	HoldsWorkoutPlan bool
 }
 
 // SameMeal says meal Meal is eaten the same as meal SameAs.
@@ -90,6 +105,8 @@ func buildWorkout(tag, name string, rows []WorkoutRow, unparsed []string) (Worko
 			Load:  strings.TrimSpace(row.Load),
 			Notes: strings.TrimSpace(row.Notes),
 			Flags: []string{},
+
+			CatalogSlug: strings.TrimSpace(row.CatalogSlug),
 		}
 
 		sets, reps, flag := parseSets(tag, row.Sets)
