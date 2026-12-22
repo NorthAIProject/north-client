@@ -14917,7 +14917,9 @@ components:
             $ref: '#/components/schemas/DaySummary'
         source:
           type: string
-          enum: [ai, edited]
+          description: >-
+            ai or edited today. Open string on purpose: a closed enum here made one
+            imported plan break the whole plan list ("Training did not load").
         origin:
           type: string
           description: >-
@@ -15060,7 +15062,9 @@ components:
             type: string
         source:
           type: string
-          enum: [ai, edited]
+          description: >-
+            ai or edited today. Open string on purpose: a closed enum here made one
+            imported plan break the whole plan list ("Training did not load").
         origin:
           type: string
           description: >-
