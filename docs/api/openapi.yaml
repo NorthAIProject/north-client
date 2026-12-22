@@ -1149,6 +1149,52 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /plans/import/parse:
+    post:
+      operationId: parsePlanImport
+      summary: Read whatever plans a file holds
+      description: >-
+        Writes nothing. The file decides whether it is a workout plan, a meal
+        plan or both, so a client never asks. Each draft is the one its own
+        importer returns and is saved by the same commit. A file that is neither
+        is a 422 with the reason in fields.file.
+      parameters:
+        - name: expect
+          in: query
+          description: >-
+            The kind to try first, workout or meal: the screen the file was
+            picked from. A wrong guess costs time, never the import.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: >-
+                    PDF (up to 20 pages), DOCX, TXT, MD, CSV, TSV, XLSX (first
+                    sheet), JSON, or a JPG, PNG, WEBP or HEIC photo. Up to 10 MB.
+      responses:
+        '200':
+          description: The drafts to review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanImportDrafts'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /training/import/parse:
     post:
       operationId: parseWorkoutImport
@@ -13284,6 +13330,19 @@ components:
         planId:
           type: string
           format: uuid
+    PlanImportDrafts:
+      type: object
+      description: At least one of workout and meal is present.
+      properties:
+        workout:
+          $ref: '#/components/schemas/WorkoutImportDraft'
+        meal:
+          $ref: '#/components/schemas/MealImportDraft'
+        unread:
+          type: string
+          description: >-
+            Why the file's second plan could not be read, to show beside the
+            first. Absent otherwise.
     WorkoutImportDraft:
       type: object
       required: [name, days, unparsed]
@@ -13336,6 +13395,12 @@ components:
           description: What reading the file noticed about this row.
           items:
             type: string
+        catalogSlug:
+          type: string
+          description: >-
+            The catalog exercise the name was read as. Send it back unchanged,
+            or leave it out once the person changes the name. Without it, saving
+            matches the name itself.
     MealImportDraft:
       type: object
       required: [name, planType, mode, days, unparsed, hasTarget, canConfirm]

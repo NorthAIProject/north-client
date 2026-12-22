@@ -71,8 +71,8 @@ type mealReader struct {
 	hint    string
 }
 
-func (r *mealReader) ReadWorkout(context.Context, users.User, planimport.Source, string) (string, []planimport.WorkoutRow, []string, error) {
-	return "", nil, nil, errors.New("mealReader reads meals only")
+func (r *mealReader) ReadWorkout(context.Context, users.User, planimport.Source, string) (planimport.WorkoutReading, error) {
+	return planimport.WorkoutReading{}, errors.New("mealReader reads meals only")
 }
 
 func (r *mealReader) ReadMeal(_ context.Context, _ users.User, _ planimport.Source, hint string) (planimport.MealReading, error) {

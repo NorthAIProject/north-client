@@ -41,6 +41,7 @@ func (a *API) Register(g *echo.Group) {
 }
 
 func (a *API) RegisterUploads(g *echo.Group) {
+	g.POST("/plans/import/parse", a.parseAny, a.quotas.GuardAPI(quota.PlanImport))
 	g.POST("/training/import/parse", a.parseWorkout, a.quotas.GuardAPI(quota.PlanImport))
 	g.POST("/nutrition/import/parse", a.parseMeal, a.quotas.GuardAPI(quota.PlanImport))
 }
@@ -65,6 +66,23 @@ type MealCommitRequest struct {
 type MealCommitRefusal struct {
 	Error httpx.ErrorDetail `json:"error"`
 	Draft MealDraft         `json:"draft"`
+}
+
+// parseAny reads whatever plans the file holds. ?expect= is the kind to try
+// first; anything else there is ignored, since the file decides.
+func (a *API) parseAny(c *echo.Context) error {
+	name, data, err := readUpload(c)
+	if err != nil {
+		return err
+	}
+	ctx := c.Request().Context()
+	user := auth.MustUser(ctx)
+	parsed, err := a.svc.ParseAny(ctx, user, name, data, PlanKind(c.QueryParam("expect")))
+	if err != nil {
+		logRefusal(ctx, user.ID, "any", name, len(data), err)
+		return failWith(c, err, i18n.T(ctx, "planimport.api.import"))
+	}
+	return c.JSON(http.StatusOK, parsed)
 }
 
 func (a *API) parseWorkout(c *echo.Context) error {
@@ -98,6 +116,7 @@ func logRefusal(ctx context.Context, userID uuid.UUID, plan, filename string, si
 		slog.String("user_id", userID.String()),
 		slog.String("plan", plan),
 		slog.String("reason", string(reason)),
+		slog.String("holds", string(Holds(err))),
 		slog.String("extension", extension),
 		slog.Int("bytes", size),
 	)

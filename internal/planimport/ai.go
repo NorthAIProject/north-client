@@ -28,7 +28,7 @@ import (
 // hint is the person's own request about the file ("only week 2", "skip the
 // snacks"), or empty. It may narrow what is read, never change an amount.
 type Reader interface {
-	ReadWorkout(ctx context.Context, user users.User, src Source, hint string) (name string, rows []WorkoutRow, unparsed []string, err error)
+	ReadWorkout(ctx context.Context, user users.User, src Source, hint string) (WorkoutReading, error)
 	ReadMeal(ctx context.Context, user users.User, src Source, hint string) (MealReading, error)
 }
 
@@ -40,28 +40,34 @@ var readTemperature float32 = 0
 // on, for the reason capture.parseAttempts gives.
 const readAttempts = 2
 
-// CatalogNames lists the shared ingredient catalog's names, which the meal
-// reader offers the model as stand-ins for the foods it reads.
+// CatalogNames lists what a catalog calls its entries, which a reader offers
+// the model as stand-ins for what it reads: ingredient names for a meal plan,
+// exercise slugs for a workout.
 type CatalogNames func(ctx context.Context) ([]string, error)
+
+// catalogList reads a catalog once per process, on the first read that manages
+// to: it changes with a migration, not with use. A failed read is not kept, so
+// the next import tries again.
+type catalogList struct {
+	load CatalogNames
+
+	mu    sync.Mutex
+	names []string
+	done  bool
+}
 
 // AIReader is the production Reader.
 type AIReader struct {
-	runner  *ai.Runner
-	model   string
-	catalog CatalogNames
-
-	// The catalog is read once per process, on the first meal read that
-	// manages to: it changes with a migration, not with use. A failed read
-	// is not kept, so the next import tries again.
-	catalogMu    sync.Mutex
-	catalogNames []string
-	catalogDone  bool
+	runner    *ai.Runner
+	model     string
+	foods     catalogList
+	exercises catalogList
 }
 
 // NewAIReader builds the reader. model may be empty for the chain's default.
-// catalog may be nil, and the meal reader then names foods without it.
-func NewAIReader(runner *ai.Runner, model string, catalog CatalogNames) *AIReader {
-	return &AIReader{runner: runner, model: model, catalog: catalog}
+// Either catalog may be nil, and what it lists is then read without it.
+func NewAIReader(runner *ai.Runner, model string, foods, exercises CatalogNames) *AIReader {
+	return &AIReader{runner: runner, model: model, foods: catalogList{load: foods}, exercises: catalogList{load: exercises}}
 }
 
 // The reply shapes. Flat and all-string, so the model copies what it sees and
@@ -70,6 +76,7 @@ func NewAIReader(runner *ai.Runner, model string, catalog CatalogNames) *AIReade
 type modelReply struct {
 	IsPlan        string   `json:"is_plan"`
 	NotPlanReason string   `json:"not_plan_reason"`
+	OtherPlan     string   `json:"other_plan"`
 	Name          string   `json:"name"`
 	Unparsed      []string `json:"unparsed"`
 }
@@ -78,6 +85,7 @@ type workoutReply struct {
 	modelReply
 	Rows []struct {
 		Day, Exercise, Sets, Reps, Load, Rest, Notes, Confidence string
+		CatalogSlug                                              string `json:"catalog_slug"`
 	} `json:"rows"`
 }
 
@@ -98,8 +106,8 @@ type mealReply struct {
 }
 
 // replySchema is the shape every reading shares, with rows of the given
-// fields. extra adds top-level fields beside rows; every one is required.
-func replySchema(rowDescription string, fields map[string]string, order []string, extra map[string]*ai.Schema) *ai.Schema {
+// fields. other is the kind of plan this reading is not. extra adds top-level fields beside rows; every one is required.
+func replySchema(rowDescription, other string, fields map[string]string, order []string, extra map[string]*ai.Schema) *ai.Schema {
 	props := map[string]*ai.Schema{}
 	for _, f := range order {
 		props[f] = ai.String(fields[f])
@@ -110,11 +118,12 @@ func replySchema(rowDescription string, fields map[string]string, order []string
 	outer := map[string]*ai.Schema{
 		"is_plan":         ai.Enum("whether the source is this kind of plan at all", "yes", "no"),
 		"not_plan_reason": ai.String("when is_plan is no, what the source is instead; otherwise empty"),
+		"other_plan":      ai.Enum("whether the source holds a "+other+", instead of this kind of plan or beside it", "yes", "no"),
 		"name":            ai.String("the plan's title as written, or empty"),
 		"rows":            ai.Array("one row per item, in source order; empty values where the source states nothing", row),
 		"unparsed":        ai.Array("plan lines that became no row, in the source's own words", ai.String("the source's words")),
 	}
-	outerOrder := []string{"is_plan", "not_plan_reason", "name", "rows", "unparsed"}
+	outerOrder := []string{"is_plan", "not_plan_reason", "other_plan", "name", "rows", "unparsed"}
 	for _, key := range slices.Sorted(maps.Keys(extra)) {
 		outer[key] = extra[key]
 		outerOrder = append(outerOrder, key)
@@ -122,19 +131,20 @@ func replySchema(rowDescription string, fields map[string]string, order []string
 	return ai.Object("the plan as written in the source", outer, outerOrder...)
 }
 
-var workoutSchema = replySchema("one exercise", map[string]string{
-	"day":      "the day or session heading, as written, or empty",
-	"exercise": "the exercise name, as written",
-	"sets":     "the set count as written, or empty",
-	"reps":     "the reps as written, or empty",
-	"load":     "the load or weight as written, or empty",
-	"rest":     "the rest period as written, or empty",
-	"notes":    "how-to, form cues or instructions for this exercise, or empty",
-}, []string{"day", "exercise", "sets", "reps", "load", "rest", "notes"}, nil)
+var workoutSchema = replySchema("one exercise", "meal plan", map[string]string{
+	"day":          "the day or session heading, as written, or empty",
+	"exercise":     "the exercise name, as written",
+	"catalog_slug": "the catalog entry that is this exact movement, or empty when none is",
+	"sets":         "the set count as written, or empty",
+	"reps":         "the reps as written, or empty",
+	"load":         "the load or weight as written, or empty",
+	"rest":         "the rest period as written, or empty",
+	"notes":        "how-to, form cues or instructions for this exercise, or empty",
+}, []string{"day", "exercise", "catalog_slug", "sets", "reps", "load", "rest", "notes"}, nil)
 
 // mealSchema lists every row field in order, so each stays required: an
 // empty string is the answer for "the source says nothing".
-var mealSchema = replySchema("one food", map[string]string{
+var mealSchema = replySchema("one food", "workout plan", map[string]string{
 	"day":            "the day heading, as written, or empty when the plan has no days",
 	"meal":           "the meal heading, as written, or empty",
 	"meal_optional":  "\"yes\" when the source offers the whole meal as optional — \"Ceia (opcional)\", \"se tiver fome\", \"facultativo\" — so it is shown but not counted; otherwise empty",
@@ -157,36 +167,40 @@ var mealSchema = replySchema("one food", map[string]string{
 		}, "meal", "same_as")),
 })
 
-func (r *AIReader) ReadWorkout(ctx context.Context, user users.User, src Source, hint string) (string, []WorkoutRow, []string, error) {
+func (r *AIReader) ReadWorkout(ctx context.Context, user users.User, src Source, hint string) (WorkoutReading, error) {
 	system, err := prompts.Render(prompts.PlanImportWorkout, map[string]any{
 		"Kind": string(src.Kind), "Image": src.Kind == KindImage, "Document": src.Kind == KindPDFDocument,
+		"Catalog": r.exercises.get(ctx),
 	})
 	if err != nil {
-		return "", nil, nil, apperr.Wrap(err, "render the workout import prompt")
+		return WorkoutReading{}, apperr.Wrap(err, "render the workout import prompt")
 	}
 	var reply workoutReply
 	if err := r.read(ctx, user, src, hint, system, workoutSchema, &reply); err != nil {
-		return "", nil, nil, err
+		return WorkoutReading{}, err
 	}
-	if err := notAPlan(reply.modelReply, "workout"); err != nil {
-		return "", nil, nil, err
+	if err := notAPlan(reply.modelReply, KindWorkoutPlan); err != nil {
+		return WorkoutReading{}, err
 	}
 
-	rows := make([]WorkoutRow, 0, len(reply.Rows))
+	out := WorkoutReading{
+		Name: reply.Name, Unparsed: reply.Unparsed, HoldsMealPlan: isYes(reply.OtherPlan),
+		Rows: make([]WorkoutRow, 0, len(reply.Rows)),
+	}
 	for _, row := range reply.Rows {
-		rows = append(rows, WorkoutRow{
-			Day: row.Day, Exercise: row.Exercise, Sets: row.Sets, Reps: row.Reps,
+		out.Rows = append(out.Rows, WorkoutRow{
+			Day: row.Day, Exercise: row.Exercise, CatalogSlug: row.CatalogSlug, Sets: row.Sets, Reps: row.Reps,
 			Load: row.Load, Rest: row.Rest, Notes: row.Notes,
 			Uncertain: strings.EqualFold(row.Confidence, "low"),
 		})
 	}
-	return reply.Name, rows, reply.Unparsed, nil
+	return out, nil
 }
 
 func (r *AIReader) ReadMeal(ctx context.Context, user users.User, src Source, hint string) (MealReading, error) {
 	system, err := prompts.Render(prompts.PlanImportMeal, map[string]any{
 		"Kind": string(src.Kind), "Image": src.Kind == KindImage, "Document": src.Kind == KindPDFDocument,
-		"Catalog": r.catalogFor(ctx),
+		"Catalog": r.foods.get(ctx),
 	})
 	if err != nil {
 		return MealReading{}, apperr.Wrap(err, "render the meal import prompt")
@@ -195,11 +209,14 @@ func (r *AIReader) ReadMeal(ctx context.Context, user users.User, src Source, hi
 	if err := r.read(ctx, user, src, hint, system, mealSchema, &reply); err != nil {
 		return MealReading{}, err
 	}
-	if err := notAPlan(reply.modelReply, "meal"); err != nil {
+	if err := notAPlan(reply.modelReply, KindMealPlan); err != nil {
 		return MealReading{}, err
 	}
 
-	out := MealReading{Name: reply.Name, Unparsed: reply.Unparsed, Notes: reply.Notes, Rows: make([]MealRow, 0, len(reply.Rows))}
+	out := MealReading{
+		Name: reply.Name, Unparsed: reply.Unparsed, Notes: reply.Notes, HoldsWorkoutPlan: isYes(reply.OtherPlan),
+		Rows: make([]MealRow, 0, len(reply.Rows)),
+	}
 	for _, row := range reply.Rows {
 		out.Rows = append(out.Rows, MealRow{
 			Day: row.Day, Meal: row.Meal, Option: row.Option, Food: row.Food, FoodEN: row.FoodEN,
@@ -215,36 +232,41 @@ func (r *AIReader) ReadMeal(ctx context.Context, user users.User, src Source, hi
 	return out, nil
 }
 
-// catalogFor is the catalog's names for the meal prompt, or nil when there is
-// no catalog to offer. A failed read is logged and the read goes ahead
-// without it: the names only steer the model's stand-ins.
-func (r *AIReader) catalogFor(ctx context.Context) []string {
-	if r.catalog == nil {
+// get is the catalog's names for a prompt, or nil when there is no catalog to
+// offer. A failed read is logged and the import goes ahead without it: the
+// names only steer the model's stand-ins.
+func (l *catalogList) get(ctx context.Context) []string {
+	if l.load == nil {
 		return nil
 	}
-	r.catalogMu.Lock()
-	defer r.catalogMu.Unlock()
-	if r.catalogDone {
-		return r.catalogNames
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.done {
+		return l.names
 	}
-	names, err := r.catalog(ctx)
+	names, err := l.load(ctx)
 	if err != nil {
-		middleware.FromContext(ctx).Warn("could not load the ingredient catalog; reading the meal plan without it", slog.Any("error", err))
+		middleware.FromContext(ctx).Warn("could not load a catalog; reading the plan without it", slog.Any("error", err))
 		return nil
 	}
-	r.catalogNames, r.catalogDone = names, true
+	l.names, l.done = names, true
 	return names
 }
 
-func notAPlan(reply modelReply, noun string) error {
-	if strings.EqualFold(reply.IsPlan, "yes") {
+// notAPlan refuses a source the model says is not a plan of kind.
+func notAPlan(reply modelReply, kind PlanKind) error {
+	if isYes(reply.IsPlan) {
 		return nil
 	}
-	msg := "This file doesn't look like a " + noun + " plan, so nothing was imported."
+	msg := "This file doesn't look like a " + string(kind) + " plan, so nothing was imported."
 	if reason := strings.TrimSpace(reply.NotPlanReason); reason != "" {
-		msg = "This file doesn't look like a " + noun + " plan (" + strings.TrimSuffix(reason, ".") + "), so nothing was imported."
+		msg = "This file doesn't look like a " + string(kind) + " plan (" + strings.TrimSuffix(reason, ".") + "), so nothing was imported."
 	}
-	return refuse(ReasonNotAPlan, msg)
+	refusal := &FileError{Reason: ReasonNotAPlan, Message: msg}
+	if isYes(reply.OtherPlan) {
+		refusal.Holds = kind.other()
+	}
+	return refusal
 }
 
 // read runs one transcription through the provider chain and decodes it.

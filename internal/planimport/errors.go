@@ -44,6 +44,9 @@ const (
 type FileError struct {
 	Reason  Reason
 	Message string
+	// Holds is the kind of plan a ReasonNotAPlan file turned out to be, when it
+	// is one of the other kind.
+	Holds PlanKind
 }
 
 func (e *FileError) Error() string { return e.Message }
@@ -57,6 +60,16 @@ func (e *FileError) Unwrap() error {
 
 func refuse(reason Reason, message string) error {
 	return &FileError{Reason: reason, Message: message}
+}
+
+// Holds reports which kind of plan err's file is, when it was refused only for
+// being the other kind; "" otherwise.
+func Holds(err error) PlanKind {
+	var fe *FileError
+	if apperr.As(err, &fe) {
+		return fe.Holds
+	}
+	return ""
 }
 
 // ReasonOf reports why err refused a file, or "" when it is not a FileError.

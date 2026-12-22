@@ -44,6 +44,10 @@ type ExerciseDraft struct {
 	RestSeconds *int     `json:"restSeconds,omitempty"`
 	Notes       string   `json:"notes"`
 	Flags       []string `json:"flags"`
+	// CatalogSlug is the catalog exercise the reader took Name to mean. It is
+	// about that name: a client that lets the person change one clears the
+	// other. Empty is fine, saving matches the name itself.
+	CatalogSlug string `json:"catalogSlug,omitempty"`
 }
 
 // MealDraft is a meal plan read from a file.

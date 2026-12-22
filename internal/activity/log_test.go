@@ -109,3 +109,30 @@ func TestLogValidatesItsInput(t *testing.T) {
 		}
 	}
 }
+
+// Marking a plan day done after the fact is a strength session logged on that
+// day: apps do it with /activity/log and no plan day named.
+func TestAStrengthSessionLoggedOnAPastDayCompletesThatDay(t *testing.T) {
+	svc, user := newService(t, withWeight(80))
+	ctx := context.Background()
+	loc, err := time.LoadLocation("Europe/Lisbon")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tuesday := time.Date(2026, time.December, 15, 11, 0, 0, 0, loc)
+	if _, err = svc.Log(ctx, user.ID, activity.LogInput{
+		ActivityCode: "strength_training",
+		StartedAt:    time.Date(2026, time.December, 14, 12, 0, 0, 0, loc),
+		Duration:     time.Hour,
+	}); err != nil {
+		t.Fatalf("log: %v", err)
+	}
+	done, err := svc.CompletedWeekdays(ctx, user.ID, loc, tuesday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(done) != 1 || done[0] != "Monday" {
+		t.Fatalf("completed = %v, want Monday", done)
+	}
+}

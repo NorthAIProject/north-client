@@ -34,6 +34,14 @@ func (s *Service) ImportPlan(ctx context.Context, user users.User, p Plan) (Stor
 		return StoredPlan{}, apperr.Wrap(apperr.ErrValidation, "%s", strings.Join(problems, "; "))
 	}
 
+	// First what the reader matched, blanking any slug the catalog doesn't
+	// have; then the rest by name.
+	if namesCatalog(p) {
+		s.applyCatalog(ctx, &p)
+	}
+	s.matchCatalog(ctx, &p)
+	s.applyCatalog(ctx, &p)
+
 	intake, err := s.repo.CreateImportedIntake(ctx, user.ID, len(p.Days))
 	if err != nil {
 		return StoredPlan{}, err
@@ -59,6 +67,18 @@ func (s *Service) ImportPlan(ctx context.Context, user users.User, p Plan) (Stor
 		return StoredPlan{}, err
 	}
 	return stored, nil
+}
+
+// namesCatalog reports whether any exercise of p already carries a slug.
+func namesCatalog(p Plan) bool {
+	for _, day := range p.Days {
+		for _, ex := range day.Exercises {
+			if ex.CatalogSlug != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func parseImportedWeekday(label string) (string, bool) {

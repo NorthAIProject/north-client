@@ -79,6 +79,22 @@ func (c *stubCatalog) SearchByName(_ context.Context, query string, _ []string, 
 	return found, nil
 }
 
+// MatchNames knows a row by its exact name.
+func (c *stubCatalog) MatchNames(_ context.Context, names []string) (map[string]string, error) {
+	if c.resolveErr != nil {
+		return nil, c.resolveErr
+	}
+	found := map[string]string{}
+	for _, name := range names {
+		for _, row := range c.rows {
+			if strings.EqualFold(row.Name, name) {
+				found[name] = row.Slug
+			}
+		}
+	}
+	return found, nil
+}
+
 func gobletSquat() exercise.Exercise {
 	return exercise.Exercise{
 		Slug: "dumbbell-goblet-squat", Name: "Dumbbell Goblet Squat",

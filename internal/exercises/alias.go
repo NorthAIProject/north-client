@@ -1,5 +1,11 @@
 package exercises
 
+import (
+	"maps"
+	"slices"
+	"strings"
+)
+
 // otherAppNames maps exercise names as other training apps export them to
 // this catalog's slugs, for the ones the word match in Matcher cannot settle
 // alone: the catalog says "Barbell Full Squat" where Hevy says
@@ -98,11 +104,38 @@ var otherAppNames = map[string]string{
 	"Hip Adduction (Machine)":            "hip-adduction-machine",
 }
 
-// aliases is otherAppNames keyed by words, as Matcher compares them.
+// aliases is every alternative name keyed by words, as Matcher compares them.
 var aliases = func() map[string]string {
-	out := make(map[string]string, len(otherAppNames))
-	for name, slug := range otherAppNames {
-		out[wordsKey(nameWords(name))] = slug
+	out := make(map[string]string, len(otherAppNames)+len(iberianNames))
+	for _, names := range []map[string]string{iberianNames, otherAppNames} {
+		for name, slug := range names {
+			out[wordsKey(nameWords(name))] = slug
+		}
 	}
 	return out
 }()
+
+// slugsNamed returns the slugs of every exercise whose alternative name holds
+// each word of query, a word counting from its first letters: someone typing
+// "agacha" is on their way to "Agachamento".
+func slugsNamed(query string) []string {
+	want := nameWords(query)
+	if len(want) == 0 {
+		return nil
+	}
+	found := map[string]bool{}
+	for key, slug := range aliases {
+		words := strings.Fields(key)
+		matches := true
+		for w := range want {
+			if !slices.ContainsFunc(words, func(have string) bool { return strings.HasPrefix(have, w) }) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			found[slug] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(found))
+}
