@@ -39,6 +39,14 @@ func TestToAIMessagesTrimsToolRowsAtTheWindowEdge(t *testing.T) {
 		// A chain of approvals can fill the window with no words at all. Dropping
 		// every row would send an empty request, so only the orphans go.
 		{"a window with nothing plain in it keeps its pairs", []conversations.Message{results("a"), calls("b"), results("b")}, []string{"calls", "results"}},
+		// Typed past an approval card: the call gets an answer saying it has none.
+		{"a call nobody answered", []conversations.Message{user, calls("a"), user}, []string{"text", "calls", "results", "text"}},
+		{"the last turn is a call nobody answered", []conversations.Message{user, calls("a")}, []string{"text", "calls", "results"}},
+		// Answered late: the call moves down to its result, so the turn that is
+		// owed a reply stays last.
+		{"a call answered after more was said", []conversations.Message{user, calls("a"), user, reply, results("a")}, []string{"text", "text", "text", "calls", "results"}},
+		{"a tool turn inside the wait", []conversations.Message{user, calls("a"), user, calls("b"), results("b"), reply, results("a")}, []string{"text", "text", "calls", "results", "text", "calls", "results"}},
+		{"a late result whose call fell out", []conversations.Message{calls("a"), user, results("a"), reply}, []string{"text", "text"}},
 		{"nothing but orphans leaves nothing", []conversations.Message{results("a")}, []string{}},
 	}
 	for _, tc := range cases {

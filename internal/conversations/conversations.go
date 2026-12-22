@@ -252,7 +252,7 @@ func (m Message) ExerciseSlugs() []string {
 // past photo would blow the context window; the current turn is hydrated by
 // the coach after this, once, from storage.
 func ToAIMessages(messages []Message) []ai.Message {
-	messages = trimWindowEdge(messages)
+	messages = pairToolTurns(trimWindowEdge(messages))
 
 	out := make([]ai.Message, 0, len(messages))
 	for _, m := range messages {
@@ -317,6 +317,96 @@ func trimWindowEdge(messages []Message) []Message {
 	return messages[firstCall:]
 }
 
+// unansweredCall is the result given to a call that has none. The usual cause
+// is an approval card the person typed past; a result that failed to save looks
+// the same, so it does not claim the tool never ran.
+const unansweredCall = "No result was recorded for this. The person may not have answered the request to approve it. " +
+	"Do not say it was done, and do not try again unless they ask."
+
+// pairToolTurns puts every tool call directly before its result.
+//
+// Stored history does not promise that. A write waits for approval, and the
+// person can type instead of answering the card, or answer it several turns
+// later. Every provider refuses a call followed by anything but its result, so
+// one such row used to fail every later request on the thread.
+//
+//   - A call nobody answered gets a result that says so.
+//   - A call answered after the person said more moves down to its result, not
+//     the other way round: a result that is last is owed a reply, and a request
+//     that ends on the model's own turn is refused.
+//   - A result whose call is not in the window is dropped.
+//
+// Only the coach's own words between a call and its result are left alone:
+// they belong to the same turn.
+func pairToolTurns(messages []Message) []Message {
+	out := make([]Message, 0, len(messages))
+	moved := map[int]Message{}
+	paired := map[int]bool{}
+
+	for i, m := range messages {
+		switch {
+		case len(m.ToolCalls) > 0:
+			at, interrupted := resultOf(messages, i)
+			switch {
+			case at < 0:
+				out = append(out, m, unanswered(m))
+			case interrupted:
+				// The recorded thinking has to open the turn it was written in,
+				// and this call no longer does.
+				m.ProviderState = nil
+				moved[at] = m
+			default:
+				paired[at] = true
+				out = append(out, m)
+			}
+		case len(m.ToolResults) > 0:
+			if call, ok := moved[i]; ok {
+				out = append(out, call, m)
+			} else if paired[i] {
+				out = append(out, m)
+			}
+		default:
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// resultOf finds the row answering the call at i, or -1. interrupted reports
+// that the person said something, or another tool ran, in between.
+func resultOf(messages []Message, i int) (at int, interrupted bool) {
+	ids := make(map[string]bool, len(messages[i].ToolCalls))
+	for _, call := range messages[i].ToolCalls {
+		ids[call.ID] = true
+	}
+	for j := i + 1; j < len(messages); j++ {
+		m := messages[j]
+		for _, result := range m.ToolResults {
+			if ids[result.ID] {
+				return j, interrupted
+			}
+		}
+		for _, call := range m.ToolCalls {
+			// Gemini's ids are made up per turn and repeat across them.
+			if ids[call.ID] {
+				return -1, false
+			}
+		}
+		if m.IsUser() || m.IsToolTurn() {
+			interrupted = true
+		}
+	}
+	return -1, false
+}
+
+func unanswered(call Message) Message {
+	results := make([]ai.ToolResult, 0, len(call.ToolCalls))
+	for _, c := range call.ToolCalls {
+		results = append(results, ai.ToolResult{ID: c.ID, Name: c.Name, Content: unansweredCall})
+	}
+	return Message{Role: ai.RoleUser, ToolResults: results}
+}
+
 // proactiveOpening stands in for the question nobody asked when a thread
 // begins with a message Khepri sent on its own.
 const proactiveOpening = "[No message from the person yet: Khepri started this thread.]"
@@ -339,14 +429,9 @@ func appendProactive(out []ai.Message, m Message, parts []ai.Part) []ai.Message 
 
 	if n := len(out); n > 0 {
 		last := out[n-1]
+		// Not into a tool call, which some providers send without its text.
 		if last.Role == ai.RoleModel && len(last.ToolCalls) == 0 {
 			out[n-1].Parts = append(append([]ai.Part{}, last.Parts...), marked...)
-			return out
-		}
-		if last.Role == ai.RoleModel {
-			// A tool call is never left dangling in stored history (see
-			// ProactiveTarget), but if one were, a text turn cannot be
-			// merged into it and must not follow it either.
 			return out
 		}
 		return append(out, ai.Message{Role: ai.RoleModel, Parts: marked})
