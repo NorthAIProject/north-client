@@ -163,8 +163,8 @@ func TestAToolCallsProviderStateSurvivesARoundTrip(t *testing.T) {
 	}
 
 	rebuilt := conversations.ToAIMessages(history)
-	if len(rebuilt) != 1 || len(rebuilt[0].ToolCalls) != 1 {
-		t.Fatalf("rebuilt = %+v, want the one tool-call message", rebuilt)
+	if len(rebuilt) != 2 || len(rebuilt[0].ToolCalls) != 1 {
+		t.Fatalf("rebuilt = %+v, want the tool call and the answer standing in for its missing result", rebuilt)
 	}
 	var got, want any
 	_ = json.Unmarshal(state, &want)

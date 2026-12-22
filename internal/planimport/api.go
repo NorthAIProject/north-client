@@ -1,8 +1,12 @@
 package planimport
 
 import (
+	"context"
 	"io"
+	"log/slog"
 	"net/http"
+	"path/filepath"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
@@ -14,6 +18,7 @@ import (
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/httpx"
 	"github.com/NorthAIProject/north-client/internal/shared/i18n"
+	"github.com/NorthAIProject/north-client/internal/shared/middleware"
 )
 
 // API is plan import for native clients: upload a file, get a draft back,
@@ -68,11 +73,34 @@ func (a *API) parseWorkout(c *echo.Context) error {
 		return err
 	}
 	ctx := c.Request().Context()
-	draft, err := a.svc.ParseWorkout(ctx, auth.MustUser(ctx), name, data, "")
+	user := auth.MustUser(ctx)
+	draft, err := a.svc.ParseWorkout(ctx, user, name, data, "")
 	if err != nil {
+		logRefusal(ctx, user.ID, "workout", name, len(data), err)
 		return failWith(c, err, i18n.T(ctx, "planimport.api.import"))
 	}
 	return c.JSON(http.StatusOK, draft)
+}
+
+// logRefusal records why a file was refused, which the 422 in the request log
+// does not say. Never the message, which can quote the model on what the file
+// holds, nor the file's name.
+func logRefusal(ctx context.Context, userID uuid.UUID, plan, filename string, size int, err error) {
+	reason := ReasonOf(err)
+	if reason == "" {
+		return
+	}
+	extension := strings.ToLower(filepath.Ext(filename))
+	if len(extension) > len(".xlsx") {
+		extension = "other"
+	}
+	middleware.FromContext(ctx).Info("plan import refused",
+		slog.String("user_id", userID.String()),
+		slog.String("plan", plan),
+		slog.String("reason", string(reason)),
+		slog.String("extension", extension),
+		slog.Int("bytes", size),
+	)
 }
 
 func (a *API) parseMeal(c *echo.Context) error {
@@ -81,8 +109,10 @@ func (a *API) parseMeal(c *echo.Context) error {
 		return err
 	}
 	ctx := c.Request().Context()
-	draft, err := a.svc.ParseMeal(ctx, auth.MustUser(ctx), name, data, "")
+	user := auth.MustUser(ctx)
+	draft, err := a.svc.ParseMeal(ctx, user, name, data, "")
 	if err != nil {
+		logRefusal(ctx, user.ID, "meal", name, len(data), err)
 		return failWith(c, err, i18n.T(ctx, "planimport.api.import"))
 	}
 	return c.JSON(http.StatusOK, draft)

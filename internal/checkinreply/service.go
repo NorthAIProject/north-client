@@ -21,9 +21,11 @@ const (
 	// a placeholder while they wait; past this the note is not worth waiting
 	// for.
 	defaultTimeout = 8 * time.Second
-	// maxRunes is the note's length rule, enforced again here: the prompt
-	// asks, this decides.
-	maxRunes = 200
+	// maxRunes is the longest note shown. The prompt asks for 200; a model
+	// often runs a few words over, and a note slightly long is better than
+	// none, most of all on the day somebody wrote that they are not safe.
+	// Never cut to fit: the end of that note is where the help is.
+	maxRunes = 280
 	// historyLimit is how many check-ins are read: a month of daily use.
 	historyLimit = 30
 	// recentShown is how many earlier days the model sees, the same fortnight
