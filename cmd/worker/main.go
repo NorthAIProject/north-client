@@ -95,6 +95,11 @@ import (
 	"github.com/NorthAIProject/north-client/internal/workouts"
 )
 
+// migrationWait outlasts the migrate hook, which has five minutes, and the wait
+// for its sync to begin. It stays under jobs.LivenessThreshold, past which the
+// kubelet would restart a worker that is only waiting.
+const migrationWait = 10 * time.Minute
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "fatal: %v\n", err)
@@ -701,6 +706,18 @@ func run() error {
 		)
 		worker.Register(jobs.KindSweepNewsTicker, news.NewSweeper(newsSvc, log).HandleSweep)
 		worker.RegisterPeriodic(5*time.Minute, jobs.KindSweepNewsTicker, struct{}{})
+	}
+
+	// The web release applies the migrations, and in the cluster this process
+	// is a release of its own that can start first. Taking a job before then
+	// would run new code against the old schema. The probes answer meanwhile.
+	if !cfg.AutoMigrate {
+		if waitErr := database.WaitForMigrations(ctx, cfg.DatabaseURL, migrationWait, log); waitErr != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return waitErr
+		}
 	}
 
 	log.Info("worker ready",

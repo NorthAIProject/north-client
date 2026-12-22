@@ -580,7 +580,9 @@ Two settings that are easy to get wrong:
 
 - **`AUTO_MIGRATE=false` in the cluster.** Both binaries migrate on boot by
   default — right locally, a race on rollout. In Kubernetes the schema is applied
-  once by `main migrate` in the PreSync hook, ahead of both Deployments.
+  once by `main migrate` in the web release's PreSync hook. The worker is a
+  separate release and may start first, so it waits for the migrations before
+  taking a job, and exits after ten minutes without them.
 - **The worker must not scale past one replica.** `internal/jobs/worker.go` has
   no leader election, so a second replica enqueues a second copy of every
   periodic sweep.

@@ -3,7 +3,10 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -68,6 +71,54 @@ func Migrate(ctx context.Context, databaseURL string) error {
 	}
 
 	return nil
+}
+
+// migrationPoll is how often WaitForMigrations looks again.
+const migrationPoll = 2 * time.Second
+
+// WaitForMigrations blocks until every migration embedded in this binary has
+// been applied by another process, and fails after timeout.
+//
+// It applies nothing. A database that is ahead of the binary passes: after a
+// rollback the older image has nothing left to wait for.
+func WaitForMigrations(ctx context.Context, databaseURL string, timeout time.Duration, log *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	db, err := sql.Open("pgx", databaseURL)
+	if err != nil {
+		return fmt.Errorf("open migration connection: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithAllowOutofOrder(true))
+	if err != nil {
+		return fmt.Errorf("migration provider: %w", err)
+	}
+
+	ticker := time.NewTicker(migrationPoll)
+	defer ticker.Stop()
+
+	for waited := false; ; waited = true {
+		pending, err := provider.HasPending(ctx)
+		if err == nil && !pending {
+			if waited {
+				log.Info("database migrations are in place")
+			}
+			return nil
+		}
+		if !waited {
+			log.Info("waiting for database migrations", slog.Duration("timeout", timeout), slog.Any("error", err))
+		}
+
+		select {
+		case <-ctx.Done():
+			// err is why the last look failed, when it did: a database that
+			// cannot be read is not one with migrations missing.
+			return errors.Join(fmt.Errorf("wait for database migrations: %w", ctx.Err()), err)
+		case <-ticker.C:
+		}
+	}
 }
 
 // ensures the pgx database/sql driver is registered for sql.Open("pgx", …).

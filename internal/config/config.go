@@ -94,7 +94,8 @@ type Config struct {
 	//
 	// It is false in Kubernetes, where the web and worker Deployments would
 	// otherwise race goose against each other on every rollout. There the
-	// migration runs once, as `main migrate`, in a PreSync hook ahead of both.
+	// migration runs once, as `main migrate`, in the web release's PreSync hook,
+	// and the worker waits for it before taking a job.
 	AutoMigrate bool
 
 	// FirstWeekEnabled (FIRST_WEEK_ENABLED) lets onboarding start a new
