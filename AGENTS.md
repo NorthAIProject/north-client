@@ -501,7 +501,8 @@ Two rules that are easy to get wrong:
   election, so every extra replica enqueues another copy of every periodic sweep.
 - **`AUTO_MIGRATE=false` in the cluster.** Both binaries migrate on boot by
   default, which is right locally and a race on rollout. In Kubernetes the schema
-  is applied once by `main migrate`, in the chart's PreSync hook.
+  is applied once by `main migrate`, in the web release's PreSync hook, and the
+  worker waits for it before taking a job.
 
 `.github/workflows/deploy-k3s.yml` builds the image and opens a promote PR against
 `LuminaVault/LuminaVaultInfra`. Tags reach `values-production.yaml` only through a
