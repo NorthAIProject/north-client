@@ -63,7 +63,7 @@ var portugueseBrazilianNav = map[string]string{
 	"nav.mind":           "Mente",
 	"nav.mind.desc":      "Escreva e reflita.",
 	"nav.memory":         "Memória",
-	"nav.memory.desc":    "O que o North lembra sobre você.",
+	"nav.memory.desc":    "O que o Rumosol lembra sobre você.",
 	"nav.decisions":      "Decisões",
 	"nav.friends":        "Amigos",
 	"nav.leaderboard":    "Classificação",
@@ -118,7 +118,7 @@ var portugueseBrazilianNav = map[string]string{
 	"nav.spend-insights.nav":      "Gasto",
 
 	"nav.knowledge":              "Conhecimento",
-	"nav.knowledge.desc":         "Documentos e notas que o North pode usar.",
+	"nav.knowledge.desc":         "Documentos e notas que o Rumosol pode usar.",
 	"nav.search-knowledge":       "Buscar no conhecimento",
 	"nav.search-knowledge.desc":  "Encontre uma passagem em tudo o que você adicionou.",
 	"nav.settings":               "Configurações",

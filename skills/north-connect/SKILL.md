@@ -1,9 +1,13 @@
 ---
 name: north-connect
-description: Use when the user wants to connect an agent to North — registering North's MCP server with Hermes, Claude Code, Codex, or any MCP client so it can read goals, log check-ins, and ask the coach, or pointing North's coach back at the Hermes gateway as an LLM backend. Covers both directions, per-user keys, and the tailnet networking the self-hosted path depends on.
+description: Use when the user wants to connect an agent to Rumosol (formerly Khepri, North) — registering North's MCP server with Hermes, Claude Code, Codex, or any MCP client so it can read goals, log check-ins, and ask the coach, or pointing North's coach back at the Hermes gateway as an LLM backend. Covers both directions, per-user keys, and the tailnet networking the self-hosted path depends on.
 ---
 
 # Connecting Hermes and North
+
+The product is called **Rumosol**. It was North, then Khepri; this skill and the
+repository keep the name North. A server already registered as `north` or
+`Khepri` on the same host is the same server: update that entry, do not add a second one.
 
 North is an AI operating system for personal growth: goals, daily check-ins,
 training, and a coach grounded in all of it. Hermes and North connect in two
@@ -47,7 +51,7 @@ this section when the user would rather paste one block than follow steps.
 ### Registering it
 
 ```bash
-hermes mcp add north --url https://<north-host>/mcp --auth header
+hermes mcp add rumosol --url https://<north-host>/mcp --auth header
 ```
 
 When prompted for the header, use `Authorization: Bearer nk_…` — or

@@ -173,7 +173,7 @@ func (s *Service) findOrCreateAppleUser(ctx context.Context, subject, email, ful
 		return users.User{}, apperr.ErrUnauthenticated
 	}
 	if fullName == "" {
-		fullName = "North user"
+		fullName = "Rumosol user"
 	}
 	user, err := s.users.ByEmail(ctx, email)
 	if err != nil && !apperr.Is(err, apperr.ErrNotFound) {

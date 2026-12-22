@@ -64,7 +64,7 @@ var portugueseEuropeanNav = map[string]string{
 	"nav.mind":           "Mente",
 	"nav.mind.desc":      "Escreve e reflete.",
 	"nav.memory":         "Memória",
-	"nav.memory.desc":    "O que o North se lembra sobre ti.",
+	"nav.memory.desc":    "O que o Rumosol se lembra sobre ti.",
 	"nav.decisions":      "Decisões",
 	"nav.friends":        "Amigos",
 	"nav.leaderboard":    "Classificação",
@@ -119,7 +119,7 @@ var portugueseEuropeanNav = map[string]string{
 	"nav.spend-insights.nav":      "Gasto",
 
 	"nav.knowledge":              "Conhecimento",
-	"nav.knowledge.desc":         "Documentos e notas de que o North se pode servir.",
+	"nav.knowledge.desc":         "Documentos e notas de que o Rumosol se pode servir.",
 	"nav.search-knowledge":       "Pesquisar conhecimento",
 	"nav.search-knowledge.desc":  "Encontra uma passagem em tudo o que adicionaste.",
 	"nav.settings":               "Definições",
