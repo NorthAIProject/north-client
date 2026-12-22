@@ -121,7 +121,7 @@ func TestAStrengthSessionLoggedOnAPastDayCompletesThatDay(t *testing.T) {
 	}
 
 	tuesday := time.Date(2026, time.December, 15, 11, 0, 0, 0, loc)
-	if _, err := svc.Log(ctx, user.ID, activity.LogInput{
+	if _, err = svc.Log(ctx, user.ID, activity.LogInput{
 		ActivityCode: "strength_training",
 		StartedAt:    time.Date(2026, time.December, 14, 12, 0, 0, 0, loc),
 		Duration:     time.Hour,
