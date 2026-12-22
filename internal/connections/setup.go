@@ -7,7 +7,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/shared/i18n"
 )
 
-// Setup is everything a user needs to point one agent at Khepri: the config a
+// Setup is everything a user needs to point one agent at Rumosol: the config a
 // person edits, and the prompt a person hands to the agent instead.
 //
 // Both carry a live credential, so a Setup is built only in the response to the
@@ -109,7 +109,7 @@ func (s *Service) Instructions(kind ClientKind, token string) Setup {
 		// whole difficulty for someone who has not edited one before.
 		setup.ConfigLabel, setup.configLabelKey = "one command", "conn.setup.label.command"
 		setup.ConfigLang = "bash"
-		setup.Config = fmt.Sprintf(`claude mcp add --transport http north %s \
+		setup.Config = fmt.Sprintf(`claude mcp add --transport http rumosol %s \
   --header "Authorization: Bearer %s"`, url, token)
 
 		setup.SafeLabel = ".mcp.json"
@@ -119,16 +119,16 @@ func (s *Service) Instructions(kind ClientKind, token string) Setup {
 		setup.safeNoteKey = "conn.setup.safe.claude"
 		setup.Safe = fmt.Sprintf(`{
   "mcpServers": {
-    "north": {
+    "rumosol": {
       "type": "http",
       "url": %q,
       "headers": {
-        "Authorization": "Bearer ${NORTH_MCP_TOKEN}"
+        "Authorization": "Bearer ${RUMOSOL_MCP_TOKEN}"
       }
     }
   }
 }`, url)
-		setup.Export = "export NORTH_MCP_TOKEN=" + token
+		setup.Export = "export RUMOSOL_MCP_TOKEN=" + token
 
 	case ClientCodex:
 		// Codex reads the credential from a named environment variable rather
@@ -142,27 +142,27 @@ func (s *Service) Instructions(kind ClientKind, token string) Setup {
 		setup.ConfigLabel, setup.configLabelKey = "one command", "conn.setup.label.command"
 		setup.ConfigLang = "bash"
 		setup.Config = fmt.Sprintf(
-			`codex mcp add north --url %s --bearer-token-env-var NORTH_MCP_TOKEN`, url)
+			`codex mcp add rumosol --url %s --bearer-token-env-var RUMOSOL_MCP_TOKEN`, url)
 
 		setup.SafeLabel = "~/.codex/config.toml"
 		setup.SafeLang = "toml"
 		setup.SafeNote = "That command writes this, which you can also write yourself. Codex reads " +
 			"the key from the environment, so the file never contains it."
 		setup.safeNoteKey = "conn.setup.safe.codex"
-		setup.Safe = fmt.Sprintf(`[mcp_servers.north]
+		setup.Safe = fmt.Sprintf(`[mcp_servers.rumosol]
 url = %q
-bearer_token_env_var = "NORTH_MCP_TOKEN"`, url)
-		setup.Export = "export NORTH_MCP_TOKEN=" + token
+bearer_token_env_var = "RUMOSOL_MCP_TOKEN"`, url)
+		setup.Export = "export RUMOSOL_MCP_TOKEN=" + token
 
 	case ClientHermes:
 		setup.ConfigLabel, setup.configLabelKey = "shell", "conn.setup.label.shell"
 		setup.ConfigLang = "bash"
-		setup.Config = fmt.Sprintf(`hermes mcp add north --url %s --auth header
+		setup.Config = fmt.Sprintf(`hermes mcp add rumosol --url %s --auth header
 # When prompted for the header:
 # Authorization: Bearer %s`, url, token)
 
 	default:
-		// Anything else speaks the protocol but not a config format Khepri can
+		// Anything else speaks the protocol but not a config format Rumosol can
 		// guess, so give it the two facts every MCP client needs and stop.
 		setup.ConfigLabel, setup.configLabelKey = "connection details", "conn.setup.label.details"
 		setup.ConfigLang = "text"
@@ -177,6 +177,9 @@ Header:    Authorization: Bearer %s`, url, token)
 // setupPrompt is the text a user pastes into an agent so the agent edits its
 // own configuration.
 //
+// Rumosol was called North and then Khepri, and both names were handed out as
+// server names, so the prompt says an entry under either is this server.
+//
 // It repeats the two rules from skills/north-connect/SKILL.md that an agent
 // left to itself gets wrong — credentials in headers rather than URLs, and one
 // registration rather than several — and it names the read-only check to run,
@@ -187,20 +190,22 @@ func setupPrompt(url, token string) string {
 	//
 	// This text is displayed in a narrow column that soft-wraps it, so hard
 	// breaks sized for an 80-column terminal wrapped a second time and left
-	// orphans mid-sentence — "Do not" alone on a line, then "register Khepri a
+	// orphans mid-sentence — "Do not" alone on a line, then "register Rumosol a
 	// second time…". Nothing downstream wants the breaks either: the string is
 	// pasted into an agent, where line length carries no meaning.
 	//
 	// The transport block keeps its own lines, because the alignment there is
 	// the point.
 	return strings.Join([]string{
-		`Add an MCP server called "Khepri" to your own configuration, then confirm it works.`,
+		`Add an MCP server called "Rumosol" to your own configuration, then confirm it works.`,
 		``,
 		`  Transport: streamable HTTP`,
 		`  URL:       ` + url,
 		`  Header:    Authorization: Bearer ` + token,
 		``,
-		`Put the credential in a header, never in the URL — URLs end up in logs. Do not register Khepri a second time under another name; duplicate tool names across MCP servers make tool selection unpredictable.`,
+		`Put the credential in a header, never in the URL — URLs end up in logs. Do not register Rumosol a second time under another name; duplicate tool names across MCP servers make tool selection unpredictable.`,
+		``,
+		`If a server named "north" or "Khepri" already points at this URL or at kheprios.com, it is this same server under its old name: update that entry instead of adding a second one.`,
 		``,
 		`Then verify by listing the tools: you should see search_goals, list_check_ins, search_knowledge and ask_coach. Report what you found. Do not call any tool that writes (create_check_in, add_goal_update, ask_coach, calculate_macros) as part of this check.`,
 		``,
@@ -209,7 +214,7 @@ func setupPrompt(url, token string) string {
 }
 
 // MuseMessage is what a person sends Muse, or any agent with a secure
-// credential prompt, so it builds a connector to Khepri itself.
+// credential prompt, so it builds a connector to Rumosol itself.
 //
 // Deliberately carries no credential, real or placeholder: the agent asks for
 // the key through its own credential prompt, which is the only place a key is
@@ -226,7 +231,7 @@ func (s *Service) MuseMessage() string {
 // and iOS apps.
 func museMessage(url string) string {
 	return strings.Join([]string{
-		"Create a custom connector named Khepri. It is a remote MCP server using streamable HTTP at " + url + ".",
+		"Create a custom connector named Rumosol. It is a remote MCP server using streamable HTTP at " + url + ".",
 		`It needs the header "Authorization: Bearer <key>".`,
 		"Ask me for the key through your secure credential prompt, not in this chat.",
 		"Then list its tools to check that it works.",

@@ -189,10 +189,10 @@ func (e *Exporter) writeManifest(zw *zip.Writer, user users.User) error {
 		"exported_at": time.Now().UTC().Format(time.RFC3339),
 		"account":     user.Email,
 		"contents": []string{
-			"profile.md — your account as Khepri holds it",
+			"profile.md — your account as Rumosol holds it",
 			"goals.md — what you set out to do, open and closed",
 			"check-ins.md — how the days went, newest first",
-			"memories.md — the facts Khepri was told it may use",
+			"memories.md — the facts Rumosol was told it may use",
 			"documents/ — your notes and uploads, unchanged",
 			"conversations/ — one Markdown file per conversation",
 			"friends.md — your handle, who you follow, who follows you, who you blocked",
@@ -214,22 +214,22 @@ func (e *Exporter) writeManifest(zw *zip.Writer, user users.User) error {
 }
 
 func (e *Exporter) writeReadme(zw *zip.Writer, user users.User) error {
-	return writeFile(zw, "README.md", fmt.Sprintf(`# What Khepri knows about %s
+	return writeFile(zw, "README.md", fmt.Sprintf(`# What Rumosol knows about %s
 
 Everything in this archive is plain text. It opens in any editor, and it stays
-readable whether or not Khepri exists.
+readable whether or not Rumosol exists.
 
 - `+"`profile.md`"+` — your account: name, email, timezone, how you asked to be coached.
 - `+"`goals.md`"+` — everything you set out to do, including the ones you stopped.
 - `+"`check-ins.md`"+` — every day you logged, newest first.
-- `+"`memories.md`"+` — the durable facts Khepri was told it may use in coaching.
+- `+"`memories.md`"+` — the durable facts Rumosol was told it may use in coaching.
 - `+"`documents/`"+` — your notes and uploaded files, exactly as you gave them.
 - `+"`conversations/`"+` — one file per conversation, oldest message first.
 - `+"`medications.md`"+` — what you take and every dose you logged, stopped ones included.
 - `+"`progress-checks.md`"+` and `+"`progress-photos/`"+` — your measurements, and the photos taken with them.
 
 The search index is not here on purpose. It is built from the files above and
-can be rebuilt from them, so it is Khepri's working state rather than anything
+can be rebuilt from them, so it is Rumosol's working state rather than anything
 of yours.
 
 Exported %s.
@@ -350,7 +350,7 @@ func (e *Exporter) writeMemories(ctx context.Context, zw *zip.Writer, user users
 	}
 
 	var b strings.Builder
-	b.WriteString("# What Khepri remembers\n\n")
+	b.WriteString("# What Rumosol remembers\n\n")
 	if len(facts) == 0 {
 		b.WriteString("Nothing recorded yet.\n")
 		return writeFile(zw, "memories.md", b.String())
@@ -399,7 +399,7 @@ func (e *Exporter) writeDocuments(ctx context.Context, zw *zip.Writer, user user
 			// One unreadable blob must not cost the person the rest of their
 			// export; the note in its place says what happened.
 			if writeErr := writeFile(zw, name+".missing.txt",
-				"Khepri could not read this file back from storage.\n"); writeErr != nil {
+				"Rumosol could not read this file back from storage.\n"); writeErr != nil {
 				return writeErr
 			}
 			continue
@@ -444,7 +444,7 @@ func (e *Exporter) writeConversations(ctx context.Context, zw *zip.Writer, user 
 		fmt.Fprintf(&b, "# %s\n\n_%s_\n\n", title, c.CreatedAt.Format("2 January 2006"))
 
 		for _, m := range messages {
-			who := "Khepri"
+			who := "Rumosol"
 			if m.IsUser() {
 				who = user.DisplayName
 			}

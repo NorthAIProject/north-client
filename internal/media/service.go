@@ -280,7 +280,7 @@ func (s *Service) UploadVideo(ctx context.Context, userID uuid.UUID, in FormUplo
 	// this upload exists, and storing 90 MB to say so later helps nobody.
 	if !s.canRead(len(stills) > 0) {
 		if len(stills) == 0 {
-			return analysis.Analysis{}, apperr.FieldErrors{{Field: "video", Message: "This version of Khepri can no longer check form. Update the app and send the clip again."}}
+			return analysis.Analysis{}, apperr.FieldErrors{{Field: "video", Message: "This version of Rumosol can no longer check form. Update the app and send the clip again."}}
 		}
 		return analysis.Analysis{}, apperr.Wrap(apperr.ErrUnavailable, "form check: no provider can read stills")
 	}
@@ -295,7 +295,7 @@ func (s *Service) UploadVideo(ctx context.Context, userID uuid.UUID, in FormUplo
 		Allowed:  allowedVideoTypes,
 		Field:    "video",
 		TooBig:   fmt.Sprintf("That file is over %d MB. Trim the clip to the working set.", MaxVideoBytes>>20),
-		BadType:  "That does not look like a video Khepri can read. Upload an MP4, MOV, or WebM.",
+		BadType:  "That does not look like a video Rumosol can read. Upload an MP4, MOV, or WebM.",
 	})
 	if err != nil {
 		return analysis.Analysis{}, err
@@ -1060,9 +1060,9 @@ func isWebP(header []byte) bool {
 func userFacing(err error) string {
 	switch {
 	case apperr.Is(err, apperr.ErrUnavailable):
-		return "Khepri could not reach its AI provider. This will be retried automatically."
+		return "Rumosol could not reach its AI provider. This will be retried automatically."
 	case apperr.Is(err, apperr.ErrValidation):
-		return "Khepri could not read that clip. Try re-recording or converting it to MP4."
+		return "Rumosol could not read that clip. Try re-recording or converting it to MP4."
 	default:
 		return "Something went wrong analysing that video."
 	}

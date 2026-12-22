@@ -55,15 +55,15 @@ func TestSettingsShapes(t *testing.T) {
 		Connections:  []Connection{{ID: id, Name: "Laptop", Kind: "claude_code", KindLabel: "Claude Code", TokenPrefix: "nk_live_ab12", CreatedAt: contractAt, LastUsedAt: &contractAt, ExpiresAt: &contractAt}},
 		ConnectorURL: "https://kheprios.com/mcp",
 		Previews: []ConnectionSetup{{
-			URL: "https://kheprios.com/mcp", Kind: "claude_code", KindLabel: "Claude Code", ConfigLabel: "Terminal", ConfigLang: "sh", Config: "claude mcp add khepri …",
-			SafeLabel: ".mcp.json", SafeLang: "json", Safe: "{…}", SafeNote: "Keeps the key out of the file.", Export: "export KHEPRI_TOKEN=…", Prompt: "Connect to Khepri…",
+			URL: "https://kheprios.com/mcp", Kind: "claude_code", KindLabel: "Claude Code", ConfigLabel: "Terminal", ConfigLang: "sh", Config: "claude mcp add rumosol …",
+			SafeLabel: ".mcp.json", SafeLang: "json", Safe: "{…}", SafeNote: "Keeps the key out of the file.", Export: "export RUMOSOL_MCP_TOKEN=…", Prompt: "Connect to Rumosol…",
 		}},
-		MuseMessage: "Create a custom connector named Khepri. It is a remote MCP server using streamable HTTP at https://kheprios.com/mcp. …",
+		MuseMessage: "Create a custom connector named Rumosol. It is a remote MCP server using streamable HTTP at https://kheprios.com/mcp. …",
 	})
 	apitest.AssertGolden(t, "connection-created.golden.json", CreatedConnection{
 		Connection: Connection{ID: id, Name: "Laptop", Kind: "claude_code", KindLabel: "Claude Code", TokenPrefix: "nk_live_ab12", CreatedAt: contractAt},
 		Token:      "nk_live_ab12-example-token",
-		Setup:      ConnectionSetup{URL: "https://kheprios.com/mcp", ConfigLabel: "Terminal", ConfigLang: "sh", Config: "claude mcp add khepri …"},
+		Setup:      ConnectionSetup{URL: "https://kheprios.com/mcp", ConfigLabel: "Terminal", ConfigLang: "sh", Config: "claude mcp add rumosol …"},
 	})
 	apitest.AssertGolden(t, "activity.golden.json", ActivityList{Executions: []Execution{{
 		ID: id, Tool: "log_check_in", Arguments: json.RawMessage(`{"mood":4,"energy":3}`),

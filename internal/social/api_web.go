@@ -99,7 +99,7 @@ func (a *API) facebookWebFinish(c *echo.Context) error {
 	f, err := a.svc.ConnectFacebook(ctx, auth.MustUser(ctx).ID, req.Code, a.siteURL+FacebookWebCallbackPath)
 	if err != nil {
 		if errors.Is(err, ErrFacebookTaken) {
-			return httpx.Fail(err, "That Facebook account is connected to another Khepri account.")
+			return httpx.Fail(err, "That Facebook account is connected to another Rumosol account.")
 		}
 		return httpx.Fail(err, "Facebook could not be connected.")
 	}

@@ -89,7 +89,7 @@ type CrewMessageView struct {
 	ID        uuid.UUID `json:"id"`
 	Seq       int64     `json:"seq,omitempty"`
 	ChannelID uuid.UUID `json:"channelId,omitzero"`
-	// Kind is text or system; render unknown kinds as "Update Khepri to see
+	// Kind is text or system; render unknown kinds as "Update Rumosol to see
 	// this". A system message has no author and its body is already in the
 	// reader's language.
 	Kind       string             `json:"kind,omitempty"`

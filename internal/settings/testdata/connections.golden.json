@@ -17,9 +17,9 @@
       "url": "https://kheprios.com/mcp",
       "configLabel": "Terminal",
       "configLang": "sh",
-      "config": "claude mcp add khepri …",
-      "export": "export KHEPRI_TOKEN=…",
-      "prompt": "Connect to Khepri…",
+      "config": "claude mcp add rumosol …",
+      "export": "export RUMOSOL_MCP_TOKEN=…",
+      "prompt": "Connect to Rumosol…",
       "kind": "claude_code",
       "kindLabel": "Claude Code",
       "safeLabel": ".mcp.json",
@@ -28,5 +28,5 @@
       "safeNote": "Keeps the key out of the file."
     }
   ],
-  "museMessage": "Create a custom connector named Khepri. It is a remote MCP server using streamable HTTP at https://kheprios.com/mcp. …"
+  "museMessage": "Create a custom connector named Rumosol. It is a remote MCP server using streamable HTTP at https://kheprios.com/mcp. …"
 }

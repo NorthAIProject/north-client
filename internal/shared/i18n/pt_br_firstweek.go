@@ -33,7 +33,7 @@ var portugueseBrazilianFirstWeek = map[string]string{
 
 	"firstweek.review.title":         "Sua primeira semana",
 	"firstweek.review.next":          "E agora?",
-	"firstweek.review.next.intro":    "O resto do Khepri já está aberto. Escolha uma coisa para continuar.",
+	"firstweek.review.next.intro":    "O resto do Rumosol já está aberto. Escolha uma coisa para continuar.",
 	"firstweek.review.next.habits":   "Criar um hábito",
 	"firstweek.review.next.training": "Escolher um plano de treino",
 	"firstweek.review.next.crews":    "Entrar em um grupo",

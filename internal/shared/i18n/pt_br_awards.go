@@ -78,7 +78,7 @@ var portugueseBrazilianAwards = map[string]string{
 	"awards.unlock.title.one":                    "Você ganhou uma medalha",
 	"awards.unlock.title.many":                   "Você ganhou %d medalhas",
 	"awards.unlock.earned":                       "Conquistada em %s",
-	"awards.unlock.rarity":                       "Conquistada por %s dos membros do Khepri",
+	"awards.unlock.rarity":                       "Conquistada por %s dos membros do Rumosol",
 	"awards.unlock.view":                         "Ver no perfil",
 	"awards.unlock.done":                         "Pronto",
 	"awards.card.title":                          "Prêmios",

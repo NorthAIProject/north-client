@@ -2,7 +2,7 @@ package i18n
 
 var portugueseBrazilianGoals = map[string]string{
 	"goals.mono":  "Direção",
-	"goals.intro": "Aquilo que você está buscando. O Khepri lê isso antes de cada resposta.",
+	"goals.intro": "Aquilo que você está buscando. O Rumosol lê isso antes de cada resposta.",
 	"goals.add":   "Adicionar objetivo",
 
 	"goals.empty.title": "Ainda não tem nada para mirar",
@@ -34,7 +34,7 @@ var portugueseBrazilianGoals = map[string]string{
 	"goals.progress.ph":     "Corri 5 km três vezes esta semana sem parar.",
 
 	"goals.progress.q":    "Como está indo?",
-	"goals.progress.desc": "O Khepri lê sua nota mais recente, e é assim que o treinador se mantém atualizado.",
+	"goals.progress.desc": "O Rumosol lê sua nota mais recente, e é assim que o treinador se mantém atualizado.",
 
 	"goals.action.achieved":   "Marcar como alcançado",
 	"goals.action.pause":      "Pausar",

@@ -29,6 +29,6 @@ var portugueseEuropeanRecap = map[string]string{
 	"recap.chart.training":   "Treino",
 	"recap.chart.food":       "Comida",
 	"recap.chart.checkins":   "Registo",
-	"recap.share.text.week":  "Os meus últimos 7 dias no Khepri — %[1]s",
-	"recap.share.text.month": "Os meus últimos 30 dias no Khepri — %[1]s",
+	"recap.share.text.week":  "Os meus últimos 7 dias no Rumosol — %[1]s",
+	"recap.share.text.month": "Os meus últimos 30 dias no Rumosol — %[1]s",
 }

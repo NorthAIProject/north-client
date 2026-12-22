@@ -142,7 +142,7 @@ type Request struct {
 //
 // The screen shows it verbatim beside the client's chosen name, because the
 // name is attacker-controlled and the host is not: a registration calling
-// itself "Khepri Official Sync" cannot also claim to be sending the grant to
+// itself "Rumosol Official Sync" cannot also claim to be sending the grant to
 // localhost.
 func (r Request) RedirectHost() string {
 	return redirectHost(r.RedirectURI)

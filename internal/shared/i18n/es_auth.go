@@ -22,7 +22,7 @@ var spanishAuth = map[string]string{
 	"auth.signin.create":    "Crea una",
 
 	"auth.signup.title":      "Crea tu cuenta",
-	"auth.signup.desc":       "Khepri recuerda tus objetivos y tu progreso. Empieza por contarle quién eres.",
+	"auth.signup.desc":       "Rumosol recuerda tus objetivos y tu progreso. Empieza por contarle quién eres.",
 	"auth.signup.passkey":    "Crear cuenta con una llave de acceso",
 	"auth.signup.orpassword": "o con contraseña",
 	"auth.signup.submit":     "Crear cuenta",
@@ -32,13 +32,13 @@ var spanishAuth = map[string]string{
 	"auth.consent.terms":   "términos",
 	"auth.consent.and":     "y la",
 	"auth.consent.privacy": "política de privacidad",
-	"auth.consent.health":  ", y das tu consentimiento expreso para que Khepri guarde y trate los datos de salud que decidas registrar: peso, sueño, actividad y cualquier cosa relacionada con la salud que escribas. Puedes exportarlo o eliminarlo todo en cualquier momento.",
+	"auth.consent.health":  ", y das tu consentimiento expreso para que Rumosol guarde y trate los datos de salud que decidas registrar: peso, sueño, actividad y cualquier cosa relacionada con la salud que escribas. Puedes exportarlo o eliminarlo todo en cualquier momento.",
 
 	"auth.forgot.page":       "Restablece tu contraseña",
 	"auth.forgot.title":      "¿Olvidaste tu contraseña?",
 	"auth.forgot.sent":       "Si existe una cuenta con esa dirección, te hemos enviado un enlace para restablecerla.",
-	"auth.forgot.desc":       "Escribe el correo que usas en Khepri y te enviaremos un enlace para elegir una contraseña nueva.",
-	"auth.forgot.check":      "Busca en tu bandeja de entrada un mensaje de Khepri. El enlace caduca en una hora. Si no llega nada, revisa el spam o vuelve a intentarlo en unos minutos.",
+	"auth.forgot.desc":       "Escribe el correo que usas en Rumosol y te enviaremos un enlace para elegir una contraseña nueva.",
+	"auth.forgot.check":      "Busca en tu bandeja de entrada un mensaje de Rumosol. El enlace caduca en una hora. Si no llega nada, revisa el spam o vuelve a intentarlo en unos minutos.",
 	"auth.forgot.submit":     "Enviar enlace",
 	"auth.forgot.remembered": "¿Ya te acuerdas?",
 
@@ -88,8 +88,8 @@ var spanishAuth = map[string]string{
 	"auth.api.reset":              "No se pudo procesar la solicitud para restablecer la contraseña.",
 	"auth.api.passkeys":           "Las llaves de acceso no están disponibles.",
 	"auth.api.fields":             "Revisa los campos marcados.",
-	"auth.email.subject":          "Restablece tu contraseña de Khepri",
+	"auth.email.subject":          "Restablece tu contraseña de Rumosol",
 	"auth.email.hi":               "Hola",
 	"auth.email.hi.name":          "Hola, %[1]s",
-	"auth.email.body":             "%[1]s:\n\nAlguien pidió restablecer la contraseña de tu cuenta de Khepri.\n\nAbre este enlace para elegir una contraseña nueva (caduca en una hora):\n\n%[2]s\n\nSi no lo pediste tú, puedes ignorar este correo. Tu contraseña seguirá siendo la misma.\n\n— Khepri\n",
+	"auth.email.body":             "%[1]s:\n\nAlguien pidió restablecer la contraseña de tu cuenta de Rumosol.\n\nAbre este enlace para elegir una contraseña nueva (caduca en una hora):\n\n%[2]s\n\nSi no lo pediste tú, puedes ignorar este correo. Tu contraseña seguirá siendo la misma.\n\n— Rumosol\n",
 }

@@ -375,8 +375,8 @@ func defaults() *Config {
 		SessionLifetime: 30 * 24 * time.Hour,
 		AutoMigrate:     true,
 
-		SMTP:                SMTPConfig{Port: 587, FromName: "Khepri"},
-		WebAuthnDisplayName: "Khepri",
+		SMTP:                SMTPConfig{Port: 587, FromName: "Rumosol"},
+		WebAuthnDisplayName: "Rumosol",
 		// The subject falls back to the site's own address.
 		Push: PushConfig{Subject: "http://localhost:8090"},
 		// So does the connector URL people are told to paste.
@@ -397,7 +397,7 @@ func defaults() *Config {
 			Hermes:         OpenAICompatConfig{Model: "hermes-3"},
 			Anthropic:      AnthropicConfig{Model: "claude-haiku-5-5", Thinking: "adaptive", Scope: "all"},
 
-			OpenRouterSiteName: "Khepri",
+			OpenRouterSiteName: "Rumosol",
 		},
 
 		Storage: StorageConfig{

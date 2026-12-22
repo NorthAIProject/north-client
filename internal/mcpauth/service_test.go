@@ -837,7 +837,7 @@ func TestTheSweepRemovesUnusedRegistrationsAndKeepsUsedOnes(t *testing.T) {
 		// A rejected redirect_uri is expected here — the point is only that
 		// the *client* is still known, which a fatal error would deny.
 		var fatal mcpauth.FatalAuthorizeError
-		if apperr.As(authErr, &fatal) && strings.Contains(fatal.Reason, "not registered with Khepri") {
+		if apperr.As(authErr, &fatal) && strings.Contains(fatal.Reason, "not registered with Rumosol") {
 			t.Errorf("a fresh registration was swept away: %s", id)
 		}
 	}

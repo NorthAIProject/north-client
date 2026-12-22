@@ -22,7 +22,7 @@ var portugueseEuropeanAuth = map[string]string{
 	"auth.signin.create":    "Cria uma",
 
 	"auth.signup.title":      "Cria a tua conta",
-	"auth.signup.desc":       "O Khepri lembra-se dos teus objetivos e do teu progresso. Começa por lhe dizer quem és.",
+	"auth.signup.desc":       "O Rumosol lembra-se dos teus objetivos e do teu progresso. Começa por lhe dizer quem és.",
 	"auth.signup.passkey":    "Criar conta com uma chave de acesso",
 	"auth.signup.orpassword": "ou com palavra-passe",
 	"auth.signup.submit":     "Criar conta",
@@ -32,13 +32,13 @@ var portugueseEuropeanAuth = map[string]string{
 	"auth.consent.terms":   "termos",
 	"auth.consent.and":     "e a",
 	"auth.consent.privacy": "política de privacidade",
-	"auth.consent.health":  ", e dás o teu consentimento explícito para que o Khepri guarde e trate os dados de saúde que decidires registar — peso, sono, atividade e tudo o que escrevas relacionado com saúde. Podes exportar ou apagar tudo a qualquer momento.",
+	"auth.consent.health":  ", e dás o teu consentimento explícito para que o Rumosol guarde e trate os dados de saúde que decidires registar — peso, sono, atividade e tudo o que escrevas relacionado com saúde. Podes exportar ou apagar tudo a qualquer momento.",
 
 	"auth.forgot.page":       "Repõe a tua palavra-passe",
 	"auth.forgot.title":      "Esqueceste a palavra-passe?",
 	"auth.forgot.sent":       "Se existir uma conta com esse endereço, enviámos-te um link de reposição.",
-	"auth.forgot.desc":       "Indica o email que usas no Khepri e enviamos-te um link para escolheres uma nova palavra-passe.",
-	"auth.forgot.check":      "Procura na tua caixa de entrada uma mensagem do Khepri. O link expira daqui a uma hora. Se não chegar nada, vê o spam ou tenta de novo daqui a uns minutos.",
+	"auth.forgot.desc":       "Indica o email que usas no Rumosol e enviamos-te um link para escolheres uma nova palavra-passe.",
+	"auth.forgot.check":      "Procura na tua caixa de entrada uma mensagem do Rumosol. O link expira daqui a uma hora. Se não chegar nada, vê o spam ou tenta de novo daqui a uns minutos.",
 	"auth.forgot.submit":     "Enviar link",
 	"auth.forgot.remembered": "Já te lembraste?",
 
@@ -88,8 +88,8 @@ var portugueseEuropeanAuth = map[string]string{
 	"auth.api.reset":              "Não foi possível processar o pedido de reposição da palavra-passe.",
 	"auth.api.passkeys":           "As chaves de acesso não estão disponíveis.",
 	"auth.api.fields":             "Revê os campos assinalados.",
-	"auth.email.subject":          "Repõe a tua palavra-passe do Khepri",
+	"auth.email.subject":          "Repõe a tua palavra-passe do Rumosol",
 	"auth.email.hi":               "Olá",
 	"auth.email.hi.name":          "Olá, %[1]s",
-	"auth.email.body":             "%[1]s,\n\nAlguém pediu para repor a palavra-passe da tua conta Khepri.\n\nAbre este link para escolheres uma nova palavra-passe (expira daqui a uma hora):\n\n%[2]s\n\nSe não foste tu que pediste, podes ignorar este email. A tua palavra-passe continua igual.\n\n— Khepri\n",
+	"auth.email.body":             "%[1]s,\n\nAlguém pediu para repor a palavra-passe da tua conta Rumosol.\n\nAbre este link para escolheres uma nova palavra-passe (expira daqui a uma hora):\n\n%[2]s\n\nSe não foste tu que pediste, podes ignorar este email. A tua palavra-passe continua igual.\n\n— Rumosol\n",
 }

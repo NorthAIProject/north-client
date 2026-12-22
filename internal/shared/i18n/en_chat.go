@@ -4,7 +4,7 @@ package i18n
 var englishChat = map[string]string{
 	"chat.empty.mono":    "Day 1 · no sessions yet",
 	"chat.empty.heading": "Talk to your coach",
-	"chat.empty.body":    "Khepri remembers what you tell it. Start with what you are working on.",
+	"chat.empty.body":    "Rumosol remembers what you tell it. Start with what you are working on.",
 
 	"chat.new":              "New conversation",
 	"chat.reflection":       "Reflection",
@@ -19,10 +19,10 @@ var englishChat = map[string]string{
 
 	"chat.thread.mono":    "This thread",
 	"chat.thread.heading": "What's on your mind?",
-	"chat.thread.body":    "Tell Khepri what you are working on. It remembers, so you only have to explain once.",
+	"chat.thread.body":    "Tell Rumosol what you are working on. It remembers, so you only have to explain once.",
 
 	// Conversation starters. A blank box is the hardest thing to answer, and
-	// these say what Khepri is for better than a paragraph would — so they are
+	// these say what Rumosol is for better than a paragraph would — so they are
 	// written for each language rather than translated word for word.
 	"chat.starter.1": "I want to get stronger but I don't know where to start.",
 	"chat.starter.2": "Help me build a habit I'll actually keep.",
@@ -40,12 +40,12 @@ var englishChat = map[string]string{
 	"chat.attach_remove": "Remove the file",
 	"chat.placeholder":   "What are you working on?",
 
-	"chat.approval.title": "Khepri wants to change something",
+	"chat.approval.title": "Rumosol wants to change something",
 	"chat.approval.yes":   "Yes, go ahead",
 	"chat.approval.no":    "No",
 
 	// The Muse header's status line under the name pill
-	// (_reviews/muse-chat-contract.md). Each reads after "Khepri", so they
+	// (_reviews/muse-chat-contract.md). Each reads after "Rumosol", so they
 	// are verb phrases, not sentences.
 	"chat.status.listening": "is listening",
 	"chat.status.thinking":  "is thinking",

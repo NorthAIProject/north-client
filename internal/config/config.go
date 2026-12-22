@@ -672,7 +672,7 @@ func Load() (*Config, error) {
 			Username: strings.TrimSpace(raw.SMTPUsername),
 			Password: raw.SMTPPassword,
 			From:     strings.TrimSpace(raw.SMTPFrom),
-			FromName: optional(raw.SMTPFromName, "Khepri"),
+			FromName: optional(raw.SMTPFromName, "Rumosol"),
 		},
 
 		GoogleClientID:     strings.TrimSpace(raw.GoogleClientID),
@@ -713,7 +713,7 @@ func Load() (*Config, error) {
 		MCPAllowedOrigins: commaList(raw.MCPAllowedOrigins),
 
 		WebAuthnRPID:        optional(raw.WebAuthnRPID, ""),
-		WebAuthnDisplayName: optional(raw.WebAuthnRPDisplayName, "Khepri"),
+		WebAuthnDisplayName: optional(raw.WebAuthnRPDisplayName, "Rumosol"),
 		WebAuthnRPOrigins:   splitList(raw.WebAuthnRPOrigins),
 
 		Telegram: TelegramConfig{
@@ -783,7 +783,7 @@ func Load() (*Config, error) {
 			},
 
 			OpenRouterSiteURL:  raw.OpenRouterSiteURL,
-			OpenRouterSiteName: optional(raw.OpenRouterSiteName, "Khepri"),
+			OpenRouterSiteName: optional(raw.OpenRouterSiteName, "Rumosol"),
 
 			OpenRouterFreeAPIKey: strings.TrimSpace(raw.OpenRouterFreeAPIKey),
 		},
@@ -1097,7 +1097,7 @@ func Load() (*Config, error) {
 		for _, v := range cfg.AI.Variants {
 			if v.Base == "openrouter" && !strings.HasSuffix(v.Model, ":free") {
 				problems = append(problems, fmt.Sprintf(
-					"OPENROUTER_FREE_API_KEY is set, so %q must name a %q model; as written it would bill Khepri's own account",
+					"OPENROUTER_FREE_API_KEY is set, so %q must name a %q model; as written it would bill Rumosol's own account",
 					v.Entry, ":free"))
 			}
 		}

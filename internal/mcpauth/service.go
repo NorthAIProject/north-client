@@ -375,7 +375,7 @@ func (s *Service) BeginAuthorization(ctx context.Context, in AuthorizeParams, si
 	if err != nil {
 		if apperr.Is(err, apperr.ErrNotFound) {
 			return Request{}, "", FatalAuthorizeError{
-				Reason: "The application making this request is not registered with Khepri.",
+				Reason: "The application making this request is not registered with Rumosol.",
 			}
 		}
 		return Request{}, "", err

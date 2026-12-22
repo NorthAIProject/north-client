@@ -65,7 +65,7 @@ var englishNav = map[string]string{
 	"nav.mind":           "Mind",
 	"nav.mind.desc":      "Journal and reflect.",
 	"nav.memory":         "Memory",
-	"nav.memory.desc":    "What North remembers about you.",
+	"nav.memory.desc":    "What Rumosol remembers about you.",
 	"nav.decisions":      "Decisions",
 	"nav.friends":        "Friends",
 	"nav.leaderboard":    "Leaderboard",
@@ -120,7 +120,7 @@ var englishNav = map[string]string{
 	"nav.spend-insights.nav":      "Spend",
 
 	"nav.knowledge":              "Knowledge",
-	"nav.knowledge.desc":         "Documents and notes North can draw on.",
+	"nav.knowledge.desc":         "Documents and notes Rumosol can draw on.",
 	"nav.search-knowledge":       "Search knowledge",
 	"nav.search-knowledge.desc":  "Find a passage across everything you have added.",
 	"nav.settings":               "Settings",

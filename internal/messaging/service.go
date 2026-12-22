@@ -319,7 +319,7 @@ func (s *Service) handleUnlinked(ctx context.Context, in InboundMessage) (Outbou
 		return OutboundMessage{Text: i18n.T(ctx, "tg.toomany")}, nil
 
 	case errors.Is(err, apperr.ErrNotFound):
-		return OutboundMessage{Text: "I do not know you yet. Open Khepri, go to Settings → Agent connections, and send me the code it shows."}, nil
+		return OutboundMessage{Text: "I do not know you yet. Open Rumosol, go to Settings → Agent connections, and send me the code it shows."}, nil
 
 	default:
 		return OutboundMessage{}, err

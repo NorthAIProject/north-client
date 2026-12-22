@@ -11,8 +11,8 @@ import (
 // These snippets were verified by running the real clients and reading what
 // they wrote:
 //
-//	claude-code — claude mcp add --transport http --scope project north <url> --header "Authorization: Bearer …"
-//	codex-cli 0.147.0 — codex mcp add north --url <url> --bearer-token-env-var NORTH_MCP_TOKEN
+//	claude-code — claude mcp add --transport http --scope project rumosol <url> --header "Authorization: Bearer …"
+//	codex-cli 0.147.0 — codex mcp add rumosol --url <url> --bearer-token-env-var RUMOSOL_MCP_TOKEN
 //
 // Both then produced exactly the config asserted below. A wrong snippet is
 // worse than no snippet: it fails on the first attempt, which is the attempt
@@ -28,7 +28,7 @@ func instructions(t *testing.T, kind connections.ClientKind) connections.Setup {
 func TestClaudeCodeConfigMatchesWhatTheClientWrites(t *testing.T) {
 	setup := instructions(t, connections.ClientClaudeCode)
 
-	if !strings.Contains(setup.Config, "claude mcp add --transport http north https://north.example.com/mcp") {
+	if !strings.Contains(setup.Config, "claude mcp add --transport http rumosol https://north.example.com/mcp") {
 		t.Errorf("the CLI form does not match the client's own syntax:\n%s", setup.Config)
 	}
 	if !strings.Contains(setup.Config, `--header "Authorization: Bearer nk_TESTTOKEN"`) {
@@ -47,18 +47,18 @@ func TestClaudeCodeConfigMatchesWhatTheClientWrites(t *testing.T) {
 		t.Fatalf("the .mcp.json form is not valid JSON: %v\n%s", err, setup.Safe)
 	}
 
-	north, ok := parsed.MCPServers["north"]
+	server, ok := parsed.MCPServers["rumosol"]
 	if !ok {
-		t.Fatalf("no server named north:\n%s", setup.Safe)
+		t.Fatalf("no server named rumosol:\n%s", setup.Safe)
 	}
-	if north.Type != "http" {
-		t.Errorf("type = %q, want http", north.Type)
+	if server.Type != "http" {
+		t.Errorf("type = %q, want http", server.Type)
 	}
-	if north.URL != "https://north.example.com/mcp" {
-		t.Errorf("url = %q", north.URL)
+	if server.URL != "https://north.example.com/mcp" {
+		t.Errorf("url = %q", server.URL)
 	}
-	if north.Headers["Authorization"] != "Bearer ${NORTH_MCP_TOKEN}" {
-		t.Errorf("Authorization = %q, want the environment reference", north.Headers["Authorization"])
+	if server.Headers["Authorization"] != "Bearer ${RUMOSOL_MCP_TOKEN}" {
+		t.Errorf("Authorization = %q, want the environment reference", server.Headers["Authorization"])
 	}
 
 	// The git-safe form must not contain the key, or it is not git-safe.
@@ -75,10 +75,10 @@ func TestClaudeCodeConfigMatchesWhatTheClientWrites(t *testing.T) {
 func TestCodexConfigMatchesWhatTheClientWrites(t *testing.T) {
 	setup := instructions(t, connections.ClientCodex)
 
-	if !strings.Contains(setup.Config, "codex mcp add north --url https://north.example.com/mcp") {
+	if !strings.Contains(setup.Config, "codex mcp add rumosol --url https://north.example.com/mcp") {
 		t.Errorf("the CLI form does not match the client's own syntax:\n%s", setup.Config)
 	}
-	if !strings.Contains(setup.Config, "--bearer-token-env-var NORTH_MCP_TOKEN") {
+	if !strings.Contains(setup.Config, "--bearer-token-env-var RUMOSOL_MCP_TOKEN") {
 		t.Errorf("the CLI form does not name the credential's environment variable:\n%s", setup.Config)
 	}
 	if strings.Contains(setup.Config, "--header") {
@@ -86,9 +86,9 @@ func TestCodexConfigMatchesWhatTheClientWrites(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"[mcp_servers.north]",
+		"[mcp_servers.rumosol]",
 		`url = "https://north.example.com/mcp"`,
-		`bearer_token_env_var = "NORTH_MCP_TOKEN"`,
+		`bearer_token_env_var = "RUMOSOL_MCP_TOKEN"`,
 	} {
 		if !strings.Contains(setup.Safe, want) {
 			t.Errorf("the config.toml form is missing %q:\n%s", want, setup.Safe)
@@ -211,13 +211,13 @@ func TestTheSetupPromptDoesNotHardWrapItsParagraphs(t *testing.T) {
 // The Muse message is sent to an agent in a chat, so it must never hold a
 // credential, real or placeholder. It tells the agent where the key comes from
 // instead: its own secure credential prompt.
-func TestMuseMessageNamesKhepriAndCarriesNoKey(t *testing.T) {
+func TestMuseMessageNamesRumosolAndCarriesNoKey(t *testing.T) {
 	svc := connections.NewService(nil, nil, "https://north.example.com/")
 	msg := svc.MuseMessage()
 
 	for _, want := range []string{
 		"https://north.example.com/mcp",
-		"custom connector named Khepri",
+		"custom connector named Rumosol",
 		"streamable HTTP",
 		`"Authorization: Bearer <key>"`,
 		"secure credential prompt",
@@ -241,12 +241,17 @@ func TestMuseMessageNamesKhepriAndCarriesNoKey(t *testing.T) {
 }
 
 // The agent-facing prompt names the product, not the repository.
-func TestTheSetupPromptNamesKhepri(t *testing.T) {
+func TestTheSetupPromptNamesRumosol(t *testing.T) {
 	setup := instructions(t, connections.ClientOther)
-	if !strings.Contains(setup.Prompt, `called "Khepri"`) {
-		t.Errorf("the prompt does not name the server Khepri:\n%s", setup.Prompt)
+	if !strings.Contains(setup.Prompt, `called "Rumosol"`) {
+		t.Errorf("the prompt does not name the server Rumosol:\n%s", setup.Prompt)
 	}
 	if strings.Contains(setup.Prompt, `called "north"`) {
 		t.Errorf("the prompt still calls the server north:\n%s", setup.Prompt)
+	}
+	// Both names were handed out before, so an agent that finds one updates it
+	// rather than registering the same tools twice.
+	if !strings.Contains(setup.Prompt, `"north" or "Khepri" already points at`) {
+		t.Errorf("the prompt does not say what an entry under an old name is:\n%s", setup.Prompt)
 	}
 }

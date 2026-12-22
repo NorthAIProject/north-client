@@ -31,6 +31,6 @@ var englishRecap = map[string]string{
 	"recap.chart.training":   "Training",
 	"recap.chart.food":       "Food",
 	"recap.chart.checkins":   "Check-in",
-	"recap.share.text.week":  "My last 7 days on Khepri — %[1]s",
-	"recap.share.text.month": "My last 30 days on Khepri — %[1]s",
+	"recap.share.text.week":  "My last 7 days on Rumosol — %[1]s",
+	"recap.share.text.month": "My last 30 days on Rumosol — %[1]s",
 }

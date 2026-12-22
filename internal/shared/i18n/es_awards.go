@@ -78,7 +78,7 @@ var spanishAwards = map[string]string{
 	"awards.unlock.title.one":                    "Has ganado una medalla",
 	"awards.unlock.title.many":                   "Has ganado %d medallas",
 	"awards.unlock.earned":                       "Conseguida el %s",
-	"awards.unlock.rarity":                       "Conseguida por el %s de los miembros de Khepri",
+	"awards.unlock.rarity":                       "Conseguida por el %s de los miembros de Rumosol",
 	"awards.unlock.view":                         "Ver en el perfil",
 	"awards.unlock.done":                         "Hecho",
 	"awards.card.title":                          "Premios",

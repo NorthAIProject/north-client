@@ -6,7 +6,7 @@ var portugueseEuropeanWorkouts = map[string]string{
 
 	"workouts.intake.page":             "Criar um plano",
 	"workouts.intake.title":            "Cria o teu plano de treino",
-	"workouts.intake.lede":             "O Khepri só programa o que consegues mesmo fazer. Sê honesto quanto ao material e ao tempo — o plano é verificado com as tuas respostas.",
+	"workouts.intake.lede":             "O Rumosol só programa o que consegues mesmo fazer. Sê honesto quanto ao material e ao tempo — o plano é verificado com as tuas respostas.",
 	"workouts.intake.import.q":         "Já tens um plano de um treinador ou de uma folha de cálculo?",
 	"workouts.intake.import.link":      "Importa-o a partir de um ficheiro",
 	"workouts.intake.goal":             "Para que estás a treinar?",
@@ -20,7 +20,7 @@ var portugueseEuropeanWorkouts = map[string]string{
 	"workouts.intake.days":             "Dias por semana",
 	"workouts.intake.minutes":          "Minutos por sessão",
 	"workouts.intake.weekdays":         "Que dias?",
-	"workouts.intake.weekdays.desc":    "Opcional. Marca os dias em que podes treinar e eles definem os dias por semana; se os deixares vazios, o Khepri distribui os dias pela tua semana.",
+	"workouts.intake.weekdays.desc":    "Opcional. Marca os dias em que podes treinar e eles definem os dias por semana; se os deixares vazios, o Rumosol distribui os dias pela tua semana.",
 	"workouts.intake.equipment":        "Que material tens?",
 	"workouts.intake.equipment.desc":   "Deixa tudo por marcar para treinar só com o peso do corpo. Nada fora desta lista vai aparecer no teu plano.",
 	"workouts.intake.equip.dumbbell":   "Halteres",
@@ -36,7 +36,7 @@ var portugueseEuropeanWorkouts = map[string]string{
 	"workouts.intake.limitations":      "Lesões ou alguma coisa a ter em conta?",
 	"workouts.intake.limitations.ph":   "O ombro esquerdo aguenta o press, mas não acima da cabeça. Opcional.",
 	"workouts.intake.submit":           "Criar o meu plano",
-	"workouts.intake.wait":             "Demora uns segundos enquanto o Khepri escreve e verifica o plano.",
+	"workouts.intake.wait":             "Demora uns segundos enquanto o Rumosol escreve e verifica o plano.",
 
 	"workouts.plans.lede":      "Todos os planos que criaste. Ao abrir um, vês como está agora, com as alterações que tenhas feito.",
 	"workouts.plans.import":    "Importar",

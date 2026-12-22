@@ -232,7 +232,7 @@ func registerKnowledge(s *mcp.Server, svc Services, user users.User) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "search_knowledge",
-		Description: "Search what Khepri has remembered about the user — the durable facts, preferences, and " +
+		Description: "Search what Rumosol has remembered about the user — the durable facts, preferences, and " +
 			"constraints the coach reasons from. Only approved memories are returned.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*mcp.CallToolResult, any, error) {
@@ -265,9 +265,9 @@ func registerKnowledge(s *mcp.Server, svc Services, user users.User) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "knowledge_status",
-		Description: "Report what Khepri has actually read: document counts by state, how many passages " +
+		Description: "Report what Rumosol has actually read: document counts by state, how many passages " +
 			"are indexed, which documents have changed since they were last read, and what the last " +
-			"indexing pass did. Use it before concluding the user has not told Khepri something.",
+			"indexing pass did. Use it before concluding the user has not told Rumosol something.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		if svc.Documents == nil {
@@ -358,7 +358,7 @@ func registerCoach(s *mcp.Server, svc Services, user users.User) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "ask_coach",
-		Description: "Ask Khepri's coach a question. The reply is grounded in the user's goals, check-ins, " +
+		Description: "Ask Rumosol's coach a question. The reply is grounded in the user's goals, check-ins, " +
 			"training, and remembered facts, and the exchange is saved to their history like any other conversation.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args askArgs) (*mcp.CallToolResult, any, error) {
 		conversation, err := svc.Coach.StartConversation(ctx, user.ID)

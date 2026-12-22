@@ -3,7 +3,7 @@ package i18n
 var portugueseEuropeanMemories = map[string]string{
 	"memories.title": "Memória",
 	"memories.label": "A longo prazo",
-	"memories.intro": "Factos que o Khepri pode usar no acompanhamento. Os factos propostos nas conversas ficam aqui à espera até os aprovares.",
+	"memories.intro": "Factos que o Rumosol pode usar no acompanhamento. Os factos propostos nas conversas ficam aqui à espera até os aprovares.",
 
 	"memories.kpi.pending":  "Pendentes",
 	"memories.kpi.approved": "Aprovados",
@@ -46,7 +46,7 @@ var portugueseEuropeanMemories = map[string]string{
 	"memories.delete":  "Eliminar",
 
 	"memories.delete.title": "Eliminar este facto?",
-	"memories.delete.body":  "O Khepri vai deixar de se lembrar disto. Não é possível anular a partir daqui.",
+	"memories.delete.body":  "O Rumosol vai deixar de se lembrar disto. Não é possível anular a partir daqui.",
 	"memories.delete.keep":  "Manter",
 
 	"memories.reflection.ask":  "Guardar algo desta reflexão?",

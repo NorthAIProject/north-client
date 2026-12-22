@@ -13,7 +13,7 @@ var spanishNews = map[string]string{
 	"news.settings.toggle.desc": "Si lo desactivas, la franja desaparece del panel.",
 	"news.settings.save":        "Guardar",
 	"news.settings.feeds":       "Tus feeds",
-	"news.settings.feeds.desc":  "Añade la dirección de un sitio o feed; Khepri encuentra el feed detrás.",
+	"news.settings.feeds.desc":  "Añade la dirección de un sitio o feed; Rumosol encuentra el feed detrás.",
 	"news.settings.feeds.used":  "%[1]d de %[2]d usados.",
 	"news.settings.url":         "Dirección del sitio o feed",
 	"news.settings.add":         "Seguir",

@@ -175,7 +175,7 @@ func ValidateIntake(in Intake) error {
 	var errs apperr.FieldErrors
 
 	if strings.TrimSpace(in.Goal) == "" {
-		errs = errs.Add("goal", "Tell Khepri what you are training for.")
+		errs = errs.Add("goal", "Tell Rumosol what you are training for.")
 	} else if len(in.Goal) > 500 {
 		errs = errs.Add("goal", "Keep this under 500 characters.")
 	}

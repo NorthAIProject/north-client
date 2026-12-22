@@ -29,7 +29,7 @@ var englishCheckins = map[string]string{
 	"checkins.back":   "Back to dashboard",
 
 	"checkins.today": "Today",
-	"checkins.first": "Your first check-in. Thirty seconds. Khepri will remember this.",
+	"checkins.first": "Your first check-in. Thirty seconds. Rumosol will remember this.",
 	"checkins.again": "Same-day edits replace the earlier entry. One reflection per day.",
 
 	"checkins.q.mood":   "How is your mood?",

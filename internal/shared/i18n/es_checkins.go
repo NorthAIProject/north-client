@@ -27,7 +27,7 @@ var spanishCheckins = map[string]string{
 	"checkins.back":   "Volver al resumen",
 
 	"checkins.today": "Hoy",
-	"checkins.first": "Tu primer registro. Treinta segundos. Khepri va a recordarlo.",
+	"checkins.first": "Tu primer registro. Treinta segundos. Rumosol va a recordarlo.",
 	"checkins.again": "Editar el mismo día sustituye la entrada anterior. Una reflexión al día.",
 
 	"checkins.q.mood":   "¿Cómo está tu ánimo?",

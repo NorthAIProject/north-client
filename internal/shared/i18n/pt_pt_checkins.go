@@ -27,7 +27,7 @@ var portugueseEuropeanCheckins = map[string]string{
 	"checkins.back":   "Voltar ao resumo",
 
 	"checkins.today": "Hoje",
-	"checkins.first": "O teu primeiro registo. Trinta segundos. O Khepri vai lembrar-se disto.",
+	"checkins.first": "O teu primeiro registo. Trinta segundos. O Rumosol vai lembrar-se disto.",
 	"checkins.again": "Editar no mesmo dia substitui a entrada anterior. Uma reflexão por dia.",
 
 	"checkins.q.mood":   "Como está o teu humor?",

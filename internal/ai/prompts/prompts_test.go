@@ -64,7 +64,8 @@ func TestCoachPromptStatesGroundingRules(t *testing.T) {
 		"admits a missing memory is unknown":      "if a fact you need is not listed there",
 		"states the growth mission":               "your mission is this person's growth",
 		"refuses off-mission questions":           "refuse off-mission questions",
-		"never discusses hosting":                 "never discuss where khepri is hosted",
+		"never discusses hosting":                 "never discuss where rumosol is hosted",
+		"answers to its former name":              "say khepri mean you",
 		"starts the first week with evidence":     "ask for one piece of evidence",
 		"commits to a next check":                 "when you will check",
 
@@ -130,7 +131,8 @@ func TestReflectionPromptStatesTheSessionRules(t *testing.T) {
 		"## reflection summary",
 		"{{.questionsasked}}",
 		"refuse off-mission questions",
-		"where khepri is hosted",
+		"where rumosol is hosted",
+		"say khepri mean you",
 	} {
 		if !strings.Contains(lower, phrase) {
 			t.Errorf("reflection prompt missing %q", phrase)

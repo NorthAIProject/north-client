@@ -35,7 +35,7 @@ func ParseGatewayURL(raw string) (string, error) {
 
 	host := strings.ToLower(parsed.Hostname())
 	if host == "" || blockedHost(host) {
-		return "", fmt.Errorf("that host is not a Hermes gateway Khepri will call")
+		return "", fmt.Errorf("that host is not a Hermes gateway Rumosol will call")
 	}
 
 	path := strings.TrimRight(parsed.Path, "/")

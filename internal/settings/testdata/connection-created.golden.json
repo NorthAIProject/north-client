@@ -12,6 +12,6 @@
     "url": "https://kheprios.com/mcp",
     "configLabel": "Terminal",
     "configLang": "sh",
-    "config": "claude mcp add khepri …"
+    "config": "claude mcp add rumosol …"
   }
 }
