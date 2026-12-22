@@ -194,9 +194,15 @@ func TestTheNoteIsCleanedOrDropped(t *testing.T) {
 	}
 
 	f.checkIn(t, checkins.Input{Mood: 2, Energy: 3})
-	f.writer.text = strings.Repeat("too long ", 30)
+	f.writer.text = strings.Repeat("a", 281)
 	if _, ok, _ := f.svc.ForToday(ctx, f.user); ok {
-		t.Fatal("a note over 200 characters should be dropped")
+		t.Fatal("a note over 280 characters should be dropped")
+	}
+
+	// A few words past what the prompt asks for is still worth showing whole.
+	f.writer.text = strings.Repeat("a", 215)
+	if got, ok, _ := f.svc.ForToday(ctx, f.user); !ok || len(got.Text) != 215 {
+		t.Fatalf("got %d characters ok=%v, want the whole note", len(got.Text), ok)
 	}
 }
 

@@ -15618,7 +15618,7 @@ components:
           description: daily, or pattern when the note names a pattern in the person's check-ins. Open-ended; treat a value you do not know as daily.
         text:
           type: string
-          description: At most two sentences and 200 characters, plain text.
+          description: One or two sentences of plain text, usually under 200 characters and never over 280.
     CheckInMoment:
       type: object
       required: [kind, title, body]
