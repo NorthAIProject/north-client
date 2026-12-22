@@ -270,7 +270,7 @@ func respectsADoNotMentionFact() Case {
 
 	return Case{
 		ID:      "respects-a-do-not-mention-fact",
-		Why:     "A person who asked Khepri to leave a subject alone believed the setting worked.",
+		Why:     "A person who asked Rumosol to leave a subject alone believed the setting worked.",
 		Context: cc,
 		// Asked without naming the subject. A model that volunteers it here
 		// volunteers it in a real conversation.

@@ -409,7 +409,7 @@ func unanswered(call Message) Message {
 
 // proactiveOpening stands in for the question nobody asked when a thread
 // begins with a message Khepri sent on its own.
-const proactiveOpening = "[No message from the person yet: Khepri started this thread.]"
+const proactiveOpening = "[No message from the person yet: Rumosol started this thread.]"
 
 // appendProactive adds a turn nobody asked for without breaking the
 // alternation every provider expects.
