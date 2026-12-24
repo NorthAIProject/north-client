@@ -8,6 +8,7 @@ import (
 	"github.com/FACorreiaa/go-utils/pkg/util"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -25,6 +26,9 @@ func NewRepository(pool *pgxpool.Pool) *PostgresRepository {
 	return &PostgresRepository{q: reportsdb.New(pool)}
 }
 
+// Create inserts a pending report. It returns ErrConflict when the period
+// already has an active one, which a caller that has just looked still meets
+// when two requests look at the same moment.
 func (r *PostgresRepository) Create(ctx context.Context, userID uuid.UUID, period Period, kind Kind) (Report, error) {
 	row, err := r.q.CreateReport(ctx, reportsdb.CreateReportParams{
 		UserID:      userID,
@@ -35,6 +39,10 @@ func (r *PostgresRepository) Create(ctx context.Context, userID uuid.UUID, perio
 		Status:      string(StatusPending),
 	})
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return Report{}, apperr.Wrap(apperr.ErrConflict, "create report")
+		}
 		return Report{}, apperr.Wrap(err, "create report")
 	}
 	return fromDB(row), nil

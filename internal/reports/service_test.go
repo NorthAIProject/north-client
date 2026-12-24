@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -92,6 +93,48 @@ func TestGeneratePersistsUserScopedReport(t *testing.T) {
 	}
 	if !strings.Contains(got.Body, "checked in twice") {
 		t.Fatalf("body = %q", got.Body)
+	}
+}
+
+// Two tabs opening the weekly page for the first time ask at the same moment.
+// Both must get the one review, whichever of them created it.
+func TestReportAskedForAtTheSameMomentIsCreatedOnce(t *testing.T) {
+	svc, user, _, _, _ := fixture(t)
+	ctx := context.Background()
+	week := reports.WeekContaining(time.Date(2026, 8, 13, 15, 0, 0, 0, time.UTC), user.Location())
+
+	for name, ask := range map[string]func() (reports.Report, error){
+		"ensure": func() (reports.Report, error) {
+			r, _, err := svc.EnsureWeekly(ctx, user.ID, week)
+			return r, err
+		},
+		"request": func() (reports.Report, error) {
+			return svc.RequestBriefing(ctx, user.ID)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			const askers = 8
+			got := make([]reports.Report, askers)
+			errs := make([]error, askers)
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			for i := range askers {
+				wg.Go(func() {
+					<-start
+					got[i], errs[i] = ask()
+				})
+			}
+			close(start)
+			wg.Wait()
+			for i := range askers {
+				if errs[i] != nil {
+					t.Fatalf("asker %d: %v", i, errs[i])
+				}
+				if got[i].ID == uuid.Nil || got[i].ID != got[0].ID {
+					t.Fatalf("asker %d got report %s, asker 0 got %s", i, got[i].ID, got[0].ID)
+				}
+			}
+		})
 	}
 }
 
