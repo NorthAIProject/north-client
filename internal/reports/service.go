@@ -257,6 +257,10 @@ func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Ki
 	case apperr.Is(err, apperr.ErrNotFound):
 		var created Report
 		created, err = s.repo.Create(ctx, userID, period, kind)
+		if apperr.Is(err, apperr.ErrConflict) {
+			// Another request created it first, and queues it.
+			return s.repo.ActiveForWeek(ctx, userID, kind, period.Start)
+		}
 		if err != nil {
 			return Report{}, err
 		}
@@ -278,7 +282,8 @@ func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Ki
 // Correct for a person asking twice; wrong for a sweep that will come round
 // every hour and would rewrite the same week all day.
 //
-// created is false when the week already had a review, whatever its status.
+// created is false when the week already had a review, whatever its status; that
+// review is returned.
 func (s *Service) EnsureWeekly(ctx context.Context, userID uuid.UUID, week Week) (Report, bool, error) {
 	return s.ensure(ctx, userID, KindWeekly, week.Period())
 }
@@ -297,15 +302,20 @@ func (s *Service) ensure(ctx context.Context, userID uuid.UUID, kind Kind, perio
 		return Report{}, false, err
 	}
 
-	_, err := s.repo.ActiveForWeek(ctx, userID, kind, period.Start)
+	existing, err := s.repo.ActiveForWeek(ctx, userID, kind, period.Start)
 	switch {
 	case err == nil:
-		return Report{}, false, nil
+		return existing, false, nil
 	case !apperr.Is(err, apperr.ErrNotFound):
 		return Report{}, false, err
 	}
 
 	created, err := s.repo.Create(ctx, userID, period, kind)
+	if apperr.Is(err, apperr.ErrConflict) {
+		// Another request created it first, and queues it.
+		existing, err = s.repo.ActiveForWeek(ctx, userID, kind, period.Start)
+		return existing, false, err
+	}
 	if err != nil {
 		return Report{}, false, err
 	}
