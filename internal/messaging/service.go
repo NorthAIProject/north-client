@@ -575,22 +575,39 @@ func (s *Service) ResolveTagged(ctx context.Context, userID uuid.UUID, kind, ded
 	return s.links.DeleteOutboundRef(ctx, userID, s.transport.Platform(), kind, dedupeKey)
 }
 
-// maxAnswerWords is the longest plain answer to a card: "yes please do".
-const maxAnswerWords = 3
+// The longest plain answers to a proposed plate: "yes, add it to today" and "no
+// thank you". A refusal is held shorter because "no" also turns up inside a
+// correction: "there was no oil".
+const (
+	maxApprovalWords = 5
+	maxRefusalWords  = 3
+)
 
 // correctsMeal reports whether a message says something about a proposed plate
 // rather than answering it: "the rice was 200 g", or another photo. It goes to
-// the coach as a new turn, which withdraws the old plate.
+// the coach as a new turn, which withdraws the old plate and shows another.
 //
-// An amount, or more than a few words, counts as a correction even with a yes or
-// a no in it: "there was no oil" taken as a refusal would drop what they said.
-// Getting this wrong the other way only shows the card again.
+// An amount or a "but" is a correction whatever else is said, since taking
+// "yes, but 200 g" as a yes would log the wrong plate.
 func correctsMeal(pending coach.PendingCall, text string) bool {
 	if !coach.ProposesMeal(pending.Calls) {
 		return false
 	}
-	_, understood := parseAnswer(text)
-	return !understood || len(strings.Fields(text)) > maxAnswerWords || strings.ContainsAny(text, "0123456789")
+	approve, understood := parseAnswer(text)
+	if !understood || strings.ContainsAny(text, "0123456789") {
+		return true
+	}
+	words := strings.Fields(strings.ToLower(text))
+	for _, w := range words {
+		switch strings.Trim(w, ".,!") {
+		case "but", "except", "mas", "pero":
+			return true
+		}
+	}
+	if approve {
+		return len(words) > maxApprovalWords
+	}
+	return len(words) > maxRefusalWords
 }
 
 // answerPending interprets the message as yes or no to a waiting write.

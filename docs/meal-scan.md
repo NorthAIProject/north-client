@@ -28,6 +28,9 @@ There are two ways in, and one shape for the plate
   button is pressed, so an old card would log yesterday's lunch as today's. In
   Telegram, a reply that corrects the plate goes to the coach as a new message
   instead of being asked for a yes or a no.
+- **Outside agents (MCP) get the tool without the card**, so its description asks
+  them to call it only once the person has said to log the plate. The rule that
+  every photo gets a card is in the coach's own prompt.
 - **Every photo of food gets a card**, also when the person did not say they ate
   it, and also at low confidence. They decide.
 - **Where a scanned photo goes** is the same as for progress checks
@@ -40,9 +43,11 @@ There are two ways in, and one shape for the plate
 `internal/mealscan/accuracy_live_test.go` measures the scan against plates of
 known weight. It costs one paid call a photo. It fails when the median calorie
 error is over 25%, or when a photo with no food in it is offered as a meal.
+`coach_live_test.go`, beside it, checks on up to ten of the same photos that the
+coach offers a card for food and for nothing else.
 
     EVAL_PROVIDER=anthropic ANTHROPIC_EFFORT=low MEAL_SCAN_PHOTOS=/path/to/plates \
-      go test -tags live -count=1 -v -run TestAccuracyLive ./internal/mealscan/
+      go test -tags live -count=1 -v -run Live ./internal/mealscan/
 
 The folder holds the photos and a `plates.json`:
 

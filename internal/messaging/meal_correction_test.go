@@ -22,9 +22,13 @@ func TestCorrectsMeal(t *testing.T) {
 		"":                   true, // another photo, sent without words
 		"yes":                false,
 		"yes please do":      false,
-		"no thanks":          false,
-		AnswerApprove:        false,
-		AnswerDecline:        false,
+		// More words than most, and still a plain yes.
+		"Yes, add it to today":   false,
+		"yes, but 200 g of rice": true,
+		"yes but with cheese":    true,
+		"no thanks":              false,
+		AnswerApprove:            false,
+		AnswerDecline:            false,
 	} {
 		if got := correctsMeal(plate, text); got != want {
 			t.Errorf("correctsMeal(%q) = %v, want %v", text, got, want)

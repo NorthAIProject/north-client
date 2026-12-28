@@ -4,13 +4,20 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/NorthAIProject/north-client/internal/agent"
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/ai/fake"
+	"github.com/NorthAIProject/north-client/internal/coach"
+	"github.com/NorthAIProject/north-client/internal/conversations"
+	"github.com/NorthAIProject/north-client/internal/meals"
 	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
+	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/users"
 )
 
 const lasagneArgs = `{"name":"Lasagne","confidence":"low","notes":"","items":[` +
@@ -125,5 +132,65 @@ func TestACorrectedPlateReplacesTheCard(t *testing.T) {
 	}
 	if plate, err := estimate.ParseCall(pending.Calls[0].Arguments); err != nil || plate.Items[0].Grams != 200 {
 		t.Errorf("the card shows %+v (%v), want 200 g", plate, err)
+	}
+}
+
+// The whole way through with the real tool: Add on the card puts one row on the
+// person's own day, and the thread ends on the sentence the tool gave.
+func TestAddingAPlateLogsItForReal(t *testing.T) {
+	t.Parallel()
+
+	// A zone on another date than the server's, whenever this runs.
+	now := time.Now()
+	zone := "Pacific/Kiritimati"
+	if loc, err := time.LoadLocation(zone); err != nil || now.In(loc).Format(time.DateOnly) == now.Format(time.DateOnly) {
+		zone = "Pacific/Pago_Pago"
+	}
+	pool := testdb.New(t)
+	ctx := context.Background()
+	userSvc := users.NewService(users.NewRepository(pool))
+	user, err := userSvc.Register(ctx, users.Registration{
+		Email: "plate@north.test", PasswordHash: "$2a$12$notarealhashbutthatisfineheretestonly",
+		DisplayName: "Plate", Timezone: zone,
+	})
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	client := &fake.Client{Responses: []fake.Response{
+		fake.Calling(fake.ToolCall(estimate.ToolName, lasagneArgs)),
+		{Text: "this reply must never be generated"},
+	}}
+	registry := ai.NewRegistry()
+	registry.Register(client)
+	convos := conversations.NewService(conversations.NewRepository(pool))
+	foodLog := meals.NewFoodLogService(meals.NewRepository(pool))
+	h := harness{convos: convos, client: client, user: user, pool: pool, coach: coach.NewService(coach.Options{
+		Registry: registry, Conversations: convos,
+		ContextBuilder: coach.NewContextBuilder(convos), PromptBuilder: coach.NewPromptBuilder(),
+		Tools:  agent.Build(agent.Services{FoodLog: foodLog, Users: userSvc}),
+		Chains: ai.NewChainSet([]string{client.Name()}, nil), Model: "test-model",
+	})}
+	id := newConversation(t, h)
+	say(t, h, id, "What is this?")
+
+	today := time.Now().In(user.Location())
+	if before, _ := foodLog.Day(ctx, user.ID, today); len(before) != 0 {
+		t.Fatalf("logged before anybody said yes: %+v", before)
+	}
+	calls := modelCalls(client)
+	if err = h.coach.ResolvePending(ctx, user, id, uuid.Nil, true); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+
+	entries, err := foodLog.Day(ctx, user.ID, today)
+	if err != nil || len(entries) != 1 || entries[0].Label != "Lasagne" || entries[0].Macros.Calories != 420 {
+		t.Fatalf("their day = %+v (%v), want one lasagne at 420 kcal", entries, err)
+	}
+	stored := replies(t, h, id)
+	if len(stored) != 1 || !strings.Contains(stored[0].Content, "Lasagne") || !strings.Contains(stored[0].Content, "420") {
+		t.Errorf("replies = %+v, want the one sentence with its numbers", stored)
+	}
+	if modelCalls(client) != calls {
+		t.Error("the model was asked to say it again")
 	}
 }

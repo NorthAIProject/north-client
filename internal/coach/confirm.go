@@ -144,7 +144,9 @@ func (s *Service) ResolvePending(ctx context.Context, user users.User, conversat
 
 	// The person's language: what they are answered with below is stored as it
 	// stands, and not every caller has put it on the context.
-	ctx = i18n.WithLocale(ctx, string(user.Locale))
+	if user.Locale.Valid() {
+		ctx = i18n.WithLocale(ctx, string(user.Locale))
+	}
 
 	pending, ok, err := s.PendingApproval(ctx, user, conversationID)
 	if err != nil {
