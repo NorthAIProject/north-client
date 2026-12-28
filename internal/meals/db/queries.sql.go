@@ -821,6 +821,41 @@ func (q *Queries) InsertFoodLog(ctx context.Context, arg InsertFoodLogParams) (F
 	return i, err
 }
 
+const insertFoodLogWithID = `-- name: InsertFoodLogWithID :execrows
+INSERT INTO food_logs (id, user_id, log_date, label, calories, protein_g, fat_g, carbs_g)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertFoodLogWithIDParams struct {
+	ID       uuid.UUID
+	UserID   uuid.UUID
+	LogDate  pgtype.Date
+	Label    string
+	Calories float64
+	ProteinG float64
+	FatG     float64
+	CarbsG   float64
+}
+
+// The client names the row, so a tap sent twice is one entry.
+func (q *Queries) InsertFoodLogWithID(ctx context.Context, arg InsertFoodLogWithIDParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertFoodLogWithID,
+		arg.ID,
+		arg.UserID,
+		arg.LogDate,
+		arg.Label,
+		arg.Calories,
+		arg.ProteinG,
+		arg.FatG,
+		arg.CarbsG,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const latestMealPlanIntake = `-- name: LatestMealPlanIntake :one
 SELECT id, user_id, objective, days, meals_per_day, plan_type, exclusions, notes, created_at FROM meal_plan_intakes
 WHERE user_id = $1

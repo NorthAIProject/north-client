@@ -45,6 +45,7 @@ const (
 	PlanImportWorkout   = "plan_import_workout.md"
 	PlanImportMeal      = "plan_import_meal.md"
 	MealPlan            = "meal_plan.md"
+	MealScan            = "meal_scan.md"
 	ProgressEstimate    = "progress_estimate.md"
 	ProgressCompare     = "progress_compare.md"
 	CoachOutreach       = "coach_outreach.md"

@@ -340,7 +340,7 @@ func (s *Service) coachTurn(ctx context.Context, user users.User, in InboundMess
 	if err != nil {
 		return OutboundMessage{}, err
 	}
-	if waiting {
+	if waiting && !correctsMeal(pending, in.Text) {
 		return s.answerPending(ctx, user, conversation, pending, in.Text)
 	}
 
@@ -575,6 +575,24 @@ func (s *Service) ResolveTagged(ctx context.Context, userID uuid.UUID, kind, ded
 	return s.links.DeleteOutboundRef(ctx, userID, s.transport.Platform(), kind, dedupeKey)
 }
 
+// maxAnswerWords is the longest plain answer to a card: "yes please do".
+const maxAnswerWords = 3
+
+// correctsMeal reports whether a message says something about a proposed plate
+// rather than answering it: "the rice was 200 g", or another photo. It goes to
+// the coach as a new turn, which withdraws the old plate.
+//
+// An amount, or more than a few words, counts as a correction even with a yes or
+// a no in it: "there was no oil" taken as a refusal would drop what they said.
+// Getting this wrong the other way only shows the card again.
+func correctsMeal(pending coach.PendingCall, text string) bool {
+	if !coach.ProposesMeal(pending.Calls) {
+		return false
+	}
+	_, understood := parseAnswer(text)
+	return !understood || len(strings.Fields(text)) > maxAnswerWords || strings.ContainsAny(text, "0123456789")
+}
+
 // answerPending interprets the message as yes or no to a waiting write.
 func (s *Service) answerPending(ctx context.Context, user users.User, conversation conversations.Conversation, pending coach.PendingCall, text string) (OutboundMessage, error) {
 	approve, understood := parseAnswer(text)
@@ -746,7 +764,7 @@ func confirmationMessage(ctx context.Context, pending coach.PendingCall, prefix 
 	for _, call := range pending.Calls {
 		b.WriteString("\n• ")
 		// Argument lines sit under the bullet rather than at the margin.
-		b.WriteString(strings.ReplaceAll(coach.DescribeCall(call), "\n", "\n   "))
+		b.WriteString(strings.ReplaceAll(coach.Describe(ctx, call), "\n", "\n   "))
 	}
 
 	return OutboundMessage{

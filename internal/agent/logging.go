@@ -244,7 +244,7 @@ func recordWeight(svc *biometrics.Service) Capability {
 	}
 }
 
-func logFood(foodLog *meals.FoodLogService, ingredients *meals.IngredientService) Capability {
+func logFood(foodLog *meals.FoodLogService, ingredients *meals.IngredientService, userSvc *users.Service) Capability {
 	type item struct {
 		Food  string  `json:"food"`
 		Grams float64 `json:"grams"`
@@ -292,6 +292,12 @@ func logFood(foodLog *meals.FoodLogService, ingredients *meals.IngredientService
 				return "", apperr.Wrap(apperr.ErrValidation, "name between 1 and %d foods to log", maxMealIngredients)
 			}
 
+			// Their day, so a late dinner is not filed on the server's.
+			now, err := localNow(ctx, userSvc, userID)
+			if err != nil {
+				return "", err
+			}
+
 			// Every name and weight is checked before anything is written, so
 			// a meal is never half logged because its third food was unknown.
 			lines := make([]meals.LogIngredientInput, len(items))
@@ -305,7 +311,7 @@ func logFood(foodLog *meals.FoodLogService, ingredients *meals.IngredientService
 					return "", matchErr
 				}
 				matched[i] = match
-				lines[i] = meals.LogIngredientInput{IngredientID: match.ID, QuantityGrams: it.Grams}
+				lines[i] = meals.LogIngredientInput{IngredientID: match.ID, QuantityGrams: it.Grams, LogDate: now}
 			}
 
 			logged := make([]string, 0, len(lines))

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/NorthAIProject/north-client/internal/horizon"
 	"github.com/NorthAIProject/north-client/internal/stats"
@@ -197,7 +196,7 @@ func Build(svc Services) *Registry {
 		r.Register(searchIngredients(svc.Ingredients))
 	}
 	if svc.FoodLog != nil {
-		r.Register(todaysNutrition(svc.FoodLog))
+		r.Register(todaysNutrition(svc.FoodLog, svc.Users))
 	}
 	if svc.Notifications != nil {
 		r.Register(listAlerts(svc.Notifications), setAlert(svc.Notifications))
@@ -228,7 +227,10 @@ func Build(svc Services) *Registry {
 		r.Register(recordWeight(svc.Biometrics))
 	}
 	if svc.FoodLog != nil && svc.Ingredients != nil {
-		r.Register(logFood(svc.FoodLog, svc.Ingredients))
+		r.Register(logFood(svc.FoodLog, svc.Ingredients, svc.Users))
+	}
+	if svc.FoodLog != nil && svc.Users != nil {
+		r.Register(logMealEstimate(svc.FoodLog, svc.Users))
 	}
 	if svc.MealPlans != nil && svc.Ingredients != nil {
 		r.Register(
@@ -544,7 +546,7 @@ func searchIngredients(svc *meals.IngredientService) Capability {
 	}
 }
 
-func todaysNutrition(svc *meals.FoodLogService) Capability {
+func todaysNutrition(svc *meals.FoodLogService, userSvc *users.Service) Capability {
 	return Capability{
 		Tool: ai.Tool{
 			Name:        "todays_nutrition",
@@ -553,7 +555,10 @@ func todaysNutrition(svc *meals.FoodLogService) Capability {
 		},
 		ReadOnly: true,
 		Invoke: func(ctx context.Context, userID uuid.UUID, _ json.RawMessage) (string, error) {
-			today := time.Now()
+			today, err := localNow(ctx, userSvc, userID)
+			if err != nil {
+				return "", err
+			}
 
 			entries, err := svc.Day(ctx, userID, today)
 			if err != nil {

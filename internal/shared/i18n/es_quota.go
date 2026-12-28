@@ -15,6 +15,7 @@ var spanishQuota = map[string]string{
 	"quota.action.plan_import":        "importaciones de planes",
 	"quota.action.progress_estimate":  "estimaciones y comparaciones de fotos",
 	"quota.action.meal_plan_generate": "planes de comidas generados",
+	"quota.action.meal_scan":          "análisis de comidas",
 
 	"quota.delay.underminute": "en menos de un minuto",
 	"quota.delay.minute":      "en un minuto, más o menos",

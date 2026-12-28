@@ -470,6 +470,10 @@ type QuotaConfig struct {
 	// most, so a handful an hour covers retakes.
 	ProgressEstimates int
 
+	// MealScans bounds reading a plate off a photo on the nutrition page. Each
+	// is one vision call; three meals and a few retakes fit in an hour.
+	MealScans int
+
 	// MealPlanGenerations bounds building a meal plan with the coach. Each is
 	// up to three model calls per provider carrying the whole food catalog,
 	// the most expensive request in nutrition.
@@ -497,6 +501,7 @@ func (q QuotaConfig) Limits() map[quota.Action]quota.Limit {
 		quota.PlanImport:       {PerWindow: q.PlanImports},
 		quota.ProgressEstimate: {PerWindow: q.ProgressEstimates},
 		quota.MealPlanGenerate: {PerWindow: q.MealPlanGenerations},
+		quota.MealScan:         {PerWindow: q.MealScans},
 		quota.CheckInReply:     {PerWindow: q.CheckInReplies},
 	}
 }
@@ -861,6 +866,7 @@ func Load() (*Config, error) {
 		{"QUOTA_VOICE_CAPTURES_PER_HOUR", 40, &cfg.Quota.VoiceCaptures},
 		{"QUOTA_PLAN_IMPORTS_PER_HOUR", 20, &cfg.Quota.PlanImports},
 		{"QUOTA_PROGRESS_ESTIMATES_PER_HOUR", 10, &cfg.Quota.ProgressEstimates},
+		{"QUOTA_MEAL_SCANS_PER_HOUR", 10, &cfg.Quota.MealScans},
 		{"QUOTA_MEAL_PLAN_GENERATIONS_PER_HOUR", 10, &cfg.Quota.MealPlanGenerations},
 		{"QUOTA_CHECK_IN_REPLIES_PER_HOUR", 10, &cfg.Quota.CheckInReplies},
 		// Low because an export reads the whole account — every document out of
@@ -880,6 +886,7 @@ func Load() (*Config, error) {
 		{"QUOTA_PRO_VOICE_CAPTURES_PER_HOUR", 400, &cfg.QuotaPro.VoiceCaptures},
 		{"QUOTA_PRO_PLAN_IMPORTS_PER_HOUR", 100, &cfg.QuotaPro.PlanImports},
 		{"QUOTA_PRO_PROGRESS_ESTIMATES_PER_HOUR", 30, &cfg.QuotaPro.ProgressEstimates},
+		{"QUOTA_PRO_MEAL_SCANS_PER_HOUR", 30, &cfg.QuotaPro.MealScans},
 		{"QUOTA_PRO_MEAL_PLAN_GENERATIONS_PER_HOUR", 30, &cfg.QuotaPro.MealPlanGenerations},
 		{"QUOTA_PRO_CHECK_IN_REPLIES_PER_HOUR", 30, &cfg.QuotaPro.CheckInReplies},
 		// Not raised as far as the rest: an export reads every document in the

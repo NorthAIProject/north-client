@@ -15,6 +15,7 @@ var portugueseEuropeanQuota = map[string]string{
 	"quota.action.plan_import":        "importações de planos",
 	"quota.action.progress_estimate":  "estimativas e comparações de fotografias",
 	"quota.action.meal_plan_generate": "planos alimentares criados",
+	"quota.action.meal_scan":          "análises de refeições",
 
 	"quota.delay.underminute": "daqui a menos de um minuto",
 	"quota.delay.minute":      "daqui a cerca de um minuto",

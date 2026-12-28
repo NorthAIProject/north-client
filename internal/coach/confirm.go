@@ -11,6 +11,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/conversations"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/shared/i18n"
 	"github.com/NorthAIProject/north-client/internal/shared/toolsurface"
 	"github.com/NorthAIProject/north-client/internal/users"
 	"github.com/NorthAIProject/north-client/internal/watches"
@@ -69,6 +70,7 @@ func (s *Service) PendingApproval(ctx context.Context, user users.User, conversa
 		return PendingCall{}, false, err
 	}
 
+	typedPast := false
 	for i := len(history) - 1; i >= 0; i-- {
 		m := history[i]
 		switch {
@@ -77,7 +79,12 @@ func (s *Service) PendingApproval(ctx context.Context, user users.User, conversa
 			// recent tool turn is already resolved.
 			return PendingCall{}, false, nil
 		case len(m.ToolCalls) > 0:
+			if typedPast && ProposesMeal(m.ToolCalls) {
+				return PendingCall{}, false, nil
+			}
 			return PendingCall{MessageID: m.ID, Calls: m.ToolCalls}, true, nil
+		case m.IsUser():
+			typedPast = true
 		}
 	}
 	return PendingCall{}, false, nil
@@ -135,6 +142,10 @@ func (s *Service) ResolvePending(ctx context.Context, user users.User, conversat
 	}
 	defer s.resolving.Delete(conversationID)
 
+	// The person's language: what they are answered with below is stored as it
+	// stands, and not every caller has put it on the context.
+	ctx = i18n.WithLocale(ctx, string(user.Locale))
+
 	pending, ok, err := s.PendingApproval(ctx, user, conversationID)
 	if err != nil {
 		return err
@@ -169,7 +180,7 @@ func (s *Service) ResolvePending(ctx context.Context, user users.User, conversat
 			results = append(results, ai.ToolResult{
 				ID:      call.ID,
 				Name:    call.Name,
-				Content: declineNotice,
+				Content: declinedResult(ctx, call),
 			})
 
 			if s.declines != nil {
@@ -201,6 +212,15 @@ func (s *Service) ResolvePending(ctx context.Context, user users.User, conversat
 					conversations.Proactive(conversations.SourceStandingTask)); err != nil {
 					return apperr.Wrap(err, "record the standing task confirmation")
 				}
+			}
+		}
+	}
+	// A plate is answered here too, added or not. It is an ordinary reply, not
+	// one the coach sent unprompted.
+	if answers, ok := mealAnswers(results); ok {
+		for _, text := range answers {
+			if _, err = s.conversations.AppendModelMessage(ctx, conversationID, text, nil, "", "", nil, conversations.Provenance{}); err != nil {
+				return apperr.Wrap(err, "record the meal answer")
 			}
 		}
 	}
@@ -292,6 +312,9 @@ func (s *Service) Resume(ctx context.Context, user users.User, conversationID uu
 		return nil, err
 	}
 	if sentences, ok := confirmedStandingTasks(history); ok {
+		return replayed(sentences), nil
+	}
+	if sentences, ok := answeredMeal(history); ok {
 		return replayed(sentences), nil
 	}
 	if !conversations.AwaitingReply(history) {

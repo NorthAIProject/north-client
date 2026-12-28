@@ -66,6 +66,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/mcpauth"
 	"github.com/NorthAIProject/north-client/internal/mcpserver"
 	"github.com/NorthAIProject/north-client/internal/meals"
+	"github.com/NorthAIProject/north-client/internal/mealscan"
 	"github.com/NorthAIProject/north-client/internal/media"
 	"github.com/NorthAIProject/north-client/internal/medications"
 	"github.com/NorthAIProject/north-client/internal/memories"
@@ -79,6 +80,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/nudges"
 	"github.com/NorthAIProject/north-client/internal/onboarding"
 	"github.com/NorthAIProject/north-client/internal/outreach"
+	"github.com/NorthAIProject/north-client/internal/photoassist"
 	"github.com/NorthAIProject/north-client/internal/planimport"
 	"github.com/NorthAIProject/north-client/internal/preferences"
 	"github.com/NorthAIProject/north-client/internal/profiles"
@@ -449,7 +451,9 @@ func routes(
 	if c, err := registry.Get("anthropic"); err == nil {
 		appVision = c
 	}
-	progressSvc.WithAssist(progresschecks.NewAssist(aicredSvc, appVision))
+	// Plates of food scanned on the nutrition page go to the same place.
+	photos := photoassist.New(aicredSvc, appVision)
+	progressSvc.WithAssist(photos)
 
 	// North as an MCP *client*: the calendar somebody connected, reached over
 	// somebody else's server. The opposite direction from the /mcp route below,
@@ -1165,6 +1169,7 @@ func routes(
 		care:         care.NewAPI(careOpts),
 		mind:         mind.NewAPI(mindSvc),
 		nutrition:    meals.NewAPI(mealsOpts),
+		mealScan:     mealscan.NewAPI(mealscan.NewService(photos), quotaSvc),
 		planImport:   planimport.NewAPI(planImportSvc, quotaSvc),
 		decisions:    decisions.NewAPI(decisionSvc),
 		nudges:       nudges.NewAPI(nudgeSvc),

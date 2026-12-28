@@ -59,6 +59,7 @@ var quotaKeys = []string{
 	"QUOTA_VOICE_CAPTURES_PER_HOUR",
 	"QUOTA_PLAN_IMPORTS_PER_HOUR",
 	"QUOTA_PROGRESS_ESTIMATES_PER_HOUR",
+	"QUOTA_MEAL_SCANS_PER_HOUR",
 	"QUOTA_MEAL_PLAN_GENERATIONS_PER_HOUR",
 	"QUOTA_CHECK_IN_REPLIES_PER_HOUR",
 	"QUOTA_ACCOUNT_EXPORTS_PER_HOUR",
@@ -71,6 +72,7 @@ var quotaKeys = []string{
 	"QUOTA_PRO_VOICE_CAPTURES_PER_HOUR",
 	"QUOTA_PRO_PLAN_IMPORTS_PER_HOUR",
 	"QUOTA_PRO_PROGRESS_ESTIMATES_PER_HOUR",
+	"QUOTA_PRO_MEAL_SCANS_PER_HOUR",
 	"QUOTA_PRO_MEAL_PLAN_GENERATIONS_PER_HOUR",
 	"QUOTA_PRO_CHECK_IN_REPLIES_PER_HOUR",
 	"QUOTA_PRO_ACCOUNT_EXPORTS_PER_HOUR",
@@ -220,6 +222,7 @@ func fullEnv(apnsPEM string) map[string]string {
 		"QUOTA_VOICE_CAPTURES_PER_HOUR":            "107",
 		"QUOTA_PLAN_IMPORTS_PER_HOUR":              "108",
 		"QUOTA_PROGRESS_ESTIMATES_PER_HOUR":        "109",
+		"QUOTA_MEAL_SCANS_PER_HOUR":                "113",
 		"QUOTA_MEAL_PLAN_GENERATIONS_PER_HOUR":     "110",
 		"QUOTA_CHECK_IN_REPLIES_PER_HOUR":          "111",
 		"QUOTA_ACCOUNT_EXPORTS_PER_HOUR":           "112",
@@ -232,6 +235,7 @@ func fullEnv(apnsPEM string) map[string]string {
 		"QUOTA_PRO_VOICE_CAPTURES_PER_HOUR":        "207",
 		"QUOTA_PRO_PLAN_IMPORTS_PER_HOUR":          "208",
 		"QUOTA_PRO_PROGRESS_ESTIMATES_PER_HOUR":    "209",
+		"QUOTA_PRO_MEAL_SCANS_PER_HOUR":            "213",
 		"QUOTA_PRO_MEAL_PLAN_GENERATIONS_PER_HOUR": "210",
 		"QUOTA_PRO_CHECK_IN_REPLIES_PER_HOUR":      "211",
 		"QUOTA_PRO_ACCOUNT_EXPORTS_PER_HOUR":       "212",
@@ -340,12 +344,12 @@ func fullConfig(apnsPEM string) *Config {
 		Quota: QuotaConfig{
 			CoachMessages: 101, DocumentUploads: 102, DocumentReindexes: 103, ReportGenerations: 104,
 			MediaAnalyses: 105, QuickCaptures: 106, VoiceCaptures: 107, PlanImports: 108,
-			ProgressEstimates: 109, MealPlanGenerations: 110, CheckInReplies: 111, AccountExports: 112,
+			ProgressEstimates: 109, MealScans: 113, MealPlanGenerations: 110, CheckInReplies: 111, AccountExports: 112,
 		},
 		QuotaPro: QuotaConfig{
 			CoachMessages: 201, DocumentUploads: 202, DocumentReindexes: 203, ReportGenerations: 204,
 			MediaAnalyses: 205, QuickCaptures: 206, VoiceCaptures: 207, PlanImports: 208,
-			ProgressEstimates: 209, MealPlanGenerations: 210, CheckInReplies: 211, AccountExports: 212,
+			ProgressEstimates: 209, MealScans: 213, MealPlanGenerations: 210, CheckInReplies: 211, AccountExports: 212,
 		},
 
 		MCPListenAddr:        "127.0.0.1:1111",
@@ -409,12 +413,12 @@ func defaults() *Config {
 		Quota: QuotaConfig{
 			CoachMessages: 30, DocumentUploads: 60, DocumentReindexes: 10, ReportGenerations: 10,
 			MediaAnalyses: 5, QuickCaptures: 60, VoiceCaptures: 40, PlanImports: 20,
-			ProgressEstimates: 10, MealPlanGenerations: 10, CheckInReplies: 10, AccountExports: 3,
+			ProgressEstimates: 10, MealScans: 10, MealPlanGenerations: 10, CheckInReplies: 10, AccountExports: 3,
 		},
 		QuotaPro: QuotaConfig{
 			CoachMessages: 300, DocumentUploads: 300, DocumentReindexes: 60, ReportGenerations: 60,
 			MediaAnalyses: 20, QuickCaptures: 600, VoiceCaptures: 400, PlanImports: 100,
-			ProgressEstimates: 30, MealPlanGenerations: 30, CheckInReplies: 30, AccountExports: 10,
+			ProgressEstimates: 30, MealScans: 30, MealPlanGenerations: 30, CheckInReplies: 30, AccountExports: 10,
 		},
 
 		MCPListenAddr:     "127.0.0.1:8093",

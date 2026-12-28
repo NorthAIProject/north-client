@@ -3908,6 +3908,65 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /nutrition/log/estimates:
+    post:
+      operationId: logMealEstimate
+      summary: Add a scanned plate to today, as one entry; answers with the day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogEstimateRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoodLog'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /nutrition/scans:
+    post:
+      operationId: scanMeal
+      summary: Estimate the calories and macros of a plate in a photo, storing nothing
+      description: |
+        Multipart with one photo part: JPEG, PNG or WebP, at most 3.5 MB. The
+        photo goes only to the provider GET /progress/assist names. Nothing is
+        stored. estimate is absent when the photo shows a menu or no food; show
+        the rest as an estimate, let the person correct it, and add it with
+        logMealEstimate.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealScan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /nutrition/log/{entryID}:
     parameters:
       - name: entryID
@@ -14445,6 +14504,87 @@ components:
           description: The call in words a person can judge.
         watch:
           $ref: '#/components/schemas/WatchProposal'
+        meal:
+          $ref: '#/components/schemas/MealEstimate'
+    MealEstimate:
+      type: object
+      description: |
+        A plate of food read off a photo. On an approval it is set when the call
+        is log_meal_estimate and its arguments parse: show the plate, with
+        approve as "Add to today" and decline as "Not now". Always an estimate.
+      required: [name, items, totals, confidence]
+      properties:
+        name:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealEstimateItem'
+        totals:
+          $ref: '#/components/schemas/Macros'
+        confidence:
+          type: string
+          description: low, medium or high, as an open string.
+        notes:
+          type: string
+          description: One short line on what was hard to judge, in the person's language.
+    MealEstimateItem:
+      type: object
+      description: |
+        One food and what this portion of it holds. When the person changes the
+        grams, scale the nutrients by the same factor.
+      required: [name, grams, calories, proteinG, carbG, fatG]
+      properties:
+        name:
+          type: string
+        grams:
+          type: number
+        calories:
+          type: number
+          description: Worked out from the nutrients. Ignored when sent back.
+        proteinG:
+          type: number
+        carbG:
+          type: number
+        fatG:
+          type: number
+        alcoholG:
+          type: number
+          description: Pure alcohol, counted in the calories. Absent when there is none.
+    MealScan:
+      type: object
+      required: [kind, providerLabel, ownProvider]
+      properties:
+        kind:
+          type: string
+          description: |
+            What the photo shows: meal, packaged, menu or not_food, as an open
+            string.
+        estimate:
+          $ref: '#/components/schemas/MealEstimate'
+        providerLabel:
+          type: string
+        ownProvider:
+          type: boolean
+    LogEstimateRequest:
+      type: object
+      required: [id, name, items]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            Made up by the client, and the same on every retry of one Add: an id
+            already in the log is not added again.
+        name:
+          type: string
+          maxLength: 80
+        items:
+          type: array
+          minItems: 1
+          maxItems: 15
+          items:
+            $ref: '#/components/schemas/MealEstimateItem'
     WatchProposal:
       type: object
       description: A standing task create_watch proposes, set when its arguments parse.

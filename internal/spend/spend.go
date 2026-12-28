@@ -46,6 +46,9 @@ const (
 	// photos.
 	SurfaceProgressEstimate = "progress_estimate"
 
+	// SurfaceMealScan is reading a plate off a photo on the nutrition page.
+	SurfaceMealScan = "meal_scan"
+
 	// SurfaceProgressCompare is describing what changed between a person's
 	// first and latest progress-check photos.
 	SurfaceProgressCompare = "progress_compare"

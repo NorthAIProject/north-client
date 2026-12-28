@@ -22,6 +22,19 @@ func (r *PostgresRepository) InsertFoodLog(ctx context.Context, userID uuid.UUID
 	return foodLogFromDB(row), nil
 }
 
+// InsertFoodLogOnce writes an entry with no meal or ingredient behind it under
+// an id the caller chose, and reports false when that id is already logged.
+func (r *PostgresRepository) InsertFoodLogOnce(ctx context.Context, id, userID uuid.UUID, logDate time.Time, label string, macros Macros) (bool, error) {
+	n, err := r.q.InsertFoodLogWithID(ctx, mealsdb.InsertFoodLogWithIDParams{
+		ID: id, UserID: userID, LogDate: toDate(logDate), Label: label,
+		Calories: macros.Calories, ProteinG: macros.ProteinG, FatG: macros.FatG, CarbsG: macros.CarbG,
+	})
+	if err != nil {
+		return false, apperr.Wrap(err, "insert food log")
+	}
+	return n > 0, nil
+}
+
 func (r *PostgresRepository) DeleteFoodLog(ctx context.Context, id, userID uuid.UUID) error {
 	return apperr.Wrap(r.q.DeleteFoodLog(ctx, mealsdb.DeleteFoodLogParams{ID: id, UserID: userID}), "delete food log")
 }

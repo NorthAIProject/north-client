@@ -1,0 +1,38 @@
+{
+  "messageId": "99999999-9999-9999-9999-999999999999",
+  "calls": [
+    {
+      "name": "log_meal_estimate",
+      "summary": "Add Salmon bowl to today: about 516 kcal, 34 g protein, 51 g carbs, 20 g fat\nSalmon: 140 g\nRice, cooked: 180 g",
+      "meal": {
+        "name": "Salmon bowl",
+        "items": [
+          {
+            "name": "Salmon",
+            "grams": 140,
+            "calories": 287,
+            "proteinG": 29,
+            "carbG": 0,
+            "fatG": 19
+          },
+          {
+            "name": "Rice, cooked",
+            "grams": 180,
+            "calories": 228.5,
+            "proteinG": 5,
+            "carbG": 51,
+            "fatG": 0.5
+          }
+        ],
+        "totals": {
+          "calories": 515.5,
+          "proteinG": 34,
+          "fatG": 19.5,
+          "carbG": 51
+        },
+        "confidence": "medium",
+        "notes": "Oil is a guess."
+      }
+    }
+  ]
+}

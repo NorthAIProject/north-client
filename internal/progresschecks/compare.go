@@ -7,6 +7,7 @@ import (
 
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/ai/prompts"
+	"github.com/NorthAIProject/north-client/internal/photoassist"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	"github.com/NorthAIProject/north-client/internal/shared/aiattr"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
@@ -22,7 +23,7 @@ import (
 // Front and side only: they are the poses a change shows in, and four photos
 // keep the call small.
 func (s *Service) Compare(ctx context.Context, user users.User) (Comparison, error) {
-	dest, err := s.assist.destination(ctx, user.ID)
+	dest, err := s.assist.Destination(ctx, user.ID)
 	if err != nil {
 		return Comparison{}, err
 	}
@@ -51,11 +52,11 @@ func (s *Service) Compare(ctx context.Context, user users.User) (Comparison, err
 			side.label, side.check.MeasuredOn.Format("2 January 2006"), tapeLine(side.check))))
 		parts = append(parts, images...)
 	}
-	parts = append(parts, ai.TextPart("Describe what changed between the first and the latest check. Write in "+language(user)+"."))
+	parts = append(parts, ai.TextPart("Describe what changed between the first and the latest check. Write in "+photoassist.Language(user)+"."))
 
 	var reply compareReply
 	ctx = aiattr.WithUser(ctx, user.ID, spend.SurfaceProgressCompare)
-	if err = dest.readJSON(ctx, prompts.ProgressCompare, parts, compareSchema, 500, &reply); err != nil {
+	if err = dest.ReadJSON(ctx, prompts.ProgressCompare, parts, compareSchema, 500, &reply); err != nil {
 		return Comparison{}, err
 	}
 	cmp, ok := Comparison{
@@ -65,7 +66,7 @@ func (s *Service) Compare(ctx context.Context, user users.User) (Comparison, err
 		Provider: dest.Label,
 	}.Clean()
 	if !ok {
-		return Comparison{}, fmt.Errorf("progress compare via %s: empty summary: %w", dest.client.Name(), apperr.ErrUnavailable)
+		return Comparison{}, fmt.Errorf("progress compare via %s: empty summary: %w", dest.ProviderName(), apperr.ErrUnavailable)
 	}
 	if err = s.repo.SaveComparison(ctx, user.ID, cmp); err != nil {
 		return Comparison{}, err

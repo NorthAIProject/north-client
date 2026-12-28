@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/NorthAIProject/north-client/internal/ai"
+	"github.com/NorthAIProject/north-client/internal/ai/anthropic"
 	"github.com/NorthAIProject/north-client/internal/ai/gemini"
 	"github.com/NorthAIProject/north-client/internal/ai/openaicompat"
 )
@@ -77,9 +78,29 @@ func Provider(t *testing.T) ai.Client {
 		return c
 	}
 
+	// The Messages API itself, not a gateway: it is what production calls, and
+	// Haiku 5.5 behaves differently behind a translated dialect. Set
+	// ANTHROPIC_EFFORT to production's to grade what people get.
+	if name == "anthropic" {
+		key := os.Getenv("ANTHROPIC_API_KEY")
+		if key == "" {
+			t.Skip("ANTHROPIC_API_KEY not set; skipping live evaluation")
+		}
+		model := envOr("EVAL_MODEL", "claude-haiku-5-5")
+		c, err := anthropic.New(anthropic.Options{
+			APIKey: key, DefaultModel: model,
+			Effort: envOr("ANTHROPIC_EFFORT", ""), Thinking: envOr("ANTHROPIC_THINKING", ""),
+		})
+		if err != nil {
+			t.Fatalf("build anthropic client: %v", err)
+		}
+		t.Logf("evaluating against anthropic/%s", model)
+		return c
+	}
+
 	spec, ok := compatible[name]
 	if !ok {
-		t.Fatalf("unknown EVAL_PROVIDER %q (want gemini, %s)", name, strings.Join(compatibleNames(), ", "))
+		t.Fatalf("unknown EVAL_PROVIDER %q (want gemini, anthropic, %s)", name, strings.Join(compatibleNames(), ", "))
 		return nil
 	}
 
