@@ -1,0 +1,33 @@
+{
+  "kind": "meal",
+  "estimate": {
+    "name": "Bitoque",
+    "items": [
+      {
+        "name": "Bife",
+        "grams": 150,
+        "calories": 268,
+        "proteinG": 40,
+        "carbG": 0,
+        "fatG": 12
+      },
+      {
+        "name": "Batata frita",
+        "grams": 120,
+        "calories": 345,
+        "proteinG": 4,
+        "carbG": 44,
+        "fatG": 17
+      }
+    ],
+    "totals": {
+      "calories": 613,
+      "proteinG": 44,
+      "fatG": 29,
+      "carbG": 44
+    },
+    "confidence": "medium"
+  },
+  "providerLabel": "Anthropic (Claude)",
+  "ownProvider": false
+}

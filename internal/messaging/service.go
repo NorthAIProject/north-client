@@ -340,7 +340,7 @@ func (s *Service) coachTurn(ctx context.Context, user users.User, in InboundMess
 	if err != nil {
 		return OutboundMessage{}, err
 	}
-	if waiting {
+	if waiting && !correctsMeal(pending, in.Text) {
 		return s.answerPending(ctx, user, conversation, pending, in.Text)
 	}
 
@@ -575,6 +575,41 @@ func (s *Service) ResolveTagged(ctx context.Context, userID uuid.UUID, kind, ded
 	return s.links.DeleteOutboundRef(ctx, userID, s.transport.Platform(), kind, dedupeKey)
 }
 
+// The longest plain answers to a proposed plate: "yes, add it to today" and "no
+// thank you". A refusal is held shorter because "no" also turns up inside a
+// correction: "there was no oil".
+const (
+	maxApprovalWords = 5
+	maxRefusalWords  = 3
+)
+
+// correctsMeal reports whether a message says something about a proposed plate
+// rather than answering it: "the rice was 200 g", or another photo. It goes to
+// the coach as a new turn, which withdraws the old plate and shows another.
+//
+// An amount or a "but" is a correction whatever else is said, since taking
+// "yes, but 200 g" as a yes would log the wrong plate.
+func correctsMeal(pending coach.PendingCall, text string) bool {
+	if !coach.ProposesMeal(pending.Calls) {
+		return false
+	}
+	approve, understood := parseAnswer(text)
+	if !understood || strings.ContainsAny(text, "0123456789") {
+		return true
+	}
+	words := strings.Fields(strings.ToLower(text))
+	for _, w := range words {
+		switch strings.Trim(w, ".,!") {
+		case "but", "except", "mas", "pero":
+			return true
+		}
+	}
+	if approve {
+		return len(words) > maxApprovalWords
+	}
+	return len(words) > maxRefusalWords
+}
+
 // answerPending interprets the message as yes or no to a waiting write.
 func (s *Service) answerPending(ctx context.Context, user users.User, conversation conversations.Conversation, pending coach.PendingCall, text string) (OutboundMessage, error) {
 	approve, understood := parseAnswer(text)
@@ -746,7 +781,7 @@ func confirmationMessage(ctx context.Context, pending coach.PendingCall, prefix 
 	for _, call := range pending.Calls {
 		b.WriteString("\n• ")
 		// Argument lines sit under the bullet rather than at the margin.
-		b.WriteString(strings.ReplaceAll(coach.DescribeCall(call), "\n", "\n   "))
+		b.WriteString(strings.ReplaceAll(coach.Describe(ctx, call), "\n", "\n   "))
 	}
 
 	return OutboundMessage{

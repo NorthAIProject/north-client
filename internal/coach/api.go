@@ -16,6 +16,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/auth"
 	"github.com/NorthAIProject/north-client/internal/conversations"
+	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
 	"github.com/NorthAIProject/north-client/internal/quota"
 	"github.com/NorthAIProject/north-client/internal/shared/echox"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
@@ -167,6 +168,9 @@ type ApprovalCall struct {
 	// Watch is set when the call is create_watch and its arguments parse:
 	// a client shows it as a standing task rather than as a tool call.
 	Watch *WatchProposal `json:"watch,omitempty"`
+	// Meal is set when the call is log_meal_estimate and its arguments parse:
+	// a client shows the plate, with a button that adds it to today.
+	Meal *estimate.View `json:"meal,omitempty"`
 }
 
 // WatchProposal is a standing task the coach proposes to run.
@@ -289,7 +293,7 @@ func (a *API) show(c *echo.Context) error {
 		NextBefore:   page.NextBefore,
 	}
 	if waiting {
-		detail.PendingApproval = projectApproval(pending)
+		detail.PendingApproval = projectApproval(ctx, pending)
 	}
 	detail.AwaitingResume, err = a.svc.AwaitingResume(ctx, conversation.ID)
 	if err != nil {
@@ -601,7 +605,7 @@ func (a *API) relay(c *echo.Context, conversationID uuid.UUID, stream <-chan ai.
 			writeEvent(w, rc, EventExercises, ExercisesEvent{Slugs: slugs})
 		}
 		if pending, waiting, err := a.svc.PendingApproval(ctx, user, conversationID); err == nil && waiting {
-			writeEvent(w, rc, EventApproval, projectApproval(pending))
+			writeEvent(w, rc, EventApproval, projectApproval(ctx, pending))
 		} else if id, ok, err := a.svc.LatestReplyID(ctx, conversationID); err == nil && ok {
 			done.MessageID = &id
 		}
@@ -677,10 +681,16 @@ func projectAttachment(a conversations.Attachment) Attachment {
 	return Attachment{MediaID: a.MediaID, Kind: a.Kind, MIMEType: a.MIMEType, Name: a.Name}
 }
 
-func projectApproval(p PendingCall) *Approval {
+func projectApproval(ctx context.Context, p PendingCall) *Approval {
 	out := &Approval{MessageID: p.MessageID, Calls: make([]ApprovalCall, 0, len(p.Calls))}
 	for _, call := range p.Calls {
-		item := ApprovalCall{Name: call.Name, Summary: DescribeCall(call)}
+		item := ApprovalCall{Name: call.Name, Summary: Describe(ctx, call)}
+		if call.Name == estimate.ToolName {
+			if plate, err := estimate.ParseCall(call.Arguments); err == nil {
+				view := plate.Project()
+				item.Meal = &view
+			}
+		}
 		if call.Name == watches.ToolName {
 			if w, err := watches.ParseProposal(call.Arguments); err == nil {
 				item.Watch = &WatchProposal{

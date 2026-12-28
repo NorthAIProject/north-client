@@ -37,6 +37,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/lighterday"
 	"github.com/NorthAIProject/north-client/internal/mcpauth"
 	"github.com/NorthAIProject/north-client/internal/meals"
+	"github.com/NorthAIProject/north-client/internal/mealscan"
 	"github.com/NorthAIProject/north-client/internal/media"
 	"github.com/NorthAIProject/north-client/internal/medications"
 	"github.com/NorthAIProject/north-client/internal/memories"
@@ -117,6 +118,7 @@ func mountAPI(e *echo.Echo, sessions auth.SessionResolver, limiter *auth.RouteLi
 	apis.planImport.RegisterUploads(uploads)
 	apis.lifts.RegisterUploads(uploads)
 	apis.progress.RegisterUploads(uploads)
+	apis.mealScan.RegisterUploads(uploads)
 
 	// /api/v1 belongs to the API. A path nothing here routes is a JSON 404,
 	// never a fall through to the browser app and its HTML.
@@ -234,6 +236,7 @@ type apiSet struct {
 	care         *care.API
 	mind         *mind.API
 	nutrition    *meals.API
+	mealScan     *mealscan.API
 	planImport   *planimport.API
 	decisions    *decisions.API
 	nudges       *nudges.API

@@ -1,6 +1,7 @@
 package coach
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/conversations"
+	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
 	"github.com/NorthAIProject/north-client/internal/shared/apitest"
 )
 
@@ -36,11 +38,37 @@ func TestConversationDetailShape(t *testing.T) {
 	apitest.AssertGolden(t, "conversation.golden.json", ConversationDetail{
 		Conversation: ConversationSummary{ID: contractConversation, Title: "Push-up form", Kind: conversations.KindChat, UpdatedAt: contractAt},
 		Messages:     projectMessages(history),
-		PendingApproval: projectApproval(PendingCall{
+		PendingApproval: projectApproval(t.Context(), PendingCall{
 			MessageID: uuid.MustParse("99999999-9999-9999-9999-999999999999"),
 			Calls:     []ai.ToolCall{{Name: "log_check_in"}},
 		}),
 	})
+}
+
+// A plate waiting for a yes: the card's numbers, and the words for a client that
+// has no card.
+func TestMealApprovalShape(t *testing.T) {
+	t.Parallel()
+
+	apitest.AssertGolden(t, "meal_approval.golden.json", projectApproval(t.Context(), PendingCall{
+		MessageID: uuid.MustParse("99999999-9999-9999-9999-999999999999"),
+		Calls:     []ai.ToolCall{{Name: estimate.ToolName, Arguments: json.RawMessage(plateArgs)}},
+	}))
+}
+
+const plateArgs = `{"name":"Salmon bowl","confidence":"medium","notes":"Oil is a guess.","items":[` +
+	`{"name":"Salmon","grams":140,"protein_g":29,"carb_g":0,"fat_g":19,"alcohol_g":0},` +
+	`{"name":"Rice, cooked","grams":180,"protein_g":5,"carb_g":51,"fat_g":0.5,"alcohol_g":0}]}`
+
+// Arguments that are no plate still have to be readable: the card falls back to
+// the words every other call gets.
+func TestABrokenMealCallHasNoCard(t *testing.T) {
+	t.Parallel()
+
+	got := projectApproval(t.Context(), PendingCall{Calls: []ai.ToolCall{{Name: estimate.ToolName, Arguments: json.RawMessage(`{"name":"Soup","items":[]}`)}}})
+	if got.Calls[0].Meal != nil || got.Calls[0].Summary == "" {
+		t.Errorf("call = %+v", got.Calls[0])
+	}
 }
 
 func TestConversationListShape(t *testing.T) {

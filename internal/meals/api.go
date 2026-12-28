@@ -12,6 +12,7 @@ import (
 
 	"github.com/NorthAIProject/north-client/internal/auth"
 	"github.com/NorthAIProject/north-client/internal/meals/meal"
+	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/httpx"
 	"github.com/NorthAIProject/north-client/internal/shared/i18n"
@@ -73,6 +74,7 @@ func (a *API) Register(g *echo.Group) {
 	g.GET("/nutrition/log/meal-options", a.logMealOptions)
 	g.POST("/nutrition/log/ingredients", a.logIngredient)
 	g.POST("/nutrition/log/meals", a.logMeal)
+	g.POST("/nutrition/log/estimates", a.logEstimate)
 	g.DELETE("/nutrition/log/:entryID", a.deleteLogEntry)
 }
 
@@ -708,6 +710,33 @@ func (a *API) logMeal(c *echo.Context) error {
 	}
 	user := auth.MustUser(ctx)
 	if _, err := a.foodLog.LogMeal(ctx, user.ID, LogMealInput{MealID: req.MealID, LogDate: time.Now().In(user.Location())}); err != nil {
+		return httpx.Fail(localize(ctx, err), i18n.T(ctx, "nutrition.api.meal.log"))
+	}
+	return a.writeLog(c, http.StatusCreated)
+}
+
+// LogEstimateRequest adds a scanned plate to today's log.
+type LogEstimateRequest struct {
+	// ID is made up by the client and kept across retries of one Add.
+	ID    uuid.UUID           `json:"id"`
+	Name  string              `json:"name"`
+	Items []estimate.ItemView `json:"items"`
+}
+
+func (a *API) logEstimate(c *echo.Context) error {
+	ctx := c.Request().Context()
+	var req LogEstimateRequest
+	if err := readJSON(c, &req); err != nil {
+		return err
+	}
+	plate := estimate.Estimate{Name: req.Name, Items: make([]estimate.Item, 0, len(req.Items))}
+	for _, item := range req.Items {
+		plate.Items = append(plate.Items, item.Item())
+	}
+	user := auth.MustUser(ctx)
+	if err := a.foodLog.LogEstimate(ctx, user.ID, LogEstimateInput{
+		ID: req.ID, Estimate: plate, LogDate: time.Now().In(user.Location()),
+	}); err != nil {
 		return httpx.Fail(localize(ctx, err), i18n.T(ctx, "nutrition.api.meal.log"))
 	}
 	return a.writeLog(c, http.StatusCreated)

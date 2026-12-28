@@ -201,7 +201,19 @@ var englishNutrition = map[string]string{
 	"nutrition.api.log":               "That could not be logged.",
 	"nutrition.api.entry.delete":      "The entry could not be deleted.",
 	"nutrition.api.log.load":          "The food log could not be loaded.",
-	"nutrition.api.body":              "The request body could not be read.",
+
+	// A plate read off a photo. 1 is the dish, then kcal, protein, carbs, fat.
+	"meal.estimate.proposed":    "Add %[1]s to today: about %[2]d kcal, %[3]d g protein, %[4]d g carbs, %[5]d g fat",
+	"meal.estimate.added":       "Added to today: %[1]s, about %[2]d kcal (%[3]d g protein, %[4]d g carbs, %[5]d g fat).",
+	"meal.estimate.declined":    "Not added. %[1]s is about %[2]d kcal (%[3]d g protein, %[4]d g carbs, %[5]d g fat).",
+	"nutrition.api.scan.photo":  "Add a photo of the meal.",
+	"nutrition.api.scan.type":   "Meal scans need a JPEG, PNG or WebP photo.",
+	"nutrition.api.scan.size":   "That photo is too large to scan. Try a smaller one.",
+	"nutrition.api.scan.read":   "The photo could not be read.",
+	"nutrition.api.scan.failed": "The photo couldn't be read right now. Try again, or log the food by hand.",
+	"nutrition.api.scan.off":    "Meal scans aren't available right now. Log the food by hand.",
+
+	"nutrition.api.body": "The request body could not be read.",
 	// Field errors. The English must match what internal/meals writes,
 	// which its fieldmsg table test checks.
 	"nutrition.err.ingredient.name":   "Give the ingredient a name.",

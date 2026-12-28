@@ -194,7 +194,7 @@ func TestAnUnknownScopeIsTreatedAsReadOnly(t *testing.T) {
 // set_alert — do not register. See internal/agent/capabilities.go.
 func TestTheToolCountIsWhatWeThinkItIs(t *testing.T) {
 	const (
-		wantFull     = 48
+		wantFull     = 49
 		wantReadOnly = 15
 	)
 
@@ -264,7 +264,9 @@ func TestEveryToolDeclaresWhetherItWrites(t *testing.T) {
 		"complete_habit": true,
 		"record_weight":  true,
 		"log_food":       true,
-		"log_activity":   true,
+		// A photographed plate, as one entry.
+		"log_meal_estimate": true,
+		"log_activity":      true,
 	}
 
 	for _, tool := range describeTools(t, "") {

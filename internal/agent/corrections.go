@@ -104,7 +104,7 @@ func undoSources(s Services) map[string]undoSource {
 
 	if s.FoodLog != nil {
 		sources["food"] = func(ctx context.Context, user users.User) ([]loggedEntry, error) {
-			entries, err := s.FoodLog.Day(ctx, user.ID, time.Now())
+			entries, err := s.FoodLog.Day(ctx, user.ID, time.Now().In(user.Location()))
 			if err != nil {
 				return nil, err
 			}

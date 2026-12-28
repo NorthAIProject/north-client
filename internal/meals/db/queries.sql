@@ -249,6 +249,12 @@ INSERT INTO food_logs (user_id, log_date, meal_id, ingredient_id, quantity_grams
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
+-- name: InsertFoodLogWithID :execrows
+-- The client names the row, so a tap sent twice is one entry.
+INSERT INTO food_logs (id, user_id, log_date, label, calories, protein_g, fat_g, carbs_g)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (id) DO NOTHING;
+
 -- name: DeleteFoodLog :exec
 DELETE FROM food_logs WHERE id = $1 AND user_id = $2;
 

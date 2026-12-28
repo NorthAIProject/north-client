@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/NorthAIProject/north-client/internal/ai"
+	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
 	"github.com/NorthAIProject/north-client/internal/shared/i18n"
 )
 
@@ -70,6 +71,8 @@ var toolStatusKeys = map[string]string{
 	"log_activity":   "chat.tool.log",
 	"record_weight":  "chat.tool.log",
 	"log_food":       "chat.tool.log",
+
+	estimate.ToolName: "chat.tool.nutrition",
 
 	"log_caffeine":          "chat.tool.log",
 	"log_supplement":        "chat.tool.log",

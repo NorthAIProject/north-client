@@ -808,6 +808,84 @@
     "readOnly": false
   },
   {
+    "name": "log_meal_estimate",
+    "description": "Add a plate of food or drink from a photo to this person's food log for today, as one entry with its calories and macros. Estimate each food's weight as served and its nutrients in that portion; calories are worked out from them. Unless they are shown the entry to approve before it is saved, call it only once they have said to log it. Not for food they only describe in words, which is log_food, and not for a menu, a recipe or a photo with no food in it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "the plate in the photo",
+      "properties": {
+        "confidence": {
+          "description": "how well the portions can be judged",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string"
+        },
+        "items": {
+          "description": "every food on the plate, cooking oil, butter, dressing and sauce included as items of their own",
+          "items": {
+            "additionalProperties": false,
+            "description": "one food as served",
+            "properties": {
+              "alcohol_g": {
+                "description": "pure alcohol in this portion, in grams; 0 for food",
+                "type": "number"
+              },
+              "carb_g": {
+                "description": "carbohydrate in this portion, in grams",
+                "type": "number"
+              },
+              "fat_g": {
+                "description": "fat in this portion, in grams",
+                "type": "number"
+              },
+              "grams": {
+                "description": "weight of this portion as served, in grams",
+                "type": "number"
+              },
+              "name": {
+                "description": "the food, in the person's language, saying whether it is cooked where that matters",
+                "type": "string"
+              },
+              "protein_g": {
+                "description": "protein in this portion, in grams",
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "grams",
+              "protein_g",
+              "carb_g",
+              "fat_g",
+              "alcohol_g"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "the dish as a person would call it, in their language, such as 'Grilled salmon bowl'",
+          "type": "string"
+        },
+        "notes": {
+          "description": "one short neutral line on what was hard to judge, in the person's language; empty when nothing was",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "items",
+        "confidence",
+        "notes"
+      ],
+      "type": "object"
+    },
+    "readOnly": false
+  },
+  {
     "name": "log_medication_dose",
     "description": "Record that the person took or skipped a dose of a tracked medication today. Without a time, it answers the scheduled time nearest now that is still open; logging a time again replaces its answer. Record only what the person states; never suggest, change, or advise on doses.",
     "inputSchema": {

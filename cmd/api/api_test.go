@@ -29,6 +29,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/insights"
 	"github.com/NorthAIProject/north-client/internal/mcpauth"
 	"github.com/NorthAIProject/north-client/internal/meals"
+	"github.com/NorthAIProject/north-client/internal/mealscan"
 	"github.com/NorthAIProject/north-client/internal/media"
 	"github.com/NorthAIProject/north-client/internal/memories"
 	"github.com/NorthAIProject/north-client/internal/mind"
@@ -86,6 +87,7 @@ func apiRouter(t *testing.T) *echo.Echo {
 		care:         care.NewAPI(care.Options{}),
 		mind:         mind.NewAPI(nil),
 		nutrition:    meals.NewAPI(meals.HandlerOptions{}),
+		mealScan:     mealscan.NewAPI(nil, nil),
 		planImport:   planimport.NewAPI(nil, nil),
 		progress:     progresschecks.NewAPI(nil, nil, nil),
 		decisions:    decisions.NewAPI(nil),

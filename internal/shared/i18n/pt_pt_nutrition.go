@@ -187,6 +187,18 @@ var portugueseEuropeanNutrition = map[string]string{
 	"nutrition.api.log":               "Não foi possível registar.",
 	"nutrition.api.entry.delete":      "Não foi possível eliminar o registo.",
 	"nutrition.api.log.load":          "Não foi possível carregar o registo alimentar.",
+
+	// A plate read off a photo. 1 is the dish, then kcal, protein, carbs, fat.
+	"meal.estimate.proposed":    "Adicionar %[1]s a hoje: cerca de %[2]d kcal, %[3]d g de proteína, %[4]d g de hidratos, %[5]d g de gordura",
+	"meal.estimate.added":       "Adicionado a hoje: %[1]s, cerca de %[2]d kcal (%[3]d g de proteína, %[4]d g de hidratos, %[5]d g de gordura).",
+	"meal.estimate.declined":    "Não foi adicionado. %[1]s tem cerca de %[2]d kcal (%[3]d g de proteína, %[4]d g de hidratos, %[5]d g de gordura).",
+	"nutrition.api.scan.photo":  "Adicione uma fotografia da refeição.",
+	"nutrition.api.scan.type":   "Para analisar uma refeição é precisa uma fotografia JPEG, PNG ou WebP.",
+	"nutrition.api.scan.size":   "Essa fotografia é demasiado grande para analisar. Experimente uma mais pequena.",
+	"nutrition.api.scan.read":   "Não foi possível ler a fotografia.",
+	"nutrition.api.scan.failed": "Não foi possível analisar a fotografia neste momento. Tente novamente ou registe os alimentos à mão.",
+	"nutrition.api.scan.off":    "A análise de refeições não está disponível neste momento. Registe os alimentos à mão.",
+
 	"nutrition.api.body":              "Não foi possível ler o corpo do pedido.",
 	"nutrition.err.ingredient.name":   "Dá um nome ao ingrediente.",
 	"nutrition.err.name.long":         "O nome tem de ter menos de 200 caracteres.",

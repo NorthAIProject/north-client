@@ -52,6 +52,7 @@ type Repository interface {
 	AddUserDiet(ctx context.Context, userID, dietID uuid.UUID) error
 	RemoveUserDiet(ctx context.Context, userID, dietID uuid.UUID) error
 	InsertFoodLog(ctx context.Context, userID uuid.UUID, logDate time.Time, mealID, ingredientID *uuid.UUID, quantityGrams *float64, label string, macros Macros) (FoodLogEntry, error)
+	InsertFoodLogOnce(ctx context.Context, id, userID uuid.UUID, logDate time.Time, label string, macros Macros) (inserted bool, err error)
 	DeleteFoodLog(ctx context.Context, id, userID uuid.UUID) error
 	FoodLogsByDate(ctx context.Context, userID uuid.UUID, date time.Time) ([]FoodLogEntry, error)
 	FoodLogsByRange(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]FoodLogEntry, error)

@@ -2,12 +2,14 @@ package meals
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/FACorreiaa/go-utils/pkg/util"
 	"github.com/google/uuid"
 
 	"github.com/NorthAIProject/north-client/internal/awards/award"
+	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 )
 
@@ -96,6 +98,38 @@ func (s *FoodLogService) LogIngredient(ctx context.Context, userID uuid.UUID, in
 	}
 	s.logged(ctx, userID)
 	return entry, nil
+}
+
+// LogEstimateInput is a plate read off a photo that the person chose to add.
+type LogEstimateInput struct {
+	// ID names the entry, so adding the same plate twice logs it once.
+	ID       uuid.UUID
+	Estimate estimate.Estimate
+	LogDate  time.Time
+}
+
+// LogEstimate records a photographed plate as one entry with its estimated
+// totals. It has no meal or ingredient behind it: a cooked dish is rarely in
+// the catalog, and one entry per plate is one thing to undo.
+func (s *FoodLogService) LogEstimate(ctx context.Context, userID uuid.UUID, in LogEstimateInput) error {
+	if in.LogDate.IsZero() {
+		in.LogDate = time.Now()
+	}
+	if in.ID == uuid.Nil {
+		return apperr.Wrap(apperr.ErrValidation, "the entry needs an id")
+	}
+	if err := in.Estimate.Validate(); err != nil {
+		return err
+	}
+
+	inserted, err := s.repo.InsertFoodLogOnce(ctx, in.ID, userID, in.LogDate, strings.TrimSpace(in.Estimate.Name), in.Estimate.Total())
+	if err != nil {
+		return err
+	}
+	if inserted {
+		s.logged(ctx, userID)
+	}
+	return nil
 }
 
 // logged tells the sync hook. The meal is saved either way; the hook logs its
