@@ -20,6 +20,26 @@ SET read_at = now()
 WHERE id = $1 AND user_id = $2 AND dismissed_at IS NULL
 RETURNING *;
 
+-- name: OpenNudge :one
+-- Follows a nudge. Unlike MarkNudgeRead it finds one already dismissed: the
+-- banner stays on the lock screen after the bell's row was closed, and
+-- tapping it still has to lead somewhere and be counted.
+UPDATE user_nudges
+SET read_at = COALESCE(read_at, now())
+WHERE id = $1 AND user_id = $2
+RETURNING *;
+
+-- name: DismissNudgesBefore :exec
+-- Closes the open nudges of these kinds raised for an earlier local day. Only
+-- for kinds whose dedupe key is the day itself.
+UPDATE user_nudges
+SET dismissed_at = now(),
+    read_at      = COALESCE(read_at, now())
+WHERE user_id = sqlc.arg(user_id)
+  AND kind = ANY(sqlc.arg(kinds)::text[])
+  AND dedupe_key < sqlc.arg(day)::text
+  AND dismissed_at IS NULL;
+
 -- name: DismissNudge :one
 UPDATE user_nudges
 SET dismissed_at = now(),

@@ -23,10 +23,6 @@ import (
 const (
 	listDefault = 20
 
-	// Quiet for two full local days: a check-in on day D is first eligible
-	// on D+3. After that first note the schedule in missedCheckInDue applies.
-	missedCheckInDays = 2
-
 	// Inclusive window of local days from today. Due today through today+7.
 	goalDeadlineWindow = 7
 
@@ -42,26 +38,12 @@ const (
 	// at night (docs/advanced-gamification.md); after nine, a gentler ask or
 	// nothing.
 	streakAtRiskEnd = 21
-
-	// The daily reminder is learned from when the person actually checks in:
-	// the median time of day of up to usualTimeSamples recent check-ins that
-	// were saved on their own day, needing usualTimeMin of them.
-	usualTimeSamples = 28
-	usualTimeMin     = 5
-	// usualTimeDelay is how long after the usual time it asks: late enough
-	// that a person running a little behind has not been nagged.
-	usualTimeDelay = 30 * time.Minute
-	// usualTimeWindow is how long the ask may still go out after that. The
-	// sweep is hourly, so it lands 30 to 90 minutes after the usual time.
-	usualTimeWindow = 2 * time.Hour
-	// usualTimeMaxGap is the longest silence, in local days since the last
-	// check-in, it reminds through. Past it the missed-check-in note speaks.
-	usualTimeMaxGap = 2
 )
 
-// checkInAsks are the nudges that ask for today's check-in. They share one
-// slot a day: whichever goes first, the others stand down.
-var checkInAsks = []string{KindUsualTime, KindStreakAtRisk, KindCrewCheckIn, KindEveningReflection}
+// eveningAsks are the evening's nudges that ask for today's check-in. They
+// share one slot: whichever goes first, the others stand down. The morning's
+// KindDailyCheckIn is not one of them, or it would silence every evening.
+var eveningAsks = []string{KindStreakAtRisk, KindCrewCheckIn, KindEveningReflection}
 
 type accounts interface {
 	ByID(ctx context.Context, id uuid.UUID) (users.User, error)
@@ -75,9 +57,6 @@ type checkinDays interface {
 	StreakAt(ctx context.Context, user users.User, now time.Time) (int, error)
 	// RunAt is the run behind the streak, with the rest days held.
 	RunAt(ctx context.Context, user users.User, now time.Time) (checkin.Run, error)
-	// List is the most recent check-ins, newest first, for when they were
-	// saved.
-	List(ctx context.Context, userID uuid.UUID, limit int) ([]checkin.CheckIn, error)
 }
 
 type activeGoals interface {
@@ -172,9 +151,11 @@ type Repository interface {
 	ListOpen(ctx context.Context, userID uuid.UUID, limit int) ([]Nudge, error)
 	CountUnread(ctx context.Context, userID uuid.UUID) (int, error)
 	MarkRead(ctx context.Context, id, userID uuid.UUID) (Nudge, error)
+	Open(ctx context.Context, id, userID uuid.UUID) (Nudge, error)
 	Dismiss(ctx context.Context, id, userID uuid.UUID) (Nudge, error)
 	ResolveForDay(ctx context.Context, userID uuid.UUID, kind, day string) ([]Nudge, error)
 	CountForDay(ctx context.Context, userID uuid.UUID, kinds []string, day string) (int, error)
+	DismissBefore(ctx context.Context, userID uuid.UUID, kinds []string, day string) error
 }
 
 // crewSource names the crewmates who checked in today. crews.Service
@@ -371,10 +352,10 @@ func OpenPath(id uuid.UUID, channel string) string {
 }
 
 // Open marks a nudge read and records the channel that brought the person to
-// it. It is MarkRead with attribution; the bell's own read button uses it too,
-// so every open is counted on the same footing.
+// it. Unlike MarkRead it also works on a nudge already dismissed: its banner
+// outlives the row in the bell, and a tap on it is an open all the same.
 func (s *Service) Open(ctx context.Context, id, userID uuid.UUID, channel string) (Nudge, error) {
-	n, err := s.repo.MarkRead(ctx, id, userID)
+	n, err := s.repo.Open(ctx, id, userID)
 	if err != nil {
 		return Nudge{}, err
 	}
@@ -555,7 +536,7 @@ func (s *Service) Evaluate(ctx context.Context, user users.User) (int, error) {
 	}
 	created += n
 
-	n, err = s.evalWorkoutToday(ctx, user, today)
+	n, err = s.evalWorkoutToday(ctx, user, today, now)
 	if err != nil {
 		return created, err
 	}
@@ -584,29 +565,18 @@ func (s *Service) Evaluate(ctx context.Context, user users.User) (int, error) {
 		return created, nil
 	}
 
-	// The daily reminder goes first: of the asks for today's check-in, which
-	// share one slot a day, it is the gentle one.
-	if prefs.AllowsNudge(KindUsualTime) {
-		n, err := s.evalUsualTime(ctx, user, today, now)
+	// The morning's ask for the check-in, then the evening before a streak
+	// breaks. The two share a switch on the settings page.
+	if prefs.AllowsNudge(KindDailyCheckIn) {
+		n, err := s.evalDailyCheckIn(ctx, user, today, now)
+		created += n
 		if err != nil {
 			return created, err
 		}
-		created += n
 	}
 
-	// The evening before a streak breaks, then the days after it did. The
-	// two share a switch on the settings page, so the same permission gates
-	// both.
 	if prefs.AllowsNudge(KindStreakAtRisk) {
 		n, err := s.evalStreakAtRisk(ctx, user, today, now)
-		if err != nil {
-			return created, err
-		}
-		created += n
-	}
-
-	if prefs.AllowsNudge(KindMissedCheckIn) {
-		n, err := s.evalMissedCheckIn(ctx, user, today)
 		if err != nil {
 			return created, err
 		}
@@ -688,7 +658,7 @@ func (s *Service) evalEveningReflection(ctx context.Context, user users.User, pr
 		}
 		checkedIn = ok && daysBetween(last, today) == 0
 		if !checkedIn {
-			asked, askErr := s.askedForCheckInToday(ctx, user, today)
+			asked, askErr := s.askedThisEvening(ctx, user, today)
 			if askErr != nil || asked {
 				return 0, askErr
 			}
@@ -828,11 +798,8 @@ func (s *Service) evalStreakAtRisk(ctx context.Context, user users.User, today, 
 	if streak < streakAtRiskMin || run.RestsHeld > 0 {
 		return 0, nil
 	}
-	if asked, askErr := s.askedForCheckInToday(ctx, user, today); askErr != nil || asked {
+	if asked, askErr := s.askedThisEvening(ctx, user, today); askErr != nil || asked {
 		return 0, askErr
-	}
-	if pending, dueErr := s.usualAskStillDue(ctx, user, today, now); dueErr != nil || pending {
-		return 0, dueErr
 	}
 
 	_, inserted, err := s.Raise(ctx, user, Draft{
@@ -849,72 +816,6 @@ func (s *Service) evalStreakAtRisk(ctx context.Context, user users.User, today, 
 		return 1, nil
 	}
 	return 0, nil
-}
-
-func (s *Service) evalMissedCheckIn(ctx context.Context, user users.User, today time.Time) (int, error) {
-	if s.checkins == nil {
-		return 0, nil
-	}
-
-	last, ok, err := s.checkins.LatestLocalDate(ctx, user.ID)
-	if err != nil {
-		return 0, err
-	}
-
-	// Nobody who has never checked in has a last one to count from, so the
-	// day they joined stands in: the schedule below then runs from there.
-	var body string
-	var quiet int
-	if ok {
-		quiet = daysBetween(last, today)
-		body = text(user, "nudges.missed.body.days", quiet)
-	} else {
-		quiet = daysBetween(onboardedLocal(user, today), today)
-		body = text(user, "nudges.missed.body.never")
-	}
-	if !missedCheckInDue(quiet) {
-		return 0, nil
-	}
-
-	_, inserted, err := s.Raise(ctx, user, Draft{
-		Kind:      KindMissedCheckIn,
-		DedupeKey: today.Format("2006-01-02"),
-		Title:     text(user, "nudges.missed.title"),
-		Body:      body,
-		Href:      "/app/check-ins",
-	})
-	if err != nil {
-		return 0, err
-	}
-	if inserted {
-		return 1, nil
-	}
-	return 0, nil
-}
-
-// missedCheckInDue reports whether a silence of this many local days is one
-// to mention: the third day, the seventh, the fourteenth, then every seventh.
-//
-// Not daily. Production sent one person the same note sixteen mornings in a
-// row, the number in it going up by one each time, and by the third morning a
-// note like that is furniture. Absence does not become more true overnight;
-// the days it is worth saying are the ones where the silence has changed
-// shape — a slipped habit, a lost week, a lost fortnight.
-//
-// A day the sweep misses altogether (the worker down all day) skips to the
-// next date rather than catching up. Dedupe is already per local day, so this
-// only decides which days are candidates.
-func missedCheckInDue(quiet int) bool {
-	switch {
-	case quiet <= missedCheckInDays:
-		return false
-	case quiet == missedCheckInDays+1, quiet == 7:
-		return true
-	case quiet >= 14:
-		return (quiet-14)%7 == 0
-	default:
-		return false
-	}
 }
 
 func (s *Service) evalGoalDeadlines(ctx context.Context, user users.User, today time.Time) (int, error) {
@@ -1004,7 +905,7 @@ func (s *Service) evalCrewCheckIn(ctx context.Context, user users.User, today, n
 	}
 	// One ask a day: the streak warning runs first in a sweep, so when it
 	// went out this stands down.
-	if asked, askErr := s.askedForCheckInToday(ctx, user, today); askErr != nil || asked {
+	if asked, askErr := s.askedThisEvening(ctx, user, today); askErr != nil || asked {
 		return 0, askErr
 	}
 	names, err := s.crews.CheckedInCrewmates(ctx, user, now)

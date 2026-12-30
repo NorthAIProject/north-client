@@ -39,9 +39,8 @@ func openKinds(t *testing.T, svc *nudges.Service, user users.User) []string {
 	return kinds
 }
 
-// The missed-check-in rule waits two quiet days and so always arrives after
-// the streak is gone. This one arrives the evening before, which is the only
-// time a warning about loss can do anything.
+// The warning arrives the evening a streak would break, which is the only time
+// a warning about loss can do anything.
 func TestEvaluateWarnsTheEveningAStreakWouldBreak(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
@@ -80,15 +79,15 @@ func TestEvaluateWarnsTheEveningAStreakWouldBreak(t *testing.T) {
 func TestStreakWarningWaitsForTheEvening(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	morning := time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC)
-	user := streakUser(t, pool, "streak-morning@north.test", morning)
+	noon := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
+	user := streakUser(t, pool, "streak-noon@north.test", noon)
 
-	n, err := evalService(pool, morning).Evaluate(ctx, user)
+	n, err := evalService(pool, noon).Evaluate(ctx, user)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("created = %d at 10:00, want 0 (open: %v)", n, openKinds(t, evalService(pool, morning), user))
+		t.Fatalf("created = %d at 12:00, want 0 (open: %v)", n, openKinds(t, evalService(pool, noon), user))
 	}
 }
 

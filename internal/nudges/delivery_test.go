@@ -177,19 +177,50 @@ func TestOpenMarksReadAndAttributesTheChannel(t *testing.T) {
 		t.Fatalf("funnel saw %v", funnel.opened)
 	}
 
-	// Somebody else's nudge, or a dismissed one, is not found.
+	// Somebody else's nudge is not found, and the attempt is not counted.
 	other := seedUser(t, pool, "nudge-open-other@north.test")
 	if _, err := svc.Open(ctx, n.ID, other.ID, "push"); !apperr.Is(err, apperr.ErrNotFound) {
 		t.Fatalf("open across accounts: %v, want not found", err)
 	}
-	if _, err := svc.Dismiss(ctx, n.ID, user.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.Open(ctx, n.ID, user.ID, "bell"); !apperr.Is(err, apperr.ErrNotFound) {
-		t.Fatalf("open after dismiss: %v, want not found", err)
-	}
 	if len(funnel.opened) != 1 {
 		t.Fatalf("refused opens were counted: %v", funnel.opened)
+	}
+}
+
+// The banner outlives the bell's row: checking in, or the next morning's ask,
+// closes the note while it is still on the lock screen. Tapping it then is an
+// open like any other, and leads to its page.
+func TestOpenCountsANudgeAlreadyDismissed(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	user := seedUser(t, pool, "open-dismissed@north.test")
+	funnel := &funnelSpy{}
+	svc := newStore(pool).WithFunnel(funnel)
+
+	n, _, err := svc.CreateIfAbsent(ctx, user.ID, nudges.Draft{
+		Kind: nudges.KindDailyCheckIn, DedupeKey: "2026-09-02", Title: "t", Body: "b", Href: "/app/check-ins",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = svc.Dismiss(ctx, n.ID, user.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	opened, err := svc.Open(ctx, n.ID, user.ID, "push")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if opened.Href != "/app/check-ins" || strings.Join(funnel.opened, ",") != "daily_checkin/push" {
+		t.Errorf("href = %q, opened = %v", opened.Href, funnel.opened)
+	}
+	if open, _ := svc.ListOpen(ctx, user.ID, 10); len(open) != 0 {
+		t.Errorf("opening brought the note back to the bell: %#v", open)
+	}
+
+	other := seedUser(t, pool, "open-dismissed-other@north.test")
+	if _, err := svc.Open(ctx, n.ID, other.ID, "push"); !apperr.Is(err, apperr.ErrNotFound) {
+		t.Errorf("somebody else's nudge: err = %v, want not found", err)
 	}
 }
 

@@ -200,8 +200,18 @@ func (s *Service) trainedToday(ctx context.Context, user users.User, today time.
 	return done, true, err
 }
 
-func (s *Service) evalWorkoutToday(ctx context.Context, user users.User, today time.Time) (int, error) {
+// workoutTodayEnd is the local hour today's session is no longer raised. Late
+// enough for a plan started that afternoon, not so late that it cannot be
+// trained.
+const workoutTodayEnd = 21
+
+// evalWorkoutToday says, once, that today has a session in the plan, from the
+// person's morning on.
+func (s *Service) evalWorkoutToday(ctx context.Context, user users.User, today, now time.Time) (int, error) {
 	if s.training == nil {
+		return 0, nil
+	}
+	if hour := now.In(user.Location()).Hour(); hour < morningHour || hour >= workoutTodayEnd {
 		return 0, nil
 	}
 
