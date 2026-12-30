@@ -18,7 +18,7 @@ Do not start any section below until all three are true:
 
 | Number | Read from | Threshold |
 |---|---|---|
-| Streak-at-risk works | `nudge_opened{kind:streak_at_risk}` within the same local day as `nudge_delivered`, vs the same for `missed_checkin` | Evening warning is opened materially more often than the after-the-fact reminder, and the person checks in that day |
+| Streak-at-risk works | `nudge_opened{kind:streak_at_risk}` within the same local day as `nudge_delivered`, vs the same for `daily_checkin` | Evening warning is opened materially more often than the morning reminder, and the person checks in that day |
 | Moments work | week-4 retention of accounts that hit `moment_shown{kind:streak}` at day 3 vs accounts that reached a 3-day streak before moments existed | The cohort with the card retains better |
 | There are people | strangers-count from the demand-hour scoreboard | Above the operating rule's threshold (ten), so an A/B has two arms with somebody in each |
 
@@ -266,14 +266,19 @@ it worked; nothing turns it off but a revert. Built:
   is only as good as what was written. On the 7th, 14th and 30th check-in Go
   finds the clearest pattern and the model only phrases it. No XP or streak
   talk, no guilt, no medical advice, a crisis line. Any failure is no note.
-- **A daily reminder at the usual time** (`usual_time`), gain-framed, on by
-  default under the existing switch, now labelled "Check-in reminders". The
-  asks for a check-in — `usual_time`, `streak_at_risk`, `crew_checkin`, the
-  evening reflection — now share **one slot a day**.
+- **A daily reminder** (`daily_checkin`), gain-framed, on by default under the
+  existing switch, now labelled "Check-in reminders". It goes out at 06:00 in
+  the person's own time zone, or when their quiet hours end, and never after
+  noon, on any day without a check-in, training day or not. Silence slows it
+  down: each of the first seven days, then day 14, then weekly. Since
+  2026-12-30; it took over from the reminder at a learned hour (`usual_time`)
+  and the note after a silence (`missed_checkin`).
+- **One evening ask.** `streak_at_risk`, `crew_checkin` and the evening
+  reflection share **one slot**, separate from the morning's, so nobody is
+  asked for the same check-in more than twice a day.
 - **`streak_at_risk` is held to 18:00–21:00.** It had no upper hour and so
   broke this document's own "no loss-framed copy after 21:00". It is also
-  suppressed while a rest day is held, as designed above, and waits when the
-  usual-time reminder is still due.
+  suppressed while a rest day is held, as designed above.
 - **Two-tap check-ins** from the widget and a notification's buttons record
   sources `widget` and `notification`, so those surfaces can be measured.
 

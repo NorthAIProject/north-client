@@ -229,10 +229,10 @@ func writeCheckIn(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID, day time.T
 	}
 }
 
-func TestEvaluateMissedCheckInAfterTwoQuietDays(t *testing.T) {
+func TestEvaluateAsksForTheCheckIn(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 	user := mustOnboard(t, pool, seedUser(t, pool, "eval-missed@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
 	writeCheckIn(t, pool, user.ID, time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
 
@@ -247,17 +247,17 @@ func TestEvaluateMissedCheckInAfterTwoQuietDays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 1 || list[0].Kind != nudges.KindMissedCheckIn {
+	if len(list) != 1 || list[0].Kind != nudges.KindDailyCheckIn {
 		t.Fatalf("open = %#v", list)
 	}
 }
 
-func TestEvaluateSkipsRecentCheckIn(t *testing.T) {
+func TestEvaluateSkipsTodaysCheckIn(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 	user := mustOnboard(t, pool, seedUser(t, pool, "eval-recent@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
-	writeCheckIn(t, pool, user.ID, time.Date(2026, 8, 14, 0, 0, 0, 0, time.UTC))
+	writeCheckIn(t, pool, user.ID, time.Date(2026, 8, 15, 0, 0, 0, 0, time.UTC))
 
 	n, err := evalService(pool, now).Evaluate(ctx, user)
 	if err != nil {
@@ -271,8 +271,8 @@ func TestEvaluateSkipsRecentCheckIn(t *testing.T) {
 func TestEvaluateSkipsNewAccounts(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
-	user := mustOnboard(t, pool, seedUser(t, pool, "eval-new@north.test"), time.Date(2026, 8, 15, 8, 0, 0, 0, time.UTC))
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
+	user := mustOnboard(t, pool, seedUser(t, pool, "eval-new@north.test"), time.Date(2026, 8, 14, 8, 0, 0, 0, time.UTC))
 
 	n, err := evalService(pool, now).Evaluate(ctx, user)
 	if err != nil {
@@ -283,10 +283,10 @@ func TestEvaluateSkipsNewAccounts(t *testing.T) {
 	}
 }
 
-func TestEvaluateMissedCheckInIsDedupedOnTheSameLocalDay(t *testing.T) {
+func TestEvaluateCheckInAskIsDedupedOnTheSameLocalDay(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 	user := mustOnboard(t, pool, seedUser(t, pool, "eval-dedupe@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
 	writeCheckIn(t, pool, user.ID, time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
 	svc := evalService(pool, now)
@@ -383,48 +383,10 @@ func TestEvaluateIgnoresOpenEndedAndOverdueGoals(t *testing.T) {
 	}
 }
 
-func TestEvaluateUsesTheUsersTimezoneForLocalDay(t *testing.T) {
-	pool := testdb.New(t)
-	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 0, 30, 0, 0, time.UTC)
-	svc := evalService(pool, now)
-
-	utc := mustOnboard(t, pool, seedUser(t, pool, "eval-utc@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
-	writeCheckIn(t, pool, utc.ID, time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
-
-	lisbonUser, err := users.NewService(users.NewRepository(pool)).Register(ctx, users.Registration{
-		Email:        "eval-lisbon@north.test",
-		PasswordHash: "$2a$12$notarealhashbutthatisfineheretestonly",
-		DisplayName:  "Lisbon",
-		Timezone:     "Europe/Lisbon",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	lisbon := mustOnboard(t, pool, lisbonUser, time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
-	writeCheckIn(t, pool, lisbon.ID, time.Date(2026, 8, 13, 0, 0, 0, 0, time.UTC))
-
-	utcN, err := svc.Evaluate(ctx, utc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if utcN != 1 {
-		t.Fatalf("UTC user created = %d, want 1", utcN)
-	}
-
-	lisbonN, err := svc.Evaluate(ctx, lisbon)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if lisbonN != 0 {
-		t.Fatalf("Lisbon user created = %d, want 0 (local day is the 15th, last check-in the 13th)", lisbonN)
-	}
-}
-
 func TestEvaluateDoesNotCreateForNotOnboarded(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 	user := seedUser(t, pool, "eval-raw@north.test")
 
 	n, err := evalService(pool, now).Evaluate(ctx, user)
@@ -436,54 +398,18 @@ func TestEvaluateDoesNotCreateForNotOnboarded(t *testing.T) {
 	}
 }
 
-// Added after production sent one person sixteen consecutive daily
-// "It has been N days since your last check-in" notes. Absence does not get
-// more true each morning; a note that repeats daily is muted, not answered.
-func TestMissedCheckInBacksOffAfterTheFirstNote(t *testing.T) {
-	pool := testdb.New(t)
-	ctx := context.Background()
-	now := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
-	onboarded := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-
-	cases := []struct {
-		quiet int
-		want  int
-	}{
-		{quiet: 2, want: 0},
-		{quiet: 3, want: 1},
-		{quiet: 4, want: 0},
-		{quiet: 6, want: 0},
-		{quiet: 7, want: 1},
-		{quiet: 10, want: 0},
-		{quiet: 14, want: 1},
-		{quiet: 16, want: 0},
-		{quiet: 21, want: 1},
-		{quiet: 28, want: 1},
-	}
-	for _, tc := range cases {
-		email := fmt.Sprintf("eval-backoff-%d@north.test", tc.quiet)
-		user := mustOnboard(t, pool, seedUser(t, pool, email), onboarded)
-		writeCheckIn(t, pool, user.ID, now.AddDate(0, 0, -tc.quiet).Truncate(24*time.Hour))
-
-		n, err := evalService(pool, now).Evaluate(ctx, user)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if n != tc.want {
-			t.Errorf("quiet for %d days: created = %d, want %d", tc.quiet, n, tc.want)
-		}
-	}
-}
-
+// Nobody who has never checked in has a last one to count from, so the days
+// since joining stand in. The first week is the programme's.
 func TestNeverCheckedInFollowsTheSameSchedule(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 31, 6, 0, 0, 0, time.UTC)
 
 	cases := []struct {
 		sinceJoining int
 		want         int
 	}{
+		{sinceJoining: 6, want: 0},
 		{sinceJoining: 7, want: 1},
 		{sinceJoining: 8, want: 0},
 		{sinceJoining: 14, want: 1},

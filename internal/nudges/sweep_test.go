@@ -12,7 +12,7 @@ import (
 func TestSweepEvaluatesOnboardedUsersOnly(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 
 	eligible := mustOnboard(t, pool, seedUser(t, pool, "sweep-yes@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
 	writeCheckIn(t, pool, eligible.ID, time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
@@ -43,7 +43,7 @@ func TestSweepEvaluatesOnboardedUsersOnly(t *testing.T) {
 func TestSweepIsIdempotentWithinTheDedupeWindow(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 
 	user := mustOnboard(t, pool, seedUser(t, pool, "sweep-once@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
 	writeCheckIn(t, pool, user.ID, time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))

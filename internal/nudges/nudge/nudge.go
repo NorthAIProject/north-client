@@ -31,8 +31,12 @@ const (
 	// KindCrewCheckIn is the evening note that crewmates have checked in
 	// and you have not.
 	KindCrewCheckIn = "crew_checkin"
-	// KindUsualTime is the daily reminder, sent a little after the time the
-	// person usually checks in, on a day they have not yet.
+	// KindDailyCheckIn is the morning's ask for the check-in, on a day there
+	// is none yet.
+	KindDailyCheckIn = "daily_checkin"
+	// KindUsualTime was the daily reminder at a time learned from the person's
+	// habit. No longer raised, like KindMissedCheckIn: KindDailyCheckIn took
+	// over from both. Kept for the rows already stored.
 	KindUsualTime = "usual_time"
 
 	// KindWeekReview asks on Sunday evening for the weekly review: how the

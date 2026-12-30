@@ -13,11 +13,11 @@ import (
 func TestEvaluateWritesInTheRecipientsLanguage(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 
 	cases := map[string]struct{ title, body string }{
-		"es":    {"Tómate un momento para ti", "Han pasado 3 días desde tu último registro."},
-		"pt-PT": {"Tira um momento para ti", "Passaram 3 dias desde o teu último registo."},
+		"es":    {"Hora de tu registro", "¿Cómo estás esta mañana? Ánimo y luego energía."},
+		"pt-PT": {"Hora do teu registo", "Como estás esta manhã? Humor e depois energia."},
 	}
 	for locale, want := range cases {
 		user := seedUser(t, pool, "eval-locale-"+locale+"@north.test")

@@ -77,6 +77,9 @@ func TestAllowsNudge(t *testing.T) {
 	if (notifications.Prefs{}).AllowsNudge("streak_at_risk") {
 		t.Error("streak_at_risk should be silenced with the missed check-in switch")
 	}
+	if !p.AllowsNudge("daily_checkin") || (notifications.Prefs{}).AllowsNudge("daily_checkin") {
+		t.Error("daily_checkin should follow the check-in reminders switch")
+	}
 	if p.AllowsNudge("goal_deadline") {
 		t.Error("goal_deadline should be refused")
 	}

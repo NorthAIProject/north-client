@@ -48,14 +48,13 @@ func (c *Coordinator) OnWorkoutCompleted(ctx context.Context, userID uuid.UUID, 
 	})
 }
 
-// OnCheckInSaved resolves the missed check-in, streak warning and daily
-// reminder nudges.
+// OnCheckInSaved resolves the morning's ask for the check-in and the streak
+// warning.
 func (c *Coordinator) OnCheckInSaved(ctx context.Context, userID uuid.UUID) error {
 	checkedIn := func(_, _ string) string { return "✅ Checked in today" }
 	return errors.Join(
-		c.resolve(ctx, userID, nudges.KindMissedCheckIn, checkedIn),
+		c.resolve(ctx, userID, nudges.KindDailyCheckIn, checkedIn),
 		c.resolve(ctx, userID, nudges.KindStreakAtRisk, checkedIn),
-		c.resolve(ctx, userID, nudges.KindUsualTime, checkedIn),
 	)
 }
 

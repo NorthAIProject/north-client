@@ -76,6 +76,29 @@ func (q *Queries) DismissNudge(ctx context.Context, arg DismissNudgeParams) (Use
 	return i, err
 }
 
+const dismissNudgesBefore = `-- name: DismissNudgesBefore :exec
+UPDATE user_nudges
+SET dismissed_at = now(),
+    read_at      = COALESCE(read_at, now())
+WHERE user_id = $1
+  AND kind = ANY($2::text[])
+  AND dedupe_key < $3::text
+  AND dismissed_at IS NULL
+`
+
+type DismissNudgesBeforeParams struct {
+	UserID uuid.UUID
+	Kinds  []string
+	Day    string
+}
+
+// Closes the open nudges of these kinds raised for an earlier local day. Only
+// for kinds whose dedupe key is the day itself.
+func (q *Queries) DismissNudgesBefore(ctx context.Context, arg DismissNudgesBeforeParams) error {
+	_, err := q.db.Exec(ctx, dismissNudgesBefore, arg.UserID, arg.Kinds, arg.Day)
+	return err
+}
+
 const insertNudge = `-- name: InsertNudge :one
 INSERT INTO user_nudges (user_id, kind, dedupe_key, title, body, href)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -174,6 +197,39 @@ type MarkNudgeReadParams struct {
 
 func (q *Queries) MarkNudgeRead(ctx context.Context, arg MarkNudgeReadParams) (UserNudge, error) {
 	row := q.db.QueryRow(ctx, markNudgeRead, arg.ID, arg.UserID)
+	var i UserNudge
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.DedupeKey,
+		&i.Title,
+		&i.Body,
+		&i.Href,
+		&i.ReadAt,
+		&i.DismissedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const openNudge = `-- name: OpenNudge :one
+UPDATE user_nudges
+SET read_at = COALESCE(read_at, now())
+WHERE id = $1 AND user_id = $2
+RETURNING id, user_id, kind, dedupe_key, title, body, href, read_at, dismissed_at, created_at
+`
+
+type OpenNudgeParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Follows a nudge. Unlike MarkNudgeRead it finds one already dismissed: the
+// banner stays on the lock screen after the bell's row was closed, and
+// tapping it still has to lead somewhere and be counted.
+func (q *Queries) OpenNudge(ctx context.Context, arg OpenNudgeParams) (UserNudge, error) {
+	row := q.db.QueryRow(ctx, openNudge, arg.ID, arg.UserID)
 	var i UserNudge
 	err := row.Scan(
 		&i.ID,

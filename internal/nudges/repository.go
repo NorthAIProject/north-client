@@ -133,6 +133,27 @@ func (r *PostgresRepository) CountForDay(ctx context.Context, userID uuid.UUID, 
 	return int(n), nil
 }
 
+// Open marks a nudge read and returns it, dismissed or not.
+func (r *PostgresRepository) Open(ctx context.Context, id, userID uuid.UUID) (Nudge, error) {
+	row, err := r.q.OpenNudge(ctx, nudgesdb.OpenNudgeParams{ID: id, UserID: userID})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Nudge{}, apperr.ErrNotFound
+		}
+		return Nudge{}, apperr.Wrap(err, "open nudge")
+	}
+	return fromDB(row), nil
+}
+
+// DismissBefore closes the open nudges of these kinds raised for a local day
+// before the given one.
+func (r *PostgresRepository) DismissBefore(ctx context.Context, userID uuid.UUID, kinds []string, day string) error {
+	if err := r.q.DismissNudgesBefore(ctx, nudgesdb.DismissNudgesBeforeParams{UserID: userID, Kinds: kinds, Day: day}); err != nil {
+		return apperr.Wrap(err, "dismiss earlier nudges")
+	}
+	return nil
+}
+
 func fromDB(row nudgesdb.UserNudge) Nudge {
 	return Nudge{
 		ID:          row.ID,

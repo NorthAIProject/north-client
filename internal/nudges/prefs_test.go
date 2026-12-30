@@ -47,7 +47,7 @@ func seedUserIn(t *testing.T, pool *pgxpool.Pool, email, zone string) users.User
 func TestEvaluateSkipsASwitchedOffKind(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 
 	user := mustOnboard(t, pool, seedUser(t, pool, "prefs-off@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
 	writeCheckIn(t, pool, user.ID, time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
@@ -62,14 +62,14 @@ func TestEvaluateSkipsASwitchedOffKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("created = %d, want 0 — the missed check-in nudge is switched off", n)
+		t.Fatalf("created = %d, want 0 — check-in reminders are switched off", n)
 	}
 }
 
 func TestEvaluateStillNudgesWhenTheKindIsOn(t *testing.T) {
 	pool := testdb.New(t)
 	ctx := context.Background()
-	now := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 8, 15, 6, 0, 0, 0, time.UTC)
 
 	user := mustOnboard(t, pool, seedUser(t, pool, "prefs-on@north.test"), time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC))
 	writeCheckIn(t, pool, user.ID, time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
@@ -142,14 +142,15 @@ func TestQuietHoursFollowTheUsersTimezone(t *testing.T) {
 		QuietEnd:           "07:00",
 	})
 
-	// 12:00 UTC on 15 Aug 2026 is midnight in Auckland — inside the window,
-	// even though the server clock says the middle of the day.
-	noonUTC := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
-	n, err := prefsService(pool, noonUTC).Evaluate(ctx, user)
+	// 18:00 UTC on 14 Aug 2026 is six in the morning in Auckland: the hour the
+	// check-in ask goes out, and inside the window, even though the server
+	// clock says the evening.
+	sixInAuckland := time.Date(2026, 8, 14, 18, 0, 0, 0, time.UTC)
+	n, err := prefsService(pool, sixInAuckland).Evaluate(ctx, user)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("created = %d, want 0 — it is midnight where this person lives", n)
+		t.Fatalf("created = %d, want 0 — it is six in the morning, in quiet hours, where this person lives", n)
 	}
 }
