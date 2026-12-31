@@ -269,8 +269,11 @@ it worked; nothing turns it off but a revert. Built:
 - **A daily reminder** (`daily_checkin`), gain-framed, on by default under the
   existing switch, now labelled "Check-in reminders". It goes out at 06:00 in
   the person's own time zone, or when their quiet hours end, and never after
-  noon, on any day without a check-in, training day or not. Silence slows it
-  down: each of the first seven days, then day 14, then weekly. Since
+  noon, on any day without a check-in, training day or not. On a day the plan
+  leaves free it asks about the rest ("Rest day. How did you recover?")
+  instead of counting the run: with no session to bring them, that is the day
+  people forget the app. Silence slows it down: each of the first seven days,
+  then day 14, then weekly, when it says how long it has been. Since
   2026-12-30; it took over from the reminder at a learned hour (`usual_time`)
   and the note after a silence (`missed_checkin`).
 - **One evening ask.** `streak_at_risk`, `crew_checkin` and the evening

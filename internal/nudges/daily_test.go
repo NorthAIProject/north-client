@@ -2,6 +2,7 @@ package nudges_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -239,6 +240,90 @@ type sessionToday struct{}
 
 func (sessionToday) DueToday(context.Context, users.User, time.Time) (string, string, bool, error) {
 	return "Leg day", "/app/training", true, nil
+}
+
+func (sessionToday) RestToday(context.Context, users.User, time.Time) (bool, error) {
+	return false, nil
+}
+
+// restingToday is a plan that trains on other days; err is what asking about
+// the day returns instead.
+type restingToday struct{ err error }
+
+func (restingToday) DueToday(context.Context, users.User, time.Time) (string, string, bool, error) {
+	return "", "", false, nil
+}
+
+func (r restingToday) RestToday(context.Context, users.User, time.Time) (bool, error) {
+	return r.err == nil, r.err
+}
+
+// noPlan has nothing to train and so nothing to rest from.
+type noPlan struct{}
+
+func (noPlan) DueToday(context.Context, users.User, time.Time) (string, string, bool, error) {
+	return "", "", false, nil
+}
+
+func (noPlan) RestToday(context.Context, users.User, time.Time) (bool, error) {
+	return false, nil
+}
+
+// With no session to bring them, a rest day is when people forget the app, so
+// its ask is about the rest.
+func TestDailyCheckInAsksAboutTheRestDay(t *testing.T) {
+	const (
+		plain = "How are you this morning? Mood, then energy."
+		run   = "Day 4 is waiting. Mood, then energy."
+		rest  = "Rest day. How did you recover? Mood, then energy."
+	)
+	pool := testdb.New(t)
+	ctx := context.Background()
+	cases := []struct {
+		name     string
+		training interface {
+			DueToday(context.Context, users.User, time.Time) (string, string, bool, error)
+			RestToday(context.Context, users.User, time.Time) (bool, error)
+		}
+		quiet int // 0 is a run of three days up to yesterday
+		want  string
+	}{
+		{"rest-run", restingToday{}, 0, rest},
+		{"rest-no-run", restingToday{}, 5, rest},
+		{"rest-long-silence", restingToday{}, 14, "It has been 14 days since your last check-in."},
+		{"training-run", sessionToday{}, 0, run},
+		{"training-no-run", sessionToday{}, 5, plain},
+		{"no-plan-run", noPlan{}, 0, run},
+		{"no-plan-no-run", noPlan{}, 5, plain},
+		{"lookup-fails-run", restingToday{err: errors.New("no answer")}, 0, run},
+		{"lookup-fails-no-run", restingToday{err: errors.New("no answer")}, 5, plain},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			email := "daily-" + tc.name + "@north.test"
+			var user users.User
+			if tc.quiet == 0 {
+				user = streakUser(t, pool, email, thursday)
+			} else {
+				user = dailyUser(t, pool, email, tc.quiet)
+			}
+			svc := evalService(pool, at(thursday, 6, 0)).WithTraining(tc.training)
+			if _, err := svc.Evaluate(ctx, user); err != nil {
+				t.Fatal(err)
+			}
+			list, err := svc.ListOpen(ctx, user.ID, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(list, func(n nudges.Nudge) bool { return n.Kind == nudges.KindDailyCheckIn })
+			if i < 0 {
+				t.Fatalf("no ask went out; open = %#v", list)
+			}
+			if got := list[i]; got.Body != tc.want || got.Title != "Time for your check-in" || got.Href != "/app/check-ins" {
+				t.Errorf("ask = %q %q %q, want body %q", got.Title, got.Body, got.Href, tc.want)
+			}
+		})
+	}
 }
 
 // Loss-framed copy stops at 21:00.

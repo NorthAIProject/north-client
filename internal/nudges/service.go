@@ -108,9 +108,11 @@ type schedules interface {
 	PhotoSchedule(ctx context.Context, userID uuid.UUID) (notifications.Schedule, error)
 }
 
-// trainingSource answers whether today is a plan day.
+// trainingSource answers whether today is a plan day, and whether it is a
+// day off from a plan that trains on others.
 type trainingSource interface {
 	DueToday(ctx context.Context, user users.User, today time.Time) (title, href string, due bool, err error)
+	RestToday(ctx context.Context, user users.User, today time.Time) (bool, error)
 }
 
 // mealSource answers which meal reminders a person set, and whether they

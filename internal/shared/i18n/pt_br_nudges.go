@@ -22,6 +22,7 @@ var portugueseBrazilianNudges = map[string]string{
 	"nudges.daily.title":              "Hora do seu registro",
 	"nudges.daily.body":               "Como você está nesta manhã? Humor e depois energia.",
 	"nudges.daily.body.run":           "O dia %[1]d está esperando por você. Humor e depois energia.",
+	"nudges.daily.body.rest":          "Dia de descanso. Como foi a recuperação? Humor e depois energia.",
 	"nudges.daily.body.days":          "Já se passaram %[1]d dias desde o seu último registro.",
 	"nudges.goal.title":               "“%[1]s” — prazo: %[2]s",
 	"nudges.goal.body.today":          "O prazo é hoje.",

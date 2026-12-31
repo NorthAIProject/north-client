@@ -22,6 +22,7 @@ var spanishNudges = map[string]string{
 	"nudges.daily.title":              "Hora de tu registro",
 	"nudges.daily.body":               "¿Cómo estás esta mañana? Ánimo y luego energía.",
 	"nudges.daily.body.run":           "Te espera el día %[1]d. Ánimo y luego energía.",
+	"nudges.daily.body.rest":          "Día de descanso. ¿Cómo te has recuperado? Ánimo y luego energía.",
 	"nudges.daily.body.days":          "Han pasado %[1]d días desde tu último registro.",
 	"nudges.goal.title":               "“%[1]s” vence el %[2]s",
 	"nudges.goal.body.today":          "Vence hoy.",
