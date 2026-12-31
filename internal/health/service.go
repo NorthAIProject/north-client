@@ -129,7 +129,14 @@ func (s *Service) Summary(ctx context.Context, userID uuid.UUID, now time.Time, 
 	usualSince := since.AddDate(0, 0, -stat.BaselineWindow)
 
 	lines := make([]string, 0, len(headlines))
+	hrv, _, err := HRV(ctx, s.repo, userID, since, now)
+	if err != nil {
+		return nil, err
+	}
 	for _, h := range headlines {
+		if h.metric == MetricHRVSDNN {
+			h.metric = hrv
+		}
 		stats, err := s.repo.Stats(ctx, userID, h.metric, since, now)
 		if err != nil {
 			return nil, err

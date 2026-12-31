@@ -29,6 +29,8 @@ const (
 // space on and what to call them in English. A metric missing from here is
 // still stored and still queryable — it simply is not narrated.
 //
+// HRV is listed once and read in whichever measure the phone sends, see HRV.
+//
 // Kept short on purpose. The coach reads these before interpreting anything
 // else, and twenty ambient numbers would crowd out the conversation they exist
 // to inform.
@@ -45,7 +47,7 @@ type headline struct {
 var headlines = []headline{
 	{metric: "resting_heart_rate", label: "Resting heart rate", agg: mean, decimals: 0},
 	{metric: "heart_rate", label: "Heart rate", agg: mean, decimals: 0},
-	{metric: "hrv_sdnn", label: "HRV", agg: mean, decimals: 0},
+	{metric: MetricHRVSDNN, label: "HRV", agg: mean, decimals: 0},
 	{metric: "vo2max", label: "VO2 max", agg: mean, decimals: 1},
 	{metric: "spo2", label: "Blood oxygen", agg: mean, decimals: 0},
 	{metric: "steps", label: "Steps", agg: perDay, decimals: 0},

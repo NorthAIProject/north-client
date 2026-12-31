@@ -62,7 +62,8 @@ func (a *API) Register(g *echo.Group) {
 
 type SampleReading struct {
 	// Metric is one of the names the coach summarises, e.g. resting_heart_rate,
-	// hrv_sdnn, steps, active_calories, sleep_asleep.
+	// hrv_sdnn (hrv_rmssd from Health Connect), steps, active_calories,
+	// sleep_asleep.
 	Metric string  `json:"metric"`
 	Value  float64 `json:"value"`
 	Unit   string  `json:"unit"`

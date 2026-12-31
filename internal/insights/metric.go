@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/NorthAIProject/north-client/internal/health"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/lifecycle"
 	"github.com/NorthAIProject/north-client/internal/shared/timerange"
@@ -46,8 +47,16 @@ type metric struct {
 	// in the health list and are placed against the person's own usual.
 	Health bool
 
-	load func(ctx context.Context, s *Service, user users.User, rg timerange.Range) ([]point, error)
+	load loader
+
+	// pin is set for a metric that comes in more than one measure. It settles
+	// on one for a whole window, so that windows read with the loader it
+	// returns can be compared. Nil for everything else.
+	pin func(ctx context.Context, s *Service, user users.User, rg timerange.Range) (loader, error)
 }
+
+// loader reads one metric's points in a window.
+type loader func(ctx context.Context, s *Service, user users.User, rg timerange.Range) ([]point, error)
 
 func metrics() []metric {
 	return []metric{
@@ -191,7 +200,7 @@ func metrics() []metric {
 		{
 			Key: "hrv", Decimals: 0, Label: "Heart rate variability", Unit: "ms", Mean: true, Better: 1, Health: true,
 			Href: "/app/insights/body",
-			load: healthMetric("hrv_sdnn", dayMean),
+			load: loadHRV, pin: pinHRV,
 		},
 		{
 			// No Better: breaths per minute at rest are read against the
@@ -289,7 +298,7 @@ const (
 // oldest first, dated at the start of the day. Folding to days keeps every
 // average on this page an average of days, however often a provider syncs.
 // A deployment without health data shows the metric empty.
-func healthMetric(name string, fold dayFold) func(ctx context.Context, s *Service, user users.User, rg timerange.Range) ([]point, error) {
+func healthMetric(name string, fold dayFold) loader {
 	return func(ctx context.Context, s *Service, user users.User, rg timerange.Range) ([]point, error) {
 		if s.health == nil {
 			return nil, nil
@@ -316,6 +325,28 @@ func healthMetric(name string, fold dayFold) func(ctx context.Context, s *Servic
 		sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
 		return out, nil
 	}
+}
+
+// pinHRV reads heart rate variability in the measure the phone sends at the
+// end of rg.
+func pinHRV(ctx context.Context, s *Service, user users.User, rg timerange.Range) (loader, error) {
+	name := health.MetricHRVSDNN
+	if s.health != nil {
+		var err error
+		if name, _, err = health.HRV(ctx, s.health, user.ID, rg.Since, rg.Until); err != nil {
+			return nil, err
+		}
+	}
+	return healthMetric(name, dayMean), nil
+}
+
+// loadHRV reads one window on its own.
+func loadHRV(ctx context.Context, s *Service, user users.User, rg timerange.Range) ([]point, error) {
+	load, err := pinHRV(ctx, s, user, rg)
+	if err != nil {
+		return nil, err
+	}
+	return load(ctx, s, user, rg)
 }
 
 // lookupMetric finds a metric by its URL key.
@@ -355,6 +386,13 @@ func (s *Service) Metric(ctx context.Context, user users.User, rg timerange.Rang
 
 	out := MetricData{Range: rg, Metric: m}
 	prev := rg.Previous()
+	if m.pin != nil {
+		load, err := m.pin(ctx, s, user, timerange.Between(prev.Since, rg.Until))
+		if err != nil {
+			return MetricData{}, err
+		}
+		m.load = load
+	}
 
 	g, gctx := lifecycle.WithContext(ctx)
 	g.Go(func() (err error) {

@@ -18379,7 +18379,7 @@ components:
       properties:
         metric:
           type: string
-          description: e.g. resting_heart_rate, hrv_sdnn, steps, active_calories, sleep_asleep, body_mass
+          description: e.g. resting_heart_rate, hrv_sdnn (Apple Health) or hrv_rmssd (Health Connect), steps, active_calories, sleep_asleep, body_mass
         value:
           type: number
         unit:

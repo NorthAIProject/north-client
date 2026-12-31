@@ -48,7 +48,6 @@ const (
 	metricExerciseMinutes = "exercise_minutes"
 	metricStandHours      = "stand_hours"
 	metricDaylight        = "time_in_daylight"
-	metricHRV             = "hrv_sdnn"
 	metricRestingHR       = "resting_heart_rate"
 	metricDietaryWater    = "dietary_water"
 	metricDietaryEnergy   = "dietary_energy"
@@ -828,12 +827,16 @@ func (s *Service) loadEnergy(ctx context.Context, user users.User, rg timerange.
 	in.ActiveKcal = kcal
 
 	baselineSince := rg.Since.AddDate(0, 0, -baselineDays)
-	if in.HRV, in.HRVBaseline, err = s.todayAndBaseline(ctx, user.ID, metricHRV, baselineSince, rg); err != nil {
+	_, hrv, err := health.HRV(ctx, s.health, user.ID, baselineSince, rg.Until)
+	if err != nil {
 		return err
 	}
-	if in.RestingHR, in.RestingHRBaseline, err = s.todayAndBaseline(ctx, user.ID, metricRestingHR, baselineSince, rg); err != nil {
+	in.HRV, in.HRVBaseline = todayAndBaseline(hrv, rg)
+	restingHR, err := s.health.Between(ctx, user.ID, metricRestingHR, baselineSince, rg.Until)
+	if err != nil {
 		return err
 	}
+	in.RestingHR, in.RestingHRBaseline = todayAndBaseline(restingHR, rg)
 
 	if pct, ok := day.Energy(in); ok {
 		snap.EnergyPercent = &pct
@@ -841,11 +844,8 @@ func (s *Service) loadEnergy(ctx context.Context, user users.User, rg timerange.
 	return nil
 }
 
-func (s *Service) todayAndBaseline(ctx context.Context, userID uuid.UUID, metric string, since time.Time, rg timerange.Range) (*float64, *float64, error) {
-	rows, err := s.health.Between(ctx, userID, metric, since, rg.Until)
-	if err != nil {
-		return nil, nil, err
-	}
+// todayAndBaseline is the mean of a metric's readings today, and of those before.
+func todayAndBaseline(rows []health.Stored, rg timerange.Range) (*float64, *float64) {
 	var today, base []float64
 	for _, r := range rows {
 		if rg.Contains(r.StartedAt) {
@@ -854,7 +854,7 @@ func (s *Service) todayAndBaseline(ctx context.Context, userID uuid.UUID, metric
 			base = append(base, r.Value)
 		}
 	}
-	return mean(today), mean(base), nil
+	return mean(today), mean(base)
 }
 
 // sum totals one metric over a window, reporting whether anything was there.
