@@ -560,6 +560,10 @@ func (s *stubTraining) DueToday(context.Context, users.User, time.Time) (string,
 	return "Upper A", "/app/fitness", true, nil
 }
 
+func (s *stubTraining) RestToday(context.Context, users.User, time.Time) (bool, error) {
+	return false, nil
+}
+
 func (s *stubTraining) CompletedToday(context.Context, users.User, time.Time) (bool, string, error) {
 	return s.done, "Upper A", nil
 }

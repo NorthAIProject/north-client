@@ -27,6 +27,7 @@ var englishNudges = map[string]string{
 	"nudges.daily.title":     "Time for your check-in",
 	"nudges.daily.body":      "How are you this morning? Mood, then energy.",
 	"nudges.daily.body.run":  "Day %[1]d is waiting. Mood, then energy.",
+	"nudges.daily.body.rest": "Rest day. How did you recover? Mood, then energy.",
 	"nudges.daily.body.days": "It has been %[1]d days since your last check-in.",
 	// The goal's title, then the weekday it is due.
 	"nudges.goal.title":         "“%[1]s” is due %[2]s",

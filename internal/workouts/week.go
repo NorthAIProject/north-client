@@ -611,6 +611,16 @@ func (s *Service) DueToday(ctx context.Context, user users.User, today time.Time
 	return title, "/app/training/" + day.PlanID.String(), true, nil
 }
 
+// RestToday reports whether today is a day off in a week that trains. Without
+// a plan, or in a week with no training days, there is nothing to rest from.
+func (s *Service) RestToday(ctx context.Context, user users.User, today time.Time) (bool, error) {
+	progress, err := s.WeekProgress(ctx, user, today)
+	if err != nil || len(progress.Days) == 0 {
+		return false, err
+	}
+	return dayFor(progress.Days, today.In(user.Location()).Weekday().String()).Weekday == "", nil
+}
+
 // CompletedToday reports whether today's training day is already finished,
 // and its focus. Only a session that finishes today's day counts: an evening
 // run on leg day leaves the leg session open.

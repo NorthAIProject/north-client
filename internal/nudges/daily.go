@@ -2,6 +2,7 @@ package nudges
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/NorthAIProject/north-client/internal/users"
@@ -64,10 +65,12 @@ func (s *Service) evalDailyCheckIn(ctx context.Context, user users.User, today, 
 	// line belongs to the evening.
 	body := text(user, "nudges.daily.body")
 	switch {
-	case run.Current > 0:
-		body = text(user, "nudges.daily.body.run", run.Current+1)
 	case ok && quiet >= longSilenceDays:
 		body = text(user, "nudges.daily.body.days", quiet)
+	case s.restsToday(ctx, user, today):
+		body = text(user, "nudges.daily.body.rest")
+	case run.Current > 0:
+		body = text(user, "nudges.daily.body.run", run.Current+1)
 	}
 
 	day := today.Format("2006-01-02")
@@ -83,6 +86,24 @@ func (s *Service) evalDailyCheckIn(ctx context.Context, user users.User, today, 
 	}
 	// One ask in the bell, today's, not a row for every morning ignored.
 	return 1, s.repo.DismissBefore(ctx, user.ID, earlierCheckInAsks, day)
+}
+
+// restsToday reports whether the person's plan gives them today off. That is
+// the day with no session to bring them here, so the ask is about the rest
+// instead. Only the wording hangs on it: if it cannot be told, the usual ask
+// goes out.
+func (s *Service) restsToday(ctx context.Context, user users.User, today time.Time) bool {
+	if s.training == nil {
+		return false
+	}
+	rest, err := s.training.RestToday(ctx, user, today)
+	if err != nil {
+		slog.Default().Warn("nudges: could not tell whether today is a rest day",
+			"error", err,
+			"user_id", user.ID)
+		return false
+	}
+	return rest
 }
 
 // dailyCheckInDue reports whether a silence of this many local days is one to

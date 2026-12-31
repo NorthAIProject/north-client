@@ -227,6 +227,35 @@ func TestADayCanTrainAnotherPlansSession(t *testing.T) {
 	}
 }
 
+// A rest day is a day off from something: it takes a week that trains on
+// other days, as that week was set.
+func TestRestToday(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 5, 9)
+
+	if _, err := f.svc.SetWeek(ctx, f.user, monday, workouts.WeekChange{Weekdays: []string{"Wednesday", "Saturday"}}); err != nil {
+		t.Fatal(err)
+	}
+	for offset, want := range []bool{true, true, false, true, true, false, true} {
+		day := monday.AddDate(0, 0, offset)
+		if rest, err := f.svc.RestToday(ctx, f.user, day); err != nil || rest != want {
+			t.Errorf("%s: rest = %v, %v; want %v", day.Weekday(), rest, err, want)
+		}
+	}
+	// The plan's usual week trains on Monday.
+	if rest, err := f.svc.RestToday(ctx, f.user, monday.AddDate(0, 0, 7)); err != nil || rest {
+		t.Errorf("next Monday: rest = %v, %v; want a training day", rest, err)
+	}
+}
+
+func TestRestTodayNeedsAPlan(t *testing.T) {
+	svc, user := newService(t, &fake.Client{})
+	if rest, err := svc.RestToday(context.Background(), user, lisbon(t, 2026, 10, 5, 9)); err != nil || rest {
+		t.Fatalf("rest = %v, %v; want false without a plan", rest, err)
+	}
+}
+
 func TestTheWeekDrivesTodayAndAdherence(t *testing.T) {
 	f := newWeekFixture(t)
 	ctx := context.Background()

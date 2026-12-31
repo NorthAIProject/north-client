@@ -8,12 +8,29 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/NorthAIProject/north-client/internal/meals/meal"
+	"github.com/NorthAIProject/north-client/internal/notifications"
 	"github.com/NorthAIProject/north-client/internal/shared/apitest"
 	"github.com/NorthAIProject/north-client/internal/shared/theme"
 	"github.com/NorthAIProject/north-client/internal/users"
 )
 
 var contractAt = time.Date(2026, 9, 24, 7, 15, 0, 0, time.UTC)
+
+// The cadence is a closed list in the API, and the iOS app refuses a whole
+// response over a value outside it: an account that never saved its settings
+// got "" here and could not open the page.
+func TestUnsavedNotificationsSendACadenceClientsKnow(t *testing.T) {
+	t.Parallel()
+
+	for name, prefs := range map[string]notifications.Prefs{
+		"never saved":           notifications.Defaults(),
+		"row without a cadence": {},
+	} {
+		if got := projectNotifications(prefs, notifications.Schedule{}).StatsDigestCadence; got != notifications.CadenceOff {
+			t.Errorf("%s: cadence = %q, want %q", name, got, notifications.CadenceOff)
+		}
+	}
+}
 
 func TestSettingsShapes(t *testing.T) {
 	t.Parallel()
