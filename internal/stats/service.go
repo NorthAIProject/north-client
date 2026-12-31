@@ -174,6 +174,18 @@ func (s *Service) Sleep(ctx context.Context, user users.User, rg timerange.Range
 // lifting, not cardio.
 const strength = "strength_training"
 
+// metricHRV is heart rate variability in whichever measure the phone sends.
+const metricHRV = "hrv"
+
+// readings loads one health metric over a window.
+func (s *Service) readings(ctx context.Context, userID uuid.UUID, metric string, rg timerange.Range) ([]health.Stored, error) {
+	if metric == metricHRV {
+		_, rows, err := health.HRV(ctx, s.src.Health, userID, rg.Since, rg.Until)
+		return rows, err
+	}
+	return s.src.Health.Between(ctx, userID, metric, rg.Since, rg.Until)
+}
+
 // CardioStats is cardio plus the heart figures that go with it.
 type CardioStats struct {
 	stat.CardioStats
@@ -194,10 +206,10 @@ func (s *Service) Cardio(ctx context.Context, user users.User, rg timerange.Rang
 	}
 	if s.src.Health != nil {
 		for metric, into := range map[string]*[]stat.DayValue{
-			"resting_heart_rate": &out.RestingHR, "hrv_sdnn": &out.HRV, "vo2max": &out.VO2Max,
+			"resting_heart_rate": &out.RestingHR, metricHRV: &out.HRV, "vo2max": &out.VO2Max,
 		} {
 			g.Go(func() error {
-				rows, err := s.src.Health.Between(gctx, user.ID, metric, rg.Since, rg.Until)
+				rows, err := s.readings(gctx, user.ID, metric, rg)
 				if err != nil {
 					return err
 				}
@@ -290,7 +302,7 @@ func activityName(code string) string {
 	return code
 }
 
-// patternMetrics are the Apple Health figures patterns compare mood and
+// patternMetrics are the phone health figures patterns compare mood and
 // recovery against. Heart figures are a day's average; the rest are totals.
 var patternMetrics = []struct {
 	name string
@@ -300,7 +312,7 @@ var patternMetrics = []struct {
 	{name: "steps", set: func(f *stat.DayFacts, v float64) { f.Steps = &v }},
 	{name: "time_in_daylight", set: func(f *stat.DayFacts, v float64) { f.DaylightMin = &v }},
 	{name: "stand_hours", set: func(f *stat.DayFacts, v float64) { f.StandHours = &v }},
-	{name: "hrv_sdnn", mean: true, set: func(f *stat.DayFacts, v float64) { f.HRV = &v }},
+	{name: metricHRV, mean: true, set: func(f *stat.DayFacts, v float64) { f.HRV = &v }},
 	{name: "resting_heart_rate", mean: true, set: func(f *stat.DayFacts, v float64) { f.RestingHR = &v }},
 	{name: "mindful_minutes", set: func(f *stat.DayFacts, v float64) { f.MindfulMin = &v }},
 }
@@ -493,7 +505,7 @@ func (s *Service) Patterns(ctx context.Context, user users.User, rg timerange.Ra
 	if s.src.Health != nil {
 		for i, m := range patternMetrics {
 			g.Go(func() (err error) {
-				healthy[i], err = s.src.Health.Between(gctx, user.ID, m.name, window.Since, window.Until)
+				healthy[i], err = s.readings(gctx, user.ID, m.name, window)
 				return
 			})
 		}

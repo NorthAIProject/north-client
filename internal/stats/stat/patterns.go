@@ -27,7 +27,7 @@ type DayFacts struct {
 	Trained    bool // a workout or lifted sets on Date
 	Soreness   int  // sore regions recorded on Date
 
-	// From Apple Health: Date's totals, and the day's average HRV and
+	// From the phone's health store: Date's totals, and the day's average HRV and
 	// resting heart rate.
 	Steps       *float64
 	DaylightMin *float64
@@ -203,7 +203,7 @@ var splits = []split{
 		inA:   func(_, cur DayFacts) (bool, bool) { return cur.OutdoorWorkout, true },
 	},
 	{
-		// Apple Health's HRV is the day's average, not a morning reading, so
+		// A phone's HRV is the day's average, not a morning reading, so
 		// the claim is about the day after, not the morning after.
 		key: "hrv_training", unit: "ms", scale: 10,
 		aLabel: "The day after training", bLabel: "The day after rest",
