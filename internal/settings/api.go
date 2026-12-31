@@ -318,7 +318,7 @@ func projectNotifications(n notifications.Prefs, photo notifications.Schedule) N
 		NudgeMissedCheckIn: n.NudgeMissedCheckIn, NudgeGoalDeadline: n.NudgeGoalDeadline,
 		CoachActivity: n.CoachActivity, TrainingReminders: n.TrainingReminders,
 		WeeklyReportAuto: n.WeeklyReportAuto, DailyBriefingAuto: n.DailyBriefingAuto,
-		StatsDigestCadence: n.StatsDigestCadence,
+		StatsDigestCadence: n.Cadence(),
 		QuietHoursEnabled:  n.QuietHoursEnabled, QuietStart: n.QuietStart, QuietEnd: n.QuietEnd,
 		PhotoAskEnabled: photo.Enabled, PhotoEveryDays: photo.EveryDays, PhotoReminderDays: photo.ReminderDays,
 		BriefingHour: n.BriefingHour, EveningReflection: n.EveningReflection, EveningHour: n.EveningHour,
