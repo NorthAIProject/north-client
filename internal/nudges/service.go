@@ -544,7 +544,7 @@ func (s *Service) Evaluate(ctx context.Context, user users.User) (int, error) {
 	}
 	created += n
 
-	n, err = s.evalPhotoSchedule(ctx, user, today)
+	n, err = s.evalPhotoSchedule(ctx, user, today, now)
 	if err != nil {
 		return created, err
 	}
@@ -586,7 +586,7 @@ func (s *Service) Evaluate(ctx context.Context, user users.User) (int, error) {
 	}
 
 	if prefs.AllowsNudge(KindGoalDeadline) {
-		n, err := s.evalGoalDeadlines(ctx, user, today)
+		n, err := s.evalGoalDeadlines(ctx, user, today, now)
 		if err != nil {
 			return created, err
 		}
@@ -820,8 +820,8 @@ func (s *Service) evalStreakAtRisk(ctx context.Context, user users.User, today, 
 	return 0, nil
 }
 
-func (s *Service) evalGoalDeadlines(ctx context.Context, user users.User, today time.Time) (int, error) {
-	if s.goals == nil {
+func (s *Service) evalGoalDeadlines(ctx context.Context, user users.User, today, now time.Time) (int, error) {
+	if s.goals == nil || beforeMorning(user, now) {
 		return 0, nil
 	}
 

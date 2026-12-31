@@ -30,6 +30,14 @@ const (
 // last two are no longer raised, but people still have them open.
 var earlierCheckInAsks = []string{KindDailyCheckIn, KindUsualTime, KindMissedCheckIn}
 
+// beforeMorning reports whether it is still too early for a note that is due
+// on a day rather than at a time. The day starts at local midnight and so does
+// the first sweep that sees it. Times people chose themselves (medication,
+// meals, their evening hour) are not held back by this.
+func beforeMorning(user users.User, now time.Time) bool {
+	return now.In(user.Location()).Hour() < morningHour
+}
+
 // evalDailyCheckIn asks for today's check-in, once, in the person's morning.
 //
 // It does not count against the evening's one ask: somebody who let the
