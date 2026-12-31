@@ -27,7 +27,7 @@ func (s *Service) WithProgressChecks(p progressSource) *Service {
 // The person chose the cadence, so no first-week silence applies. A skipped
 // window counts against nothing.
 func (s *Service) evalProgressCheck(ctx context.Context, user users.User, now time.Time) (int, error) {
-	if s.progress == nil {
+	if s.progress == nil || beforeMorning(user, now) {
 		return 0, nil
 	}
 	sched, due, err := s.progress.Due(ctx, user, now)

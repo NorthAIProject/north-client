@@ -47,7 +47,7 @@ func (s *Service) evalFirstWeek(ctx context.Context, user users.User, prefs noti
 			return s.evalFirstWeekEvening(ctx, user, prefs, day, today, now)
 		}
 	}
-	if s.week == nil {
+	if s.week == nil || beforeMorning(user, now) {
 		return 0, nil
 	}
 
@@ -252,8 +252,8 @@ func (s *Service) evalWorkoutToday(ctx context.Context, user users.User, today, 
 	return 0, nil
 }
 
-func (s *Service) evalPhotoSchedule(ctx context.Context, user users.User, today time.Time) (int, error) {
-	if s.schedules == nil || s.week == nil {
+func (s *Service) evalPhotoSchedule(ctx context.Context, user users.User, today, now time.Time) (int, error) {
+	if s.schedules == nil || s.week == nil || beforeMorning(user, now) {
 		return 0, nil
 	}
 

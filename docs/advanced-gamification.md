@@ -276,6 +276,10 @@ it worked; nothing turns it off but a revert. Built:
   then day 14, then weekly, when it says how long it has been. Since
   2026-12-30; it took over from the reminder at a learned hour (`usual_time`)
   and the note after a silence (`missed_checkin`).
+- **Nothing at midnight.** A note that is due on a day rather than at a time
+  (photo, progress check, goal deadline, the older first-week notes) waits for
+  06:00 local as well. Times the person chose are kept to the minute:
+  medication, meals, their evening hour.
 - **One evening ask.** `streak_at_risk`, `crew_checkin` and the evening
   reflection share **one slot**, separate from the morning's, so nobody is
   asked for the same check-in more than twice a day.
