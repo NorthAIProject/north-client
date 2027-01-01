@@ -12,6 +12,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/ai/fake"
 	"github.com/NorthAIProject/north-client/internal/coach"
 	"github.com/NorthAIProject/north-client/internal/workouts"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
 
 type fakeActivityTracker struct {
@@ -93,15 +94,30 @@ func TestWeekStatusNamesWhatIsDoneAndWhatIsNext(t *testing.T) {
 			Day: workouts.PlanDay{Weekday: weekday, Focus: focus}, Completed: done,
 		}
 	}
+	beforeStart := func(d workouts.WeekDay) workouts.WeekDay {
+		d.BeforeStart = true
+		return d
+	}
+	left := func(d workouts.WeekDay, outcome, to string) workouts.WeekDay {
+		d.Outcome, d.MovedTo = outcome, to
+		return d
+	}
+	decided := workouts.WeekProgress{
+		Start: monday, HasNext: true, NextDay: session(2, "Wednesday", "Legs", false), Next: session(2, "Wednesday", "Legs", false).Day,
+		Days: []workouts.WeekDay{session(2, "Wednesday", "Legs", false), session(5, "Saturday", "Push", false)},
+	}
+	decided.Left = []workouts.WeekDay{
+		left(session(0, "Monday", "Push", false), plan.Moved, "Saturday"),
+		left(session(1, "Tuesday", "Pull", false), plan.Skipped, ""),
+	}
 	week := func(custom bool, next workouts.WeekDay, days ...workouts.WeekDay) workouts.WeekProgress {
 		return workouts.WeekProgress{Start: monday, Custom: custom, Days: days, Next: next.Day, NextDay: next, HasNext: true}
 	}
 
 	cases := []struct {
-		name      string
-		progress  workouts.WeekProgress
-		planStart time.Time
-		want      string
+		name     string
+		progress workouts.WeekProgress
+		want     string
 	}{
 		{
 			name: "today still open",
@@ -134,15 +150,19 @@ func TestWeekStatusNamesWhatIsDoneAndWhatIsNext(t *testing.T) {
 			want: "This week: no plan day completed yet. MISSED: Monday (Push). Next: Wednesday (Legs), today, PENDING.",
 		},
 		{
-			name: "plan made after the skipped day",
+			name: "plan taken up after the skipped day",
 			progress: week(false, session(2, "Wednesday", "Legs", false),
-				session(0, "Monday", "Push", false), session(2, "Wednesday", "Legs", false), session(4, "Friday", "Pull", false)),
-			planStart: monday.AddDate(0, 0, 1),
-			want:      "This week: no plan day completed yet. Next: Wednesday (Legs), today, PENDING.",
+				beforeStart(session(0, "Monday", "Push", false)), session(2, "Wednesday", "Legs", false), session(4, "Friday", "Pull", false)),
+			want: "This week: no plan day completed yet. Next: Wednesday (Legs), today, PENDING.",
+		},
+		{
+			name:     "sessions moved and skipped",
+			progress: decided,
+			want:     "This week: no plan day completed yet. MOVED: Monday (Push) to Saturday. SKIPPED by choice: Tuesday (Pull). Next: Wednesday (Legs), today, PENDING.",
 		},
 	}
 	for _, tc := range cases {
-		if got := workouts.WeekStatus(tc.progress, wednesday, tc.planStart); got != tc.want {
+		if got := workouts.WeekStatus(tc.progress, wednesday); got != tc.want {
 			t.Errorf("%s:\n got %q\nwant %q", tc.name, got, tc.want)
 		}
 	}

@@ -262,12 +262,18 @@ func TestLabels(t *testing.T) {
 		days []PlanDay
 		want []string
 	}{
-		{"twins drop the letter", []PlanDay{day("Upper A", 3, "Row", "Press"), day("Lower A", 3, "Squat"), day("Upper B", 3, "Row", "Press"), day("Lower B", 3, "Squat")},
-			[]string{"Upper", "Lower", "Upper", "Lower"}},
+		{
+			"twins drop the letter",
+			[]PlanDay{day("Upper A", 3, "Row", "Press"), day("Lower A", 3, "Squat"), day("Upper B", 3, "Row", "Press"), day("Lower B", 3, "Squat")},
+			[]string{"Upper", "Lower", "Upper", "Lower"},
+		},
 		{"different exercises keep it", []PlanDay{day("Upper A", 3, "Row"), day("Upper B", 3, "Press")}, []string{"Upper A", "Upper B"}},
 		{"different sets keep it", []PlanDay{day("Upper A", 3, "Row"), day("Upper B", 4, "Row")}, []string{"Upper A", "Upper B"}},
-		{"one odd one out keeps all three", []PlanDay{day("Full Body A", 3, "Row"), day("Full Body B", 3, "Row"), day("Full Body C", 3, "Squat")},
-			[]string{"Full Body A", "Full Body B", "Full Body C"}},
+		{
+			"one odd one out keeps all three",
+			[]PlanDay{day("Full Body A", 3, "Row"), day("Full Body B", 3, "Row"), day("Full Body C", 3, "Squat")},
+			[]string{"Full Body A", "Full Body B", "Full Body C"},
+		},
 		{"a letter with no partner means something", []PlanDay{day("Lower A", 3, "Squat"), day("Push", 3, "Press")}, []string{"Lower A", "Push"}},
 		{"a day called just A is its name", []PlanDay{day("A", 3, "Squat"), day("B", 3, "Squat")}, []string{"A", "B"}},
 		{"a plain namesake is not a twin's letter", []PlanDay{day("Upper", 3, "Row"), day("Upper B", 3, "Press")}, []string{"Upper", "Upper B"}},
