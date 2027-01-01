@@ -111,7 +111,7 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           # Keep roughly in lockstep with norviq-web (v2.x series).
           #
