@@ -4085,6 +4085,8 @@ paths:
                 $ref: '#/components/schemas/FoodLog'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
   /nutrition/log/meals:
@@ -17106,7 +17108,7 @@ components:
         per-day targets, and overages the person confirms.
     MealPlanSummary:
       type: object
-      required: [id, name, description, planType, mode, dayCount, totalMacros]
+      required: [id, name, description, planType, mode, dayCount, totalMacros, following]
       properties:
         id:
           type: string

@@ -68,6 +68,9 @@ func (s *FoodLogService) LogMeal(ctx context.Context, userID uuid.UUID, in LogMe
 		in.LogDate = time.Now()
 	}
 
+	if entry, found, err := s.loggedBefore(ctx, userID, in.ID); found || err != nil {
+		return entry, err
+	}
 	meal, err := s.repo.GetMeal(ctx, in.MealID, userID)
 	if err != nil {
 		return FoodLogEntry{}, err
@@ -89,6 +92,9 @@ func (s *FoodLogService) LogIngredient(ctx context.Context, userID uuid.UUID, in
 		return FoodLogEntry{}, apperr.Wrap(apperr.ErrValidation, "enter a quantity greater than zero")
 	}
 
+	if entry, found, err := s.loggedBefore(ctx, userID, in.ID); found || err != nil {
+		return entry, err
+	}
 	ingredient, err := s.repo.GetIngredient(ctx, in.IngredientID, userID)
 	if err != nil {
 		return FoodLogEntry{}, err
@@ -99,6 +105,19 @@ func (s *FoodLogService) LogIngredient(ctx context.Context, userID uuid.UUID, in
 		IngredientID: &ingredient.ID, QuantityGrams: util.Ptr(in.QuantityGrams),
 		Label: ingredient.Name, Macros: ingredient.MacrosFor(in.QuantityGrams),
 	})
+}
+
+// loggedBefore is the entry an earlier send of the same tap wrote. It is asked
+// before the meal is read, which may have been deleted since.
+func (s *FoodLogService) loggedBefore(ctx context.Context, userID, id uuid.UUID) (FoodLogEntry, bool, error) {
+	if id == uuid.Nil {
+		return FoodLogEntry{}, false, nil
+	}
+	entry, err := s.repo.FoodLog(ctx, id, userID)
+	if apperr.Is(err, apperr.ErrNotFound) {
+		return FoodLogEntry{}, false, nil
+	}
+	return entry, err == nil, err
 }
 
 // logOnce writes an entry and tells the hooks, once per entry id.

@@ -99,8 +99,9 @@ func TestTodayPutsEntriesInTheirSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 23:30 on a Thursday in Lisbon is still that Thursday.
-	now := time.Date(2026, 9, 24, 23, 30, 0, 0, user.Location())
+	// Half past midnight on a Thursday in Lisbon, when it is still Wednesday
+	// in UTC.
+	now := time.Date(2026, 9, 24, 0, 30, 0, 0, user.Location())
 	plan, err := plans.CreatePlan(ctx, user.ID, meals.MealPlanInput{
 		Name: "Cut", Settings: meal.PlanSettings{Type: meal.MidCarb, Mode: meal.Advanced}, Weekdays: []time.Weekday{time.Thursday},
 	}, nil, false)
@@ -154,6 +155,14 @@ func TestTodayPutsEntriesInTheirSlots(t *testing.T) {
 	friday, err := meals.NewTodayService(plans, log, goalOf2000{}, nil).Today(ctx, user, now.AddDate(0, 0, 1))
 	if err != nil || friday.Plan == nil || len(friday.Slots) != 0 || len(friday.Others) != 0 {
 		t.Errorf("a day the plan does not have: %+v, %v", friday, err)
+	}
+
+	// The answer to the first send was lost, and the plan is gone by the second.
+	if err = plans.DeletePlan(ctx, plan.ID, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if again, err = log.LogMeal(ctx, user.ID, tap); err != nil || again.ID != first.ID {
+		t.Errorf("the same tap after the plan was deleted: %+v, %v", again, err)
 	}
 }
 

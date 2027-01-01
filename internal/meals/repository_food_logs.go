@@ -24,6 +24,18 @@ func (r *PostgresRepository) InsertFoodLog(ctx context.Context, userID uuid.UUID
 	return foodLogFromDB(row), nil
 }
 
+// FoodLog is one entry of userID's.
+func (r *PostgresRepository) FoodLog(ctx context.Context, id, userID uuid.UUID) (FoodLogEntry, error) {
+	row, err := r.q.GetFoodLog(ctx, mealsdb.GetFoodLogParams{ID: id, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return FoodLogEntry{}, apperr.ErrNotFound
+	}
+	if err != nil {
+		return FoodLogEntry{}, apperr.Wrap(err, "get food log")
+	}
+	return foodLogFromDB(row), nil
+}
+
 // InsertFoodLogOnce writes e under the id it carries. When that id is already
 // logged it reports false and returns the entry as it was first written;
 // apperr.ErrNotFound if that one is somebody else's.
@@ -39,14 +51,8 @@ func (r *PostgresRepository) InsertFoodLogOnce(ctx context.Context, e FoodLogEnt
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return FoodLogEntry{}, false, apperr.Wrap(err, "insert food log")
 	}
-	row, err = r.q.GetFoodLog(ctx, mealsdb.GetFoodLogParams{ID: e.ID, UserID: e.UserID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return FoodLogEntry{}, false, apperr.ErrNotFound
-	}
-	if err != nil {
-		return FoodLogEntry{}, false, apperr.Wrap(err, "get food log")
-	}
-	return foodLogFromDB(row), false, nil
+	first, err := r.FoodLog(ctx, e.ID, e.UserID)
+	return first, false, err
 }
 
 func (r *PostgresRepository) DeleteFoodLog(ctx context.Context, id, userID uuid.UUID) error {
