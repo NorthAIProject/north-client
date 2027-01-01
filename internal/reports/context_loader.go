@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/NorthAIProject/north-client/internal/activity"
+	"github.com/NorthAIProject/north-client/internal/goals"
 	"github.com/NorthAIProject/north-client/internal/hydration"
 	"github.com/NorthAIProject/north-client/internal/insights"
 	"github.com/NorthAIProject/north-client/internal/meals"
@@ -121,8 +122,8 @@ func (l *InsightsContext) addMemories(ctx context.Context, user users.User, out 
 }
 
 // loadYesterday fills a briefing's goals, yesterday's check-in, training and
-// water, last night's sleep, and the habits due today. No streaks and no
-// totals: those are live numbers the app shows itself.
+// water, and last night's sleep. No streaks, tallies or habits: those are live
+// on the same screen, and would contradict a text written at seven.
 func (l *InsightsContext) loadYesterday(
 	ctx context.Context, user users.User, yesterday timerange.Range, out *ReviewContext,
 ) error {
@@ -131,10 +132,10 @@ func (l *InsightsContext) loadYesterday(
 		return err
 	}
 	for _, g := range progress.Active {
-		out.Goals = append(out.Goals, g.Summary())
+		out.Goals = append(out.Goals, aim(g))
 	}
 	for _, note := range progress.Notes {
-		out.Goals = append(out.Goals, formatGoalNote(note.GoalTitle, note.Note, note.Progress))
+		out.Goals = append(out.Goals, formatGoalNote(note.GoalTitle, note.Note, nil))
 	}
 
 	mind, err := l.insights.Mind(ctx, user, yesterday)
@@ -181,12 +182,14 @@ func (l *InsightsContext) loadYesterday(
 			out.Sleep = append(out.Sleep, "Last night, "+night.Summary())
 		}
 	}
-	for _, st := range body.Habits {
-		if st.ScheduledToday && !st.DoneToday {
-			out.Habits = append(out.Habits, "Due today: "+st.Habit.Name)
-		}
-	}
 	return nil
+}
+
+// aim is a goal without its tally or latest note: both move during the day, and
+// yesterday's notes are listed on their own.
+func aim(g goals.Goal) string {
+	g.MilestoneTotal, g.MilestoneDone, g.LatestUpdate = 0, 0, nil
+	return g.Summary()
 }
 
 func sameDate(a, b time.Time) bool { return a.Format(time.DateOnly) == b.Format(time.DateOnly) }

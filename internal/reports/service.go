@@ -24,6 +24,9 @@ const cooldown = time.Hour
 // well-formed, it is the state of the row that refuses it.
 var ErrArchived = apperr.Wrap(apperr.ErrConflict, "That review is archived.")
 
+// ErrDayOver is returned when somebody asks to rewrite a past day's briefing.
+var ErrDayOver = apperr.Wrap(apperr.ErrConflict, "That briefing's day is over.")
+
 // Enqueuer schedules background work. *jobs.Queue satisfies it.
 type Enqueuer interface {
 	Enqueue(ctx context.Context, kind jobs.Kind, payload any) (jobs.Job, error)
@@ -217,9 +220,10 @@ func (s *Service) RequestBriefing(ctx context.Context, userID uuid.UUID) (Report
 	return s.requestBriefing(ctx, userID, false)
 }
 
-// RefreshBriefing rewrites today's briefing in place, or writes it if there is
-// none. Quiet: whoever asks is looking at it, so it is not posted to the chat
-// and nothing rings.
+// RefreshBriefing rewrites today's briefing in place. Quiet: whoever asks is
+// looking at it, so it is not posted to the chat and nothing rings. The day's
+// first text is delivered as usual, since the sweep will find it written and
+// send nothing.
 func (s *Service) RefreshBriefing(ctx context.Context, userID uuid.UUID) (Report, error) {
 	return s.requestBriefing(ctx, userID, true)
 }
@@ -261,7 +265,7 @@ func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Ki
 				return Report{}, err
 			}
 		}
-		if err = s.enqueue(ctx, existing, quiet); err != nil {
+		if err = s.enqueue(ctx, existing, quiet && existing.GeneratedAt != nil); err != nil {
 			return Report{}, err
 		}
 		return existing, nil
@@ -275,7 +279,7 @@ func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Ki
 		if err != nil {
 			return Report{}, err
 		}
-		if err = s.enqueue(ctx, created, quiet); err != nil {
+		if err = s.enqueue(ctx, created, false); err != nil {
 			return Report{}, err
 		}
 		return created, nil
@@ -359,7 +363,7 @@ func (s *Service) Regenerate(ctx context.Context, id, userID uuid.UUID) (Report,
 	if current.Kind == KindDaily {
 		// A briefing is about the day ahead, so only today's can be rewritten.
 		if !current.StartsOn(s.now().In(user.Location())) {
-			return Report{}, apperr.Wrap(apperr.ErrValidation, "That briefing's day is over.")
+			return Report{}, ErrDayOver
 		}
 		return s.RefreshBriefing(ctx, userID)
 	}

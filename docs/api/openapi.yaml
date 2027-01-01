@@ -2513,8 +2513,8 @@ paths:
       operationId: refreshBriefing
       summary: Rewrite today's briefing quietly
       description: >-
-        Queues today's briefing again, or for the first time, without posting
-        it to the chat or notifying anyone. The old text stays readable until
+        Queues today's briefing again without posting it to the chat or
+        notifying anyone. The day's first one is delivered as usual. The old text stays readable until
         the new one is saved; poll GET /reports/{id} for status ready. A 409
         with code cooldown means one was already generated this hour.
       responses:
@@ -2545,7 +2545,8 @@ paths:
         Queues the report's week, or today's briefing, again. The answer may be
         a different report, the one now being written in its place. A briefing
         is rewritten quietly, and only on its own day. A 409 carries code
-        archived (the report is archived) or cooldown (generated this hour).
+        archived (the report is archived), day_over (a past day's briefing) or
+        cooldown (generated this hour).
       responses:
         '202':
           description: Queued
