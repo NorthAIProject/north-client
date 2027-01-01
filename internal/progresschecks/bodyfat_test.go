@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/labstack/echo/v5"
 
 	"github.com/NorthAIProject/north-client/internal/auth"
 	"github.com/NorthAIProject/north-client/internal/biometrics"
@@ -20,6 +19,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	"github.com/NorthAIProject/north-client/internal/quota"
+	"github.com/NorthAIProject/north-client/internal/shared/echox"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/users"
 )
@@ -259,7 +259,7 @@ func TestAbandonedEstimatesAreRemoved(t *testing.T) {
 // The upload as a client sends it: a JSON part and photo parts.
 func TestBodyFatUpload(t *testing.T) {
 	f, app := bodyFatFixture(t, usableReply)
-	e := echo.New()
+	e := echox.New(echox.Config{})
 	free := quota.NewService(nil, quota.NewLimits(nil, nil), func(context.Context) (quota.Identity, bool) {
 		return quota.Identity{UserID: f.user.ID}, true
 	})
