@@ -13,6 +13,8 @@ import (
 	"github.com/NorthAIProject/north-client/internal/conversations"
 	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
 	"github.com/NorthAIProject/north-client/internal/shared/apitest"
+	"github.com/NorthAIProject/north-client/internal/shared/i18n"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
 
 var (
@@ -71,13 +73,39 @@ func TestABrokenMealCallHasNoCard(t *testing.T) {
 	}
 }
 
+// A session waiting to be moved: its two days, and a sentence for a client that
+// has no card.
+func TestMoveApprovalShape(t *testing.T) {
+	t.Parallel()
+
+	pending := PendingCall{
+		MessageID: uuid.MustParse("99999999-9999-9999-9999-999999999999"),
+		Calls:     []ai.ToolCall{{Name: plan.MoveToolName, Arguments: json.RawMessage(`{"session":"Upper B","from":"tuesday","to":"Saturday"}`)}},
+	}
+	apitest.AssertGolden(t, "move_approval.golden.json", projectApproval(t.Context(), pending))
+
+	for tag, want := range map[string]string{
+		"es":    "Pasar Upper B del martes al sábado",
+		"pt-PT": "Passar Upper B de terça-feira para sábado",
+		"pt-BR": "Mover Upper B de terça-feira para sábado",
+	} {
+		if got := projectApproval(i18n.WithLocale(t.Context(), tag), pending).Calls[0].Summary; got != want {
+			t.Errorf("%s: %q, want %q", tag, got, want)
+		}
+	}
+	pending.Calls[0].Arguments = json.RawMessage(`{"session":"Upper B","from":"Tuesday"}`)
+	if got := projectApproval(t.Context(), pending).Calls[0]; got.Move != nil || got.Summary == "" {
+		t.Errorf("half a move = %+v, want words and no card", got)
+	}
+}
+
 func TestConversationListShape(t *testing.T) {
 	t.Parallel()
 
 	apitest.AssertGolden(t, "conversations.golden.json", ConversationList{Conversations: []ConversationSummary{
-		{ID: contractConversation, Title: "Push-up form", Kind: conversations.KindChat, UpdatedAt: contractAt},
+		{ID: contractConversation, Title: "Push-up form", Kind: conversations.KindChat, UpdatedAt: contractAt, Preview: "Hands under shoulders, body in one line."},
 		{ID: uuid.MustParse("44444444-4444-4444-4444-444444444444"), Title: "Reflection", Kind: conversations.KindReflection, Ended: true, UpdatedAt: contractAt},
-	}})
+	}, NextBefore: conversations.Cursor{At: contractAt, ID: uuid.MustParse("44444444-4444-4444-4444-444444444444")}.String()})
 }
 
 // POST /conversations/{id}/attachments answers with this. Kind stays an open

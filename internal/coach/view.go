@@ -15,7 +15,7 @@ import (
 // MessagesThisWeek is approximate: for threads touched since the start of the
 // calendar week, message counts are summed when available; otherwise each active
 // thread counts as one.
-func buildCoachStats(ctx context.Context, convos *conversations.Service, list []conversations.Conversation, now time.Time) (CoachStats, error) {
+func buildCoachStats(ctx context.Context, convos *conversations.Service, list []conversations.Listed, now time.Time) (CoachStats, error) {
 	weekStart := timerange.StartOfWeek(now)
 	stats := CoachStats{ThreadCount: len(list)}
 	for _, c := range list {

@@ -993,6 +993,35 @@
     "readOnly": false
   },
   {
+    "name": "move_training_session",
+    "description": "Move one session of this week to another day, leaving every other day as it is. Works for a session still to come and for one that was missed earlier this week. The new day must be today or later this week and have no session on it. Read get_training_week first and copy the session's name and day from it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "the session to move",
+      "properties": {
+        "from": {
+          "description": "the day it is on now, such as Tuesday",
+          "type": "string"
+        },
+        "session": {
+          "description": "the session's name as get_training_week writes it, such as 'Upper B'",
+          "type": "string"
+        },
+        "to": {
+          "description": "the day to move it to, such as Saturday",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "readOnly": false
+  },
+  {
     "name": "move_workout_exercise",
     "description": "Reorder an exercise within its training day, for example to do a lift first while fresh.",
     "inputSchema": {

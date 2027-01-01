@@ -225,7 +225,7 @@ func TestACoachTurnReachesTheProviderAttributed(t *testing.T) {
 		t.Fatalf("create conversation: %v", err)
 	}
 
-	stream, err := svc.SendMessage(context.Background(), user, conversation.ID, "hello")
+	stream, err := svc.SendMessage(context.Background(), user, conversation.ID, "hello there")
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}

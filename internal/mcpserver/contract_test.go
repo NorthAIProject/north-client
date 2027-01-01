@@ -194,7 +194,7 @@ func TestAnUnknownScopeIsTreatedAsReadOnly(t *testing.T) {
 // set_alert — do not register. See internal/agent/capabilities.go.
 func TestTheToolCountIsWhatWeThinkItIs(t *testing.T) {
 	const (
-		wantFull     = 49
+		wantFull     = 50
 		wantReadOnly = 15
 	)
 
@@ -230,6 +230,7 @@ func TestEveryToolDeclaresWhetherItWrites(t *testing.T) {
 		"create_workout_plan": true,
 		// Changing a week, or which plan is followed.
 		"set_training_week":       true,
+		"move_training_session":   true,
 		"set_active_workout_plan": true,
 		// Changing the dose, order or start time of what is already there.
 		"set_workout_prescription": true,

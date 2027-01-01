@@ -439,9 +439,33 @@ paths:
     get:
       operationId: listConversations
       summary: The signed-in user's coach conversations, newest first
+      description: >-
+        Conversations nobody has written in yet are left out. When older ones
+        exist the answer carries nextBefore; pass it back as before.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Keep those whose title or messages contain this text.
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          description: The nextBefore of an earlier page, with the same q.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
       responses:
         '200':
-          description: Up to 50 conversations
+          description: One page of conversations
           content:
             application/json:
               schema:
@@ -498,6 +522,28 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: renameConversation
+      summary: Rename a conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameConversationRequest'
+      responses:
+        '200':
+          description: The conversation under its new name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
     delete:
       operationId: deleteConversation
       summary: Delete a conversation
@@ -15104,6 +15150,16 @@ components:
         updatedAt:
           type: string
           format: date-time
+        preview:
+          type: string
+          description: The last thing said, on one plain line. In the list only, and absent when that was only a file.
+    RenameConversationRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          maxLength: 80
     ConversationList:
       type: object
       required: [conversations]
@@ -15112,6 +15168,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConversationSummary'
+        nextBefore:
+          type: string
+          description: Opaque. Set when older conversations exist.
     StartConversationRequest:
       type: object
       properties:
@@ -15222,6 +15281,23 @@ components:
           $ref: '#/components/schemas/WatchProposal'
         meal:
           $ref: '#/components/schemas/MealEstimate'
+        move:
+          $ref: '#/components/schemas/MoveProposal'
+    MoveProposal:
+      type: object
+      description: |
+        One session of this week on a new day. On an approval it is set when
+        the call is move_training_session and its arguments parse.
+      required: [session, from, to]
+      properties:
+        session:
+          type: string
+        from:
+          type: string
+          description: The day it is on, as an English weekday name.
+        to:
+          type: string
+          description: The day it would move to, as an English weekday name.
     MealEstimate:
       type: object
       description: |

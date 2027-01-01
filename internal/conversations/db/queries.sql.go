@@ -496,6 +496,25 @@ func (q *Queries) MessagesBetween(ctx context.Context, arg MessagesBetweenParams
 	return items, nil
 }
 
+const nameConversation = `-- name: NameConversation :exec
+UPDATE conversations
+SET title = $1::text
+WHERE id = $2 AND user_id = $3 AND COALESCE(title, '') = ''
+`
+
+type NameConversationParams struct {
+	Title  string
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// A generated title, for a thread that still has none: one somebody typed
+// while the model was writing its own wins.
+func (q *Queries) NameConversation(ctx context.Context, arg NameConversationParams) error {
+	_, err := q.db.Exec(ctx, nameConversation, arg.Title, arg.ID, arg.UserID)
+	return err
+}
+
 const recentMessages = `-- name: RecentMessages :many
 SELECT id, conversation_id, role, content, parts, usage, model, provider, created_at, evidence_refs, tool_calls, tool_results, helpful, origin, source_label, provider_state FROM messages
 WHERE conversation_id = $1
@@ -660,6 +679,121 @@ func (q *Queries) RecentUserMessages(ctx context.Context, arg RecentUserMessages
 	return items, nil
 }
 
+const renameConversation = `-- name: RenameConversation :one
+UPDATE conversations
+SET title = $1::text
+WHERE id = $2 AND user_id = $3
+RETURNING id, user_id, title, created_at, updated_at, memories_extracted_at, kind, summary, context_summary, context_summary_through
+`
+
+type RenameConversationParams struct {
+	Title  string
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// A name is not activity: updated_at orders the list and tells the memory
+// sweep a thread has something new to read, so it stays as it is.
+func (q *Queries) RenameConversation(ctx context.Context, arg RenameConversationParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, renameConversation, arg.Title, arg.ID, arg.UserID)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Title,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.MemoriesExtractedAt,
+		&i.Kind,
+		&i.Summary,
+		&i.ContextSummary,
+		&i.ContextSummaryThrough,
+	)
+	return i, err
+}
+
+const searchConversations = `-- name: SearchConversations :many
+SELECT c.id, c.user_id, c.title, c.created_at, c.updated_at, c.memories_extracted_at, c.kind, c.summary, c.context_summary, c.context_summary_through, COALESCE(last.content, '')::text AS last_text
+FROM conversations c
+LEFT JOIN LATERAL (
+    SELECT left(m.content, 400) AS content
+    FROM messages m
+    WHERE m.conversation_id = c.id AND m.content <> ''
+      AND m.tool_calls IS NULL AND m.tool_results IS NULL
+    ORDER BY m.created_at DESC, m.id DESC
+    LIMIT 1
+) last ON true
+WHERE c.user_id = $1
+  AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)
+  AND ($2::timestamptz IS NULL
+       OR (c.updated_at, c.id) < ($2::timestamptz, $3::uuid))
+  AND ($4::text = ''
+       OR c.title ILIKE '%' || $4::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM messages m
+           WHERE m.conversation_id = c.id
+             AND m.tool_calls IS NULL AND m.tool_results IS NULL
+             AND m.content ILIKE '%' || $4::text || '%'))
+ORDER BY c.updated_at DESC, c.id DESC
+LIMIT $5::int
+`
+
+type SearchConversationsParams struct {
+	UserID   uuid.UUID
+	BeforeAt *time.Time
+	BeforeID *uuid.UUID
+	Query    string
+	PageSize int32
+}
+
+type SearchConversationsRow struct {
+	Conversation Conversation
+	LastText     string
+}
+
+// The coach's list: threads with something in them, newest first, each with
+// the last thing anybody said. query is already escaped for LIKE.
+//
+// Keyset rather than offset: the newest thread moves to the top whenever a
+// reply lands, which would shift every later page by one.
+func (q *Queries) SearchConversations(ctx context.Context, arg SearchConversationsParams) ([]SearchConversationsRow, error) {
+	rows, err := q.db.Query(ctx, searchConversations,
+		arg.UserID,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.Query,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchConversationsRow{}
+	for rows.Next() {
+		var i SearchConversationsRow
+		if err := rows.Scan(
+			&i.Conversation.ID,
+			&i.Conversation.UserID,
+			&i.Conversation.Title,
+			&i.Conversation.CreatedAt,
+			&i.Conversation.UpdatedAt,
+			&i.Conversation.MemoriesExtractedAt,
+			&i.Conversation.Kind,
+			&i.Conversation.Summary,
+			&i.Conversation.ContextSummary,
+			&i.Conversation.ContextSummaryThrough,
+			&i.LastText,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setConversationContextSummary = `-- name: SetConversationContextSummary :exec
 UPDATE conversations
 SET context_summary = $2,
@@ -695,22 +829,6 @@ type SetConversationSummaryParams struct {
 
 func (q *Queries) SetConversationSummary(ctx context.Context, arg SetConversationSummaryParams) error {
 	_, err := q.db.Exec(ctx, setConversationSummary, arg.ID, arg.Summary)
-	return err
-}
-
-const setConversationTitle = `-- name: SetConversationTitle :exec
-UPDATE conversations
-SET title = $2, updated_at = now()
-WHERE id = $1
-`
-
-type SetConversationTitleParams struct {
-	ID    uuid.UUID
-	Title *string
-}
-
-func (q *Queries) SetConversationTitle(ctx context.Context, arg SetConversationTitleParams) error {
-	_, err := q.db.Exec(ctx, setConversationTitle, arg.ID, arg.Title)
 	return err
 }
 

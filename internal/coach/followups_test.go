@@ -294,7 +294,7 @@ func TestAThreadNamedMeanwhileIsNotNamedAgain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
-	if err = f.convos.SetTitle(ctx, conversationID, "A First Title"); err != nil {
+	if err = f.convos.Name(ctx, conversationID, f.user.ID, "A First Title"); err != nil {
 		t.Fatal(err)
 	}
 	closes(t, stream)
