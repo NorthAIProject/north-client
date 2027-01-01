@@ -12336,7 +12336,7 @@ components:
         tapePct:
           type: number
           format: double
-          description: The tape equation's own answer, for a marker beside the range. Never show it without the range.
+          description: The tape equation's own answer, for a marker beside the range. Never show it without the range, and round it to a whole point as the range is, so the two agree.
         bodyFat:
           $ref: '#/components/schemas/BodyFatRange'
         leanKg:
