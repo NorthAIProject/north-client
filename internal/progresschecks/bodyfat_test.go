@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -220,6 +222,30 @@ func TestAPhotoEstimateIsSavedOnceByItsOwner(t *testing.T) {
 	}
 }
 
+// Photos are of today, so their reading cannot be put on an older check.
+func TestAPhotoEstimateBelongsToTheDayItWasRead(t *testing.T) {
+	f, _ := bodyFatFixture(t, usableReply)
+	got, err := f.svc.ReadBodyFat(f.ctx, f.user, progresschecks.BodyFatSetup{}, frontAndSide())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := progresschecks.Input{PhotoEstimateID: &got.Estimate.ID, MeasuredOn: date(2025, 1, 1)}
+	_, err = f.svc.Save(f.ctx, f.user, in, frontAndSide())
+	var fe apperr.FieldErrors
+	if !errors.As(err, &fe) || fe.Messages()["measured_on"] == "" {
+		t.Errorf("saved onto last year: err = %v", err)
+	}
+	if len(f.store.objs) != 0 {
+		t.Errorf("a refused save left %d photos", len(f.store.objs))
+	}
+	// The refusal did not use it up, and with no pose given it was read as relaxed.
+	in.MeasuredOn = time.Time{}
+	saved, err := f.svc.Save(f.ctx, f.user, in, nil)
+	if err != nil || saved.Pose != progresscheck.Relaxed {
+		t.Errorf("save today: pose %q, %v", saved.Pose, err)
+	}
+}
+
 // An estimate nobody saved goes on that person's next reading; a saved one and
 // a fresh one stay.
 func TestAbandonedEstimatesAreRemoved(t *testing.T) {
@@ -242,6 +268,10 @@ func TestAbandonedEstimatesAreRemoved(t *testing.T) {
 	}
 	if _, err = pool.Exec(ctx, "UPDATE progress_photo_estimates SET created_at = now() - interval '25 hours'"); err != nil {
 		t.Fatal(err)
+	}
+	// Out of reach already, though only the next reading deletes it.
+	if _, err = repo.UnsavedPhotoEstimate(ctx, abandoned, user.ID); !apperr.Is(err, apperr.ErrNotFound) {
+		t.Errorf("a day-old estimate: err = %v, want not found", err)
 	}
 	fresh := keep()
 

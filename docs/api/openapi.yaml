@@ -12230,7 +12230,7 @@ components:
         photoEstimateId:
           type: string
           format: uuid
-          description: The estimate from POST /progress/checks/body-fat to save with this check. It can be used once. The check takes the pose the photos were read in.
+          description: The estimate from POST /progress/checks/body-fat to save with this check. It can be used once, within a day, and not on a check dated before yesterday. The check takes the pose the photos were read in.
         source:
           type: string
           description: manual (default) or assisted, when the numbers began as a photo estimate the person accepted or edited.
@@ -12376,7 +12376,7 @@ components:
           description: male, female or skip.
         poseState:
           type: string
-          description: relaxed or flexed. A flexed reading is always limited.
+          description: relaxed (the default) or flexed. A flexed reading is always limited.
     PhotoEstimate:
       type: object
       required: [id, low, high, quality, lighting, photoCount, visualCues, uncertaintyFactors, providerLabel]
@@ -12456,7 +12456,7 @@ components:
         tapePct:
           type: number
           format: double
-          description: The tape equation's own answer, for a marker beside the range. Never show it without the range.
+          description: The tape equation's own answer, for a marker beside the range. Never show it without the range, and round it to a whole point as the range is, so the two agree.
         bodyFat:
           $ref: '#/components/schemas/BodyFatRange'
         leanKg:

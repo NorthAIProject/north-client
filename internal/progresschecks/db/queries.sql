@@ -89,8 +89,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: GetUnsavedPhotoEstimate :one
+-- Past a day it is as good as deleted, which happens on the next reading.
 SELECT * FROM progress_photo_estimates
-WHERE id = $1 AND user_id = $2 AND check_id IS NULL;
+WHERE id = $1 AND user_id = $2 AND check_id IS NULL AND created_at >= now() - interval '1 day';
 
 -- name: AttachPhotoEstimate :execrows
 -- Only an estimate nobody saved yet, so two saves cannot share one.

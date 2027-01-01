@@ -404,7 +404,7 @@ func (q *Queries) GetSchedule(ctx context.Context, userID uuid.UUID) (ProgressCh
 
 const getUnsavedPhotoEstimate = `-- name: GetUnsavedPhotoEstimate :one
 SELECT id, user_id, check_id, low_pct, high_pct, quality, lighting, poses, pose_state, visual_cues, uncertainty_factors, provider_label, model, prompt_version, created_at FROM progress_photo_estimates
-WHERE id = $1 AND user_id = $2 AND check_id IS NULL
+WHERE id = $1 AND user_id = $2 AND check_id IS NULL AND created_at >= now() - interval '1 day'
 `
 
 type GetUnsavedPhotoEstimateParams struct {
@@ -412,6 +412,7 @@ type GetUnsavedPhotoEstimateParams struct {
 	UserID uuid.UUID
 }
 
+// Past a day it is as good as deleted, which happens on the next reading.
 func (q *Queries) GetUnsavedPhotoEstimate(ctx context.Context, arg GetUnsavedPhotoEstimateParams) (ProgressPhotoEstimate, error) {
 	row := q.db.QueryRow(ctx, getUnsavedPhotoEstimate, arg.ID, arg.UserID)
 	var i ProgressPhotoEstimate
