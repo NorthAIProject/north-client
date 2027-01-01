@@ -3997,6 +3997,44 @@ paths:
           $ref: '#/components/responses/MacroOverage'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /nutrition/today:
+    get:
+      operationId: getNutritionToday
+      summary: Today's planned meals, what was eaten and the totals My Day shows
+      description: >-
+        The meals come from the followed plan's day for today's weekday; a plan
+        without such a day gives no slots.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionToday'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /nutrition/followed-plan:
+    put:
+      operationId: followMealPlan
+      summary: Follow one of your meal plans; answers with today
+      description: Until a plan is chosen, the newest one is followed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FollowMealPlanRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionToday'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /nutrition/log:
     get:
       operationId: getFoodLog
@@ -4090,6 +4128,8 @@ paths:
                 $ref: '#/components/schemas/FoodLog'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
   /nutrition/scans:
@@ -17086,6 +17126,9 @@ components:
         totalMacros:
           $ref: '#/components/schemas/Macros'
           description: Every day's meals together.
+        following:
+          type: boolean
+          description: Marks the plan today's meals come from.
     MealPlanList:
       type: object
       required: [plans]
@@ -17334,6 +17377,12 @@ components:
       type: object
       required: [ingredientId, quantityGrams]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            Read only when logging. Made up by the client and the same on every
+            retry of one tap: an id already in the log is not added again.
         ingredientId:
           type: string
           format: uuid
@@ -17411,10 +17460,99 @@ components:
                 $ref: '#/components/schemas/Macros'
               over:
                 $ref: '#/components/schemas/Macros'
+    FollowMealPlanRequest:
+      type: object
+      required: [planId]
+      properties:
+        planId:
+          type: string
+          format: uuid
+    NutritionToday:
+      type: object
+      required: [date, totals, slots, others]
+      properties:
+        date:
+          type: string
+          description: Today in the person's time zone, YYYY-MM-DD.
+        target:
+          $ref: '#/components/schemas/Macros'
+          description: The macro goal. Absent until there is one.
+        totals:
+          $ref: '#/components/schemas/Macros'
+          description: Everything eaten, food synced from other apps included.
+        synced:
+          $ref: '#/components/schemas/Macros'
+          description: The part of totals synced from other apps. Absent when none.
+        plan:
+          $ref: '#/components/schemas/MealPlanSummary'
+          description: The followed plan. Absent without any plan.
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealSlot'
+        others:
+          type: array
+          description: Today's entries that belong to no slot, second helpings included.
+          items:
+            $ref: '#/components/schemas/FoodLogEntry'
+    MealSlot:
+      type: object
+      required: [mealNumber, name, optional, options]
+      properties:
+        mealNumber:
+          type: integer
+        name:
+          type: string
+        optional:
+          type: boolean
+        options:
+          type: array
+          description: What can be eaten here, the default first. Log one by its id.
+          items:
+            type: object
+            required: [id, macros]
+            properties:
+              id:
+                type: string
+                format: uuid
+              label:
+                type: string
+                description: Tells the options apart. Absent for a slot's only one.
+              macros:
+                $ref: '#/components/schemas/Macros'
+        entry:
+          $ref: '#/components/schemas/FoodLogEntry'
+          description: Set once one of the options was logged.
+    FoodLogEntry:
+      type: object
+      required: [id, label, macros, loggedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mealId:
+          type: string
+          format: uuid
+          description: The plan meal behind the entry, when there is one.
+        label:
+          type: string
+        quantityGrams:
+          type: number
+        macros:
+          $ref: '#/components/schemas/Macros'
+        loggedAt:
+          type: string
+          format: date-time
     LogMealRequest:
       type: object
       required: [mealId]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            Made up by the client and the same on every retry of one tap: an id
+            already in the log is not added again.
         mealId:
           type: string
           format: uuid
@@ -17431,6 +17569,9 @@ components:
             required: [id, label, macros, loggedAt]
             properties:
               id:
+                type: string
+                format: uuid
+              mealId:
                 type: string
                 format: uuid
               label:

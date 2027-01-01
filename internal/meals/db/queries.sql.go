@@ -562,6 +562,71 @@ func (q *Queries) DeleteUserDiets(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const followMealPlan = `-- name: FollowMealPlan :execrows
+INSERT INTO meal_active_plans (user_id, meal_plan_id)
+SELECT p.user_id, p.id FROM meal_plans p WHERE p.id = $1 AND p.user_id = $2
+ON CONFLICT (user_id) DO UPDATE SET meal_plan_id = excluded.meal_plan_id, updated_at = now()
+`
+
+type FollowMealPlanParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Only a plan of their own.
+func (q *Queries) FollowMealPlan(ctx context.Context, arg FollowMealPlanParams) (int64, error) {
+	result, err := q.db.Exec(ctx, followMealPlan, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const followedMealPlanID = `-- name: FollowedMealPlanID :one
+SELECT p.id FROM meal_plans p
+LEFT JOIN meal_active_plans a ON a.meal_plan_id = p.id AND a.user_id = p.user_id
+WHERE p.user_id = $1
+ORDER BY (a.user_id IS NOT NULL) DESC, p.created_at DESC, p.id
+LIMIT 1
+`
+
+// The plan they chose to follow, or their newest.
+func (q *Queries) FollowedMealPlanID(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, followedMealPlanID, userID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const getFoodLog = `-- name: GetFoodLog :one
+SELECT id, user_id, log_date, meal_id, ingredient_id, quantity_grams, label, calories, protein_g, fat_g, carbs_g, logged_at FROM food_logs WHERE id = $1 AND user_id = $2
+`
+
+type GetFoodLogParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) GetFoodLog(ctx context.Context, arg GetFoodLogParams) (FoodLog, error) {
+	row := q.db.QueryRow(ctx, getFoodLog, arg.ID, arg.UserID)
+	var i FoodLog
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.LogDate,
+		&i.MealID,
+		&i.IngredientID,
+		&i.QuantityGrams,
+		&i.Label,
+		&i.Calories,
+		&i.ProteinG,
+		&i.FatG,
+		&i.CarbsG,
+		&i.LoggedAt,
+	)
+	return i, err
+}
+
 const getIngredient = `-- name: GetIngredient :one
 SELECT id, user_id, name, brand, category, serving_size_grams, calories_per_100g, protein_g_per_100g, fat_g_per_100g, carbs_g_per_100g, fiber_g_per_100g, sugar_g_per_100g, sodium_mg_per_100g, potassium_mg_per_100g, cholesterol_mg_per_100g, created_at, updated_at, saturated_fat_g_per_100g FROM ingredients
 WHERE id = $1 AND (user_id IS NULL OR user_id = $2)
@@ -821,39 +886,59 @@ func (q *Queries) InsertFoodLog(ctx context.Context, arg InsertFoodLogParams) (F
 	return i, err
 }
 
-const insertFoodLogWithID = `-- name: InsertFoodLogWithID :execrows
-INSERT INTO food_logs (id, user_id, log_date, label, calories, protein_g, fat_g, carbs_g)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+const insertFoodLogWithID = `-- name: InsertFoodLogWithID :one
+INSERT INTO food_logs (id, user_id, log_date, meal_id, ingredient_id, quantity_grams, label, calories, protein_g, fat_g, carbs_g)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (id) DO NOTHING
+RETURNING id, user_id, log_date, meal_id, ingredient_id, quantity_grams, label, calories, protein_g, fat_g, carbs_g, logged_at
 `
 
 type InsertFoodLogWithIDParams struct {
-	ID       uuid.UUID
-	UserID   uuid.UUID
-	LogDate  pgtype.Date
-	Label    string
-	Calories float64
-	ProteinG float64
-	FatG     float64
-	CarbsG   float64
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	LogDate       pgtype.Date
+	MealID        *uuid.UUID
+	IngredientID  *uuid.UUID
+	QuantityGrams *float64
+	Label         string
+	Calories      float64
+	ProteinG      float64
+	FatG          float64
+	CarbsG        float64
 }
 
-// The client names the row, so a tap sent twice is one entry.
-func (q *Queries) InsertFoodLogWithID(ctx context.Context, arg InsertFoodLogWithIDParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertFoodLogWithID,
+// The client names the row, so a tap sent twice is one entry. No row comes
+// back when the id is taken.
+func (q *Queries) InsertFoodLogWithID(ctx context.Context, arg InsertFoodLogWithIDParams) (FoodLog, error) {
+	row := q.db.QueryRow(ctx, insertFoodLogWithID,
 		arg.ID,
 		arg.UserID,
 		arg.LogDate,
+		arg.MealID,
+		arg.IngredientID,
+		arg.QuantityGrams,
 		arg.Label,
 		arg.Calories,
 		arg.ProteinG,
 		arg.FatG,
 		arg.CarbsG,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var i FoodLog
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.LogDate,
+		&i.MealID,
+		&i.IngredientID,
+		&i.QuantityGrams,
+		&i.Label,
+		&i.Calories,
+		&i.ProteinG,
+		&i.FatG,
+		&i.CarbsG,
+		&i.LoggedAt,
+	)
+	return i, err
 }
 
 const latestMealPlanIntake = `-- name: LatestMealPlanIntake :one

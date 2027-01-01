@@ -52,7 +52,7 @@ type Repository interface {
 	AddUserDiet(ctx context.Context, userID, dietID uuid.UUID) error
 	RemoveUserDiet(ctx context.Context, userID, dietID uuid.UUID) error
 	InsertFoodLog(ctx context.Context, userID uuid.UUID, logDate time.Time, mealID, ingredientID *uuid.UUID, quantityGrams *float64, label string, macros Macros) (FoodLogEntry, error)
-	InsertFoodLogOnce(ctx context.Context, id, userID uuid.UUID, logDate time.Time, label string, macros Macros) (inserted bool, err error)
+	InsertFoodLogOnce(ctx context.Context, e FoodLogEntry) (entry FoodLogEntry, inserted bool, err error)
 	DeleteFoodLog(ctx context.Context, id, userID uuid.UUID) error
 	FoodLogsByDate(ctx context.Context, userID uuid.UUID, date time.Time) ([]FoodLogEntry, error)
 	FoodLogsByRange(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]FoodLogEntry, error)
@@ -66,6 +66,8 @@ type Repository interface {
 	CreatePlan(ctx context.Context, userID uuid.UUID, plan NewPlan, days []NewDay) (uuid.UUID, error)
 	GetPlan(ctx context.Context, id, userID uuid.UUID) (MealPlan, error)
 	ListPlans(ctx context.Context, userID uuid.UUID) ([]MealPlan, error)
+	FollowedPlanID(ctx context.Context, userID uuid.UUID) (uuid.UUID, error)
+	FollowPlan(ctx context.Context, planID, userID uuid.UUID) error
 	DeletePlan(ctx context.Context, id, userID uuid.UUID) error
 	WithPlanLocked(ctx context.Context, planID, userID uuid.UUID, fn func(tx *PlanTx, plan MealPlan) error) error
 	PlanIDOfMeal(ctx context.Context, mealID, userID uuid.UUID) (uuid.UUID, error)

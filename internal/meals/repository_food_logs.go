@@ -2,9 +2,11 @@ package meals
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	mealsdb "github.com/NorthAIProject/north-client/internal/meals/db"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
@@ -22,17 +24,29 @@ func (r *PostgresRepository) InsertFoodLog(ctx context.Context, userID uuid.UUID
 	return foodLogFromDB(row), nil
 }
 
-// InsertFoodLogOnce writes an entry with no meal or ingredient behind it under
-// an id the caller chose, and reports false when that id is already logged.
-func (r *PostgresRepository) InsertFoodLogOnce(ctx context.Context, id, userID uuid.UUID, logDate time.Time, label string, macros Macros) (bool, error) {
-	n, err := r.q.InsertFoodLogWithID(ctx, mealsdb.InsertFoodLogWithIDParams{
-		ID: id, UserID: userID, LogDate: toDate(logDate), Label: label,
-		Calories: macros.Calories, ProteinG: macros.ProteinG, FatG: macros.FatG, CarbsG: macros.CarbG,
+// InsertFoodLogOnce writes e under the id it carries. When that id is already
+// logged it reports false and returns the entry as it was first written;
+// apperr.ErrNotFound if that one is somebody else's.
+func (r *PostgresRepository) InsertFoodLogOnce(ctx context.Context, e FoodLogEntry) (FoodLogEntry, bool, error) {
+	row, err := r.q.InsertFoodLogWithID(ctx, mealsdb.InsertFoodLogWithIDParams{
+		ID: e.ID, UserID: e.UserID, LogDate: toDate(e.LogDate),
+		MealID: e.MealID, IngredientID: e.IngredientID, QuantityGrams: e.QuantityGrams, Label: e.Label,
+		Calories: e.Macros.Calories, ProteinG: e.Macros.ProteinG, FatG: e.Macros.FatG, CarbsG: e.Macros.CarbG,
 	})
-	if err != nil {
-		return false, apperr.Wrap(err, "insert food log")
+	if err == nil {
+		return foodLogFromDB(row), true, nil
 	}
-	return n > 0, nil
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return FoodLogEntry{}, false, apperr.Wrap(err, "insert food log")
+	}
+	row, err = r.q.GetFoodLog(ctx, mealsdb.GetFoodLogParams{ID: e.ID, UserID: e.UserID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return FoodLogEntry{}, false, apperr.ErrNotFound
+	}
+	if err != nil {
+		return FoodLogEntry{}, false, apperr.Wrap(err, "get food log")
+	}
+	return foodLogFromDB(row), false, nil
 }
 
 func (r *PostgresRepository) DeleteFoodLog(ctx context.Context, id, userID uuid.UUID) error {
