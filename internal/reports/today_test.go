@@ -76,7 +76,7 @@ func TestReadinessIsTheRecoveryRule(t *testing.T) {
 
 // Only the daily briefing gets a Today section, and it comes first.
 func TestTodaySectionIsDailyOnly(t *testing.T) {
-	review := ReviewContext{Today: []string{"Readiness: LOW — recovery is under this person's usual this morning."}}
+	review := ReviewContext{Goals: []string{"Run a half marathon"}, Today: []string{"Readiness: LOW — recovery is under this person's usual this morning."}}
 	user := users.User{DisplayName: "Ana", Timezone: "Europe/Lisbon"}
 	start := time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC)
 

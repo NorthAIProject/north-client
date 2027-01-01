@@ -161,7 +161,7 @@ const latestReadyReport = `-- name: LatestReadyReport :one
 SELECT id, user_id, kind, period_start, period_end, title, body, status, last_error, generated_at, archived_at, created_at, updated_at, helpful FROM reports
 WHERE user_id = $1
   AND kind = $2
-  AND status = 'ready'
+  AND body <> ''
   AND archived_at IS NULL
 ORDER BY period_start DESC
 LIMIT 1
@@ -172,6 +172,8 @@ type LatestReadyReportParams struct {
 	Kind   string
 }
 
+// The newest one with text to read: a report being rewritten keeps its old
+// text until the new one is saved, and so does one whose rewrite failed.
 func (q *Queries) LatestReadyReport(ctx context.Context, arg LatestReadyReportParams) (Report, error) {
 	row := q.db.QueryRow(ctx, latestReadyReport, arg.UserID, arg.Kind)
 	var i Report

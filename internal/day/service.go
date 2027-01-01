@@ -564,7 +564,6 @@ func (s *Service) loadFood(ctx context.Context, user users.User, date time.Time,
 			snap.Food.CarbG += e.Macros.CarbG
 			snap.Food.FatG += e.Macros.FatG
 			snap.Food.Entries++
-			snap.Food.LastAt = later(snap.Food.LastAt, e.LoggedAt)
 		}
 	}
 

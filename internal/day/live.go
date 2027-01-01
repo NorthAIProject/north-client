@@ -126,17 +126,11 @@ type Live struct {
 	Streak int
 }
 
-// BriefingStale reports that something the briefing speaks about was logged
-// after it was written.
+// BriefingStale reports that a workout was finished after the briefing was
+// written. It speaks of today's session as still to come, and of nothing else
+// that is logged during the day.
 func (l Live) BriefingStale() bool {
-	if l.Briefing == nil || l.Briefing.GeneratedAt == nil {
-		return false
-	}
-	last := later(l.Food.LastAt, l.Finished.LastAt)
-	if l.CheckIn != nil {
-		last = later(last, l.CheckIn.UpdatedAt)
-	}
-	return last.After(*l.Briefing.GeneratedAt)
+	return l.Briefing != nil && l.Briefing.GeneratedAt != nil && l.Finished.LastAt.After(*l.Briefing.GeneratedAt)
 }
 
 // LoadLive gathers one date, with Load's error policy: a missing row is an

@@ -46,6 +46,7 @@ func (a *API) Register(g *echo.Group) {
 	}
 	g.POST("/reports/generate", a.generate, generating...)
 	g.POST("/reports/briefing", a.briefing, generating...)
+	g.POST("/reports/briefing/refresh", a.refreshBriefing, generating...)
 	g.POST("/reports/:reportID/regenerate", a.regenerate, generating...)
 }
 
@@ -70,6 +71,16 @@ func (a *API) briefing(c *echo.Context) error {
 	return c.JSON(http.StatusAccepted, detail(rep))
 }
 
+// refreshBriefing rewrites today's briefing where it stands.
+func (a *API) refreshBriefing(c *echo.Context) error {
+	ctx := c.Request().Context()
+	rep, err := a.svc.RefreshBriefing(ctx, auth.MustUser(ctx).ID)
+	if err != nil {
+		return refuse(c, err, "The briefing could not be refreshed.")
+	}
+	return c.JSON(http.StatusAccepted, detail(rep))
+}
+
 // regenerate rewrites a report. The answer may be a different report: the
 // one now being written in its place.
 func (a *API) regenerate(c *echo.Context) error {
@@ -86,15 +97,19 @@ func (a *API) regenerate(c *echo.Context) error {
 }
 
 // refuse answers a generation failure. A conflict carries a code, since the
-// web shows a different line for each: archived (the report is archived) or
-// cooldown (one was already generated this hour).
+// web shows a different line for each: archived (the report is archived),
+// day_over (a past day's briefing) or cooldown (one was already generated this
+// hour).
 func refuse(c *echo.Context, err error, message string) error {
 	if !apperr.Is(err, apperr.ErrConflict) {
 		return httpx.Fail(err, message)
 	}
 	code := "cooldown"
-	if errors.Is(err, ErrArchived) {
+	switch {
+	case errors.Is(err, ErrArchived):
 		code = "archived"
+	case errors.Is(err, ErrDayOver):
+		code = "day_over"
 	}
 	return c.JSON(http.StatusConflict, httpx.ErrorBody{Error: httpx.ErrorDetail{Message: message, Code: code}})
 }

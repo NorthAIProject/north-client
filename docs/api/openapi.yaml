@@ -2462,6 +2462,28 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /reports/briefing/refresh:
+    post:
+      operationId: refreshBriefing
+      summary: Rewrite today's briefing quietly
+      description: >-
+        Queues today's briefing again without posting it to the chat or
+        notifying anyone. The day's first one is delivered as usual. The old text stays readable until
+        the new one is saved; poll GET /reports/{id} for status ready. A 409
+        with code cooldown means one was already generated this hour.
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /reports/{reportID}/regenerate:
     parameters:
       - name: reportID
@@ -2474,9 +2496,11 @@ paths:
       operationId: regenerateReport
       summary: Write a report again
       description: >-
-        Queues the report's week again. The answer may be a different report,
-        the one now being written in its place. A 409 carries code archived
-        (the report is archived) or cooldown (generated this hour).
+        Queues the report's week, or today's briefing, again. The answer may be
+        a different report, the one now being written in its place. A briefing
+        is rewritten quietly, and only on its own day. A 409 carries code
+        archived (the report is archived), day_over (a past day's briefing) or
+        cooldown (generated this hour).
       responses:
         '202':
           description: Queued
@@ -13587,7 +13611,7 @@ components:
           format: date-time
         stale:
           type: boolean
-          description: A meal, workout or check-in was logged after it was written.
+          description: A workout was finished after it was written.
     DayStreakTile:
       type: object
       required: [streak, version]
