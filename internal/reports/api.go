@@ -97,15 +97,19 @@ func (a *API) regenerate(c *echo.Context) error {
 }
 
 // refuse answers a generation failure. A conflict carries a code, since the
-// web shows a different line for each: archived (the report is archived) or
-// cooldown (one was already generated this hour).
+// web shows a different line for each: archived (the report is archived),
+// day_over (a past day's briefing) or cooldown (one was already generated this
+// hour).
 func refuse(c *echo.Context, err error, message string) error {
 	if !apperr.Is(err, apperr.ErrConflict) {
 		return httpx.Fail(err, message)
 	}
 	code := "cooldown"
-	if errors.Is(err, ErrArchived) {
+	switch {
+	case errors.Is(err, ErrArchived):
 		code = "archived"
+	case errors.Is(err, ErrDayOver):
+		code = "day_over"
 	}
 	return c.JSON(http.StatusConflict, httpx.ErrorBody{Error: httpx.ErrorDetail{Message: message, Code: code}})
 }

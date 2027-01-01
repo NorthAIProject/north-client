@@ -82,7 +82,7 @@ func ParseAt(q string, loc *time.Location, at time.Time) Range {
 
 	switch q {
 	case KeyYesterday:
-		yesterday := today.AddDate(0, 0, -1)
+		yesterday := AddDays(today, -1)
 		return Range{
 			Key:   KeyYesterday,
 			Label: "Yesterday",
@@ -95,8 +95,8 @@ func ParseAt(q string, loc *time.Location, at time.Time) Range {
 		return Range{
 			Key:   KeyWeek,
 			Label: "Last 7 days",
-			Since: today.AddDate(0, 0, -6),
-			Until: today.AddDate(0, 0, 1),
+			Since: AddDays(today, -6),
+			Until: AddDays(today, 1),
 			Grain: GrainDay,
 			loc:   loc,
 		}
@@ -104,8 +104,8 @@ func ParseAt(q string, loc *time.Location, at time.Time) Range {
 		return Range{
 			Key:   KeyMonth,
 			Label: "Last 30 days",
-			Since: today.AddDate(0, 0, -29),
-			Until: today.AddDate(0, 0, 1),
+			Since: AddDays(today, -29),
+			Until: AddDays(today, 1),
 			Grain: GrainDay,
 			loc:   loc,
 		}
@@ -118,7 +118,7 @@ func ParseAt(q string, loc *time.Location, at time.Time) Range {
 			Key:   KeyYear,
 			Label: "Last 12 months",
 			Since: StartOfMonth(today.AddDate(0, -11, 0)),
-			Until: today.AddDate(0, 0, 1),
+			Until: AddDays(today, 1),
 			Grain: GrainMonth,
 			loc:   loc,
 		}
@@ -126,8 +126,8 @@ func ParseAt(q string, loc *time.Location, at time.Time) Range {
 		return Range{
 			Key:   KeyQuarter,
 			Label: "Last 90 days",
-			Since: today.AddDate(0, 0, -89),
-			Until: today.AddDate(0, 0, 1),
+			Since: AddDays(today, -89),
+			Until: AddDays(today, 1),
 			Grain: GrainWeek,
 			loc:   loc,
 		}
@@ -136,7 +136,7 @@ func ParseAt(q string, loc *time.Location, at time.Time) Range {
 			Key:   KeyToday,
 			Label: "Today",
 			Since: today,
-			Until: today.AddDate(0, 0, 1),
+			Until: AddDays(today, 1),
 			Grain: GrainHour,
 			loc:   loc,
 		}
@@ -204,7 +204,7 @@ func (r Range) Days() int {
 	since := StartOfDay(r.Since)
 	until := StartOfDay(r.Until)
 	n := 0
-	for d := since; d.Before(until); d = d.AddDate(0, 0, 1) {
+	for d := since; d.Before(until); d = AddDays(d, 1) {
 		n++
 	}
 	if n == 0 {
@@ -220,7 +220,7 @@ func (r Range) Previous() Range {
 	prev := Range{
 		Key:   r.Key,
 		Label: "Previous " + r.Label,
-		Since: r.Since.AddDate(0, 0, -days),
+		Since: AddDays(r.Since, -days),
 		Until: r.Since,
 		Grain: r.Grain,
 		loc:   r.loc,
@@ -266,11 +266,11 @@ func (r Range) hourBuckets() []Bucket {
 
 func (r Range) dayBuckets() []Bucket {
 	out := make([]Bucket, 0, r.Days())
-	for d := StartOfDay(r.Since); d.Before(r.Until); d = d.AddDate(0, 0, 1) {
+	for d := StartOfDay(r.Since); d.Before(r.Until); d = AddDays(d, 1) {
 		out = append(out, Bucket{
 			Label: d.Format("2 Jan"),
 			Start: d,
-			End:   d.AddDate(0, 0, 1),
+			End:   AddDays(d, 1),
 		})
 	}
 	return out
@@ -300,8 +300,8 @@ func (r Range) monthBuckets() []Bucket {
 
 func (r Range) weekBuckets() []Bucket {
 	out := make([]Bucket, 0, r.Days()/7+1)
-	for d := StartOfDay(r.Since); d.Before(r.Until); d = d.AddDate(0, 0, 7) {
-		end := d.AddDate(0, 0, 7)
+	for d := StartOfDay(r.Since); d.Before(r.Until); d = AddDays(d, 7) {
+		end := AddDays(d, 7)
 		if end.After(r.Until) {
 			end = r.Until
 		}
