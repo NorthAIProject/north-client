@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg" // stills arrive as JPEG; registered for DecodeConfig
@@ -200,6 +201,7 @@ type Repository interface {
 	LatestCreatedAt(ctx context.Context, userID uuid.UUID, kind string) (time.Time, bool, error)
 	GetMedia(ctx context.Context, id, userID uuid.UUID) (Media, error)
 	DeleteMedia(ctx context.Context, id, userID uuid.UUID) (string, error)
+	OfKind(ctx context.Context, userID uuid.UUID, kind string) ([]StoredObject, error)
 	LatestOfKinds(ctx context.Context, userID uuid.UUID, kinds []string, name string) (Media, error)
 	GetMediaByID(ctx context.Context, id uuid.UUID) (Media, error)
 	CreateAnalysis(ctx context.Context, in NewAnalysis) (analysis.Analysis, error)
@@ -711,6 +713,28 @@ func (s *Service) DeleteOwned(ctx context.Context, userID, id uuid.UUID) error {
 		return apperr.Wrap(err, "delete stored object")
 	}
 	return nil
+}
+
+// DeleteProgressPhotos removes every progress photo this person has. Unlike
+// DeleteOwned the object goes before the record, so a photo that storage would
+// not delete keeps its record and the next try finds it. One failure does not
+// stop the rest.
+func (s *Service) DeleteProgressPhotos(ctx context.Context, userID uuid.UUID) error {
+	photos, err := s.repo.OfKind(ctx, userID, KindProgressPhoto)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, p := range photos {
+		if err := s.storage.Delete(ctx, p.Key); err != nil {
+			failed = append(failed, apperr.Wrap(err, "delete stored photo"))
+			continue
+		}
+		if _, err := s.repo.DeleteMedia(ctx, p.ID, userID); err != nil && !apperr.Is(err, apperr.ErrNotFound) {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
 }
 
 // UploadFile stores a document the coach should read this turn: a PDF, a Word

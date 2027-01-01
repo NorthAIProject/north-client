@@ -344,3 +344,61 @@ func (r *PostgresRepository) Comparison(ctx context.Context, userID uuid.UUID) (
 		Provider: row.ProviderLabel, CreatedAt: row.CreatedAt,
 	}, nil
 }
+
+// ClearPhotoText removes what models wrote about this person's photos: the
+// comparison, the cues beside each range, the notes of older estimates, and
+// readings no check took. The ranges themselves stay.
+func (r *PostgresRepository) ClearPhotoText(ctx context.Context, userID uuid.UUID) error {
+	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		q := r.q.WithTx(tx)
+		for _, clear := range []func(context.Context, uuid.UUID) error{
+			q.DeleteComparison, q.DeleteUnsavedPhotoEstimates, q.ClearPhotoEstimateText, q.ClearAssistNotes,
+		} {
+			if err := clear(ctx, userID); err != nil {
+				return apperr.Wrap(err, "clear progress photo text")
+			}
+		}
+		return nil
+	})
+}
+
+func (r *PostgresRepository) CreateScan(ctx context.Context, userID uuid.UUID, s Scan) (Scan, error) {
+	row, err := r.q.CreateScan(ctx, progresschecksdb.CreateScanParams{
+		UserID: userID, ScannedOn: date(s.ScannedOn), Method: s.Method, BodyFatPct: s.BodyFatPct,
+	})
+	if err != nil {
+		return Scan{}, apperr.Wrap(err, "create body scan")
+	}
+	return scanFromDB(row), nil
+}
+
+// Scans is every scan, newest first.
+func (r *PostgresRepository) Scans(ctx context.Context, userID uuid.UUID) ([]Scan, error) {
+	rows, err := r.q.ListScans(ctx, userID)
+	if err != nil {
+		return nil, apperr.Wrap(err, "list body scans")
+	}
+	out := make([]Scan, len(rows))
+	for i, row := range rows {
+		out[i] = scanFromDB(row)
+	}
+	return out, nil
+}
+
+func (r *PostgresRepository) DeleteScan(ctx context.Context, id, userID uuid.UUID) error {
+	n, err := r.q.DeleteScan(ctx, progresschecksdb.DeleteScanParams{ID: id, UserID: userID})
+	if err != nil {
+		return apperr.Wrap(err, "delete body scan")
+	}
+	if n == 0 {
+		return apperr.ErrNotFound
+	}
+	return nil
+}
+
+func scanFromDB(row progresschecksdb.BodyScan) Scan {
+	return Scan{
+		ID: row.ID, ScannedOn: row.ScannedOn.Time, Method: row.Method,
+		BodyFatPct: row.BodyFatPct, CreatedAt: row.CreatedAt,
+	}
+}

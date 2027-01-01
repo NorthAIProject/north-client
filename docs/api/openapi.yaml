@@ -8072,6 +8072,87 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /progress/photos:
+    delete:
+      operationId: deleteProgressPhotos
+      summary: Delete every kept progress photo, and what models wrote about them
+      description: |
+        Measurements, ranges and dates stay. The comparison, visual cues and
+        estimate notes go with the photos. Answers with the checks as they are
+        now.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressChecks'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /progress/scans:
+    get:
+      operationId: listBodyScans
+      summary: Body fat from real scans the person entered, newest first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyScans'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: addBodyScan
+      summary: Add a scan as its own dated point
+      description: It changes no estimate, and is never sent to the model that reads photos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BodyScanInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyScans'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /progress/scans/{scanID}:
+    delete:
+      operationId: deleteBodyScan
+      summary: Delete one scan
+      parameters:
+        - name: scanID
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyScans'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /progress/schedule:
     get:
       operationId: getProgressSchedule
@@ -12242,6 +12323,45 @@ components:
           $ref: '#/components/schemas/BodyComposition'
         photoEstimate:
           $ref: '#/components/schemas/PhotoEstimate'
+    BodyScanInput:
+      type: object
+      required: [method, bodyFatPct]
+      properties:
+        scannedOn:
+          type: string
+          format: date
+          description: Defaults to today.
+        method:
+          type: string
+          description: dexa, bod_pod, hydrostatic, mri or other.
+        bodyFatPct:
+          type: number
+          format: double
+          description: 1 to 75.
+    BodyScan:
+      type: object
+      required: [id, scannedOn, method, bodyFatPct]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scannedOn:
+          type: string
+          format: date
+        method:
+          type: string
+          description: dexa, bod_pod, hydrostatic, mri or other, as an open string.
+        bodyFatPct:
+          type: number
+          format: double
+    BodyScans:
+      type: object
+      required: [scans]
+      properties:
+        scans:
+          type: array
+          items:
+            $ref: '#/components/schemas/BodyScan'
     BodyFatSetup:
       type: object
       properties:

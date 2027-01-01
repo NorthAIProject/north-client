@@ -21,6 +21,7 @@ import (
 type Photos interface {
 	UploadProgressPhoto(ctx context.Context, userID uuid.UUID, filename string, size int64, body io.Reader) (media.Media, error)
 	DeleteOwned(ctx context.Context, userID, id uuid.UUID) error
+	DeleteProgressPhotos(ctx context.Context, userID uuid.UUID) error
 	SignedURL(ctx context.Context, userID, id uuid.UUID) (string, error)
 	ReadBytes(ctx context.Context, userID, mediaID uuid.UUID) (string, []byte, error)
 }
@@ -59,6 +60,10 @@ type Repository interface {
 	Comparison(ctx context.Context, userID uuid.UUID) (Comparison, error)
 	CreatePhotoEstimate(ctx context.Context, userID uuid.UUID, e PhotoEstimate) (PhotoEstimate, error)
 	UnsavedPhotoEstimate(ctx context.Context, id, userID uuid.UUID) (PhotoEstimate, error)
+	ClearPhotoText(ctx context.Context, userID uuid.UUID) error
+	CreateScan(ctx context.Context, userID uuid.UUID, s Scan) (Scan, error)
+	Scans(ctx context.Context, userID uuid.UUID) ([]Scan, error)
+	DeleteScan(ctx context.Context, id, userID uuid.UUID) error
 }
 
 // Awards checks a person's badges after a write. awards.Service satisfies it.

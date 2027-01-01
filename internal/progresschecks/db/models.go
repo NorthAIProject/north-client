@@ -11,6 +11,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type BodyScan struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	ScannedOn  pgtype.Date
+	Method     string
+	BodyFatPct float64
+	CreatedAt  time.Time
+}
+
 type ProgressCheck struct {
 	ID               uuid.UUID
 	UserID           uuid.UUID

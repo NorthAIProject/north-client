@@ -104,3 +104,29 @@ WHERE user_id = @user_id AND check_id = ANY(@check_ids::uuid[]);
 -- name: DeleteStalePhotoEstimates :exec
 DELETE FROM progress_photo_estimates
 WHERE user_id = $1 AND check_id IS NULL AND created_at < now() - interval '1 day';
+
+-- name: CreateScan :one
+INSERT INTO body_scans (user_id, scanned_on, method, body_fat_pct)
+VALUES ($1, $2, $3, $4)
+RETURNING *;
+
+-- name: ListScans :many
+SELECT * FROM body_scans
+WHERE user_id = $1
+ORDER BY scanned_on DESC, created_at DESC;
+
+-- name: DeleteScan :execrows
+DELETE FROM body_scans WHERE id = $1 AND user_id = $2;
+
+-- name: DeleteComparison :exec
+DELETE FROM progress_check_comparisons WHERE user_id = $1;
+
+-- name: DeleteUnsavedPhotoEstimates :exec
+DELETE FROM progress_photo_estimates WHERE user_id = $1 AND check_id IS NULL;
+
+-- name: ClearPhotoEstimateText :exec
+UPDATE progress_photo_estimates SET visual_cues = '{}', uncertainty_factors = '{}'
+WHERE user_id = $1;
+
+-- name: ClearAssistNotes :exec
+UPDATE progress_checks SET assist_notes = '' WHERE user_id = $1;

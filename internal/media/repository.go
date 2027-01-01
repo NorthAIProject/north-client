@@ -98,6 +98,25 @@ func (r *PostgresRepository) GetMedia(ctx context.Context, id, userID uuid.UUID)
 	return mediaFromDB(row), nil
 }
 
+// StoredObject is a file's record and where its bytes are.
+type StoredObject struct {
+	ID  uuid.UUID
+	Key string
+}
+
+// OfKind is every file of one kind a person has.
+func (r *PostgresRepository) OfKind(ctx context.Context, userID uuid.UUID, kind string) ([]StoredObject, error) {
+	rows, err := r.q.ListUserMediaByKind(ctx, mediadb.ListUserMediaByKindParams{UserID: userID, Kind: kind})
+	if err != nil {
+		return nil, apperr.Wrap(err, "list media of kind %s", kind)
+	}
+	out := make([]StoredObject, len(rows))
+	for i, row := range rows {
+		out[i] = StoredObject{ID: row.ID, Key: row.StorageKey}
+	}
+	return out, nil
+}
+
 // DeleteMedia removes a record this person owns and returns its storage key.
 func (r *PostgresRepository) DeleteMedia(ctx context.Context, id, userID uuid.UUID) (string, error) {
 	key, err := r.q.DeleteMedia(ctx, mediadb.DeleteMediaParams{ID: id, UserID: userID})
