@@ -453,7 +453,7 @@ func routes(
 	}
 	// Plates of food scanned on the nutrition page go to the same place.
 	photos := photoassist.New(aicredSvc, appVision)
-	progressSvc.WithAssist(photos)
+	progressSvc.WithAssist(photos).WithBodyFatPhotos(cfg.ProgressBodyFatPhotos)
 
 	// North as an MCP *client*: the calendar somebody connected, reached over
 	// somebody else's server. The opposite direction from the /mcp route below,

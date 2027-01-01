@@ -16,3 +16,5 @@ type (
 )
 
 type Comparison = progresscheck.Comparison
+
+type PhotoEstimate = progresscheck.PhotoEstimate

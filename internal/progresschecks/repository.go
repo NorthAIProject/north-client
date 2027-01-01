@@ -53,15 +53,29 @@ func (r *PostgresRepository) Create(ctx context.Context, userID uuid.UUID, in In
 		return Check{}, apperr.Wrap(err, "create progress check")
 	}
 	for _, p := range photos {
-		if err := q.AddCheckPhoto(ctx, progresschecksdb.AddCheckPhotoParams{
+		if err = q.AddCheckPhoto(ctx, progresschecksdb.AddCheckPhotoParams{
 			CheckID: row.ID, MediaID: p.MediaID, Pose: string(p.Pose),
 		}); err != nil {
 			return Check{}, apperr.Wrap(err, "add progress photo")
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if in.PhotoEstimateID != nil {
+		n, attachErr := q.AttachPhotoEstimate(ctx, progresschecksdb.AttachPhotoEstimateParams{
+			CheckID: row.ID, ID: *in.PhotoEstimateID, UserID: userID,
+		})
+		if attachErr != nil {
+			return Check{}, apperr.Wrap(attachErr, "attach photo estimate")
+		}
+		if n == 0 {
+			// Another save took it since the service looked.
+			return Check{}, apperr.Wrap(apperr.ErrConflict, "photo estimate already saved")
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
 		return Check{}, apperr.Wrap(err, "commit progress check")
 	}
+	// Nothing may fail from here: the caller removes the stored photos when
+	// Create does, and this check already has them.
 	check := fromDB(row)
 	check.Photos = photos
 	return check, nil
@@ -79,10 +93,13 @@ func (r *PostgresRepository) Get(ctx context.Context, id, userID uuid.UUID) (Che
 	if err != nil {
 		return Check{}, err
 	}
+	if checks, err = r.withEstimates(ctx, userID, checks); err != nil {
+		return Check{}, err
+	}
 	return checks[0], nil
 }
 
-// List is the newest checks first, each with its photos.
+// List is the newest checks first, each with its photos and estimate.
 func (r *PostgresRepository) List(ctx context.Context, userID uuid.UUID, limit int) ([]Check, error) {
 	rows, err := r.q.ListChecks(ctx, progresschecksdb.ListChecksParams{UserID: userID, Limit: int32(limit)})
 	if err != nil {
@@ -92,7 +109,83 @@ func (r *PostgresRepository) List(ctx context.Context, userID uuid.UUID, limit i
 	for i, row := range rows {
 		out[i] = fromDB(row)
 	}
-	return r.withPhotos(ctx, userID, out)
+	if out, err = r.withPhotos(ctx, userID, out); err != nil {
+		return nil, err
+	}
+	return r.withEstimates(ctx, userID, out)
+}
+
+// withEstimates adds the body fat reading to each check saved with one.
+func (r *PostgresRepository) withEstimates(ctx context.Context, userID uuid.UUID, checks []Check) ([]Check, error) {
+	if len(checks) == 0 {
+		return checks, nil
+	}
+	ids := make([]uuid.UUID, len(checks))
+	index := make(map[uuid.UUID]int, len(checks))
+	for i, c := range checks {
+		ids[i], index[c.ID] = c.ID, i
+	}
+	rows, err := r.q.ListPhotoEstimates(ctx, progresschecksdb.ListPhotoEstimatesParams{UserID: userID, CheckIds: ids})
+	if err != nil {
+		return nil, apperr.Wrap(err, "list photo estimates")
+	}
+	for _, row := range rows {
+		if row.CheckID != nil {
+			e := estimateFromDB(row)
+			checks[index[*row.CheckID]].PhotoEstimate = &e
+		}
+	}
+	return checks, nil
+}
+
+// CreatePhotoEstimate keeps a reading until the check that uses it is saved,
+// and clears this person's abandoned ones.
+func (r *PostgresRepository) CreatePhotoEstimate(ctx context.Context, userID uuid.UUID, e PhotoEstimate) (PhotoEstimate, error) {
+	if err := r.q.DeleteStalePhotoEstimates(ctx, userID); err != nil {
+		return PhotoEstimate{}, apperr.Wrap(err, "delete stale photo estimates")
+	}
+	poses := make([]string, len(e.Poses))
+	for i, p := range e.Poses {
+		poses[i] = string(p)
+	}
+	row, err := r.q.CreatePhotoEstimate(ctx, progresschecksdb.CreatePhotoEstimateParams{
+		UserID: userID, LowPct: e.Low, HighPct: e.High, Quality: string(e.Quality), Lighting: e.Lighting,
+		Poses: poses, PoseState: string(e.PoseState),
+		VisualCues: e.VisualCues, UncertaintyFactors: e.UncertaintyFactors,
+		ProviderLabel: e.Provider, Model: e.Model, PromptVersion: int32(e.PromptVersion),
+	})
+	if err != nil {
+		return PhotoEstimate{}, apperr.Wrap(err, "create photo estimate")
+	}
+	return estimateFromDB(row), nil
+}
+
+// UnsavedPhotoEstimate is a reading no check has taken yet; ErrNotFound when
+// it is gone, saved, or someone else's.
+func (r *PostgresRepository) UnsavedPhotoEstimate(ctx context.Context, id, userID uuid.UUID) (PhotoEstimate, error) {
+	row, err := r.q.GetUnsavedPhotoEstimate(ctx, progresschecksdb.GetUnsavedPhotoEstimateParams{ID: id, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PhotoEstimate{}, apperr.ErrNotFound
+	}
+	if err != nil {
+		return PhotoEstimate{}, apperr.Wrap(err, "get photo estimate")
+	}
+	return estimateFromDB(row), nil
+}
+
+func estimateFromDB(row progresschecksdb.ProgressPhotoEstimate) PhotoEstimate {
+	poses := make([]progresscheck.Pose, len(row.Poses))
+	for i, p := range row.Poses {
+		poses[i] = progresscheck.Pose(p)
+	}
+	return PhotoEstimate{
+		ID: row.ID, Range: bodycomp.Range{Low: row.LowPct, High: row.HighPct},
+		Quality: progresscheck.Quality(row.Quality), Lighting: row.Lighting,
+		Poses: poses, PoseState: progresscheck.PoseState(row.PoseState),
+		VisualCues: row.VisualCues, UncertaintyFactors: row.UncertaintyFactors,
+		Provider: row.ProviderLabel, Model: row.Model, PromptVersion: int(row.PromptVersion),
+		CreatedAt: row.CreatedAt,
+	}
 }
 
 func (r *PostgresRepository) withPhotos(ctx context.Context, userID uuid.UUID, checks []Check) ([]Check, error) {

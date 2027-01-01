@@ -1,5 +1,6 @@
 {
   "available": true,
   "providerLabel": "OpenAI",
-  "ownProvider": true
+  "ownProvider": true,
+  "bodyFat": true
 }

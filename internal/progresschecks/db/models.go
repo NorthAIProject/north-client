@@ -46,3 +46,21 @@ type ProgressCheckSchedule struct {
 	NextDueOn pgtype.Date
 	UpdatedAt time.Time
 }
+
+type ProgressPhotoEstimate struct {
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	CheckID            *uuid.UUID
+	LowPct             float64
+	HighPct            float64
+	Quality            string
+	Lighting           string
+	Poses              []string
+	PoseState          string
+	VisualCues         []string
+	UncertaintyFactors []string
+	ProviderLabel      string
+	Model              string
+	PromptVersion      int32
+	CreatedAt          time.Time
+}

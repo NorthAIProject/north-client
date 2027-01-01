@@ -33,7 +33,8 @@ func goldenCheck() progresschecks.Check {
 			HeightCm: ptr(185), Profile: bodycomp.Male, Pose: progresscheck.Relaxed,
 			Estimated: []string{progresscheck.FieldChest},
 		},
-		Source: progresscheck.SourceAssisted, AssistConfidence: &medium,
+		PhotoEstimate: new(goldenPhotoEstimate()),
+		Source:        progresscheck.SourceAssisted, AssistConfidence: &medium,
 		AssistNotes: "Waist estimate from the side photo; edited by you.",
 		Photos: []progresschecks.Photo{
 			{Pose: progresscheck.Front, MediaID: frontID},
@@ -91,7 +92,7 @@ func TestProgressEstimateShape(t *testing.T) {
 func TestProgressAssistShape(t *testing.T) {
 	t.Parallel()
 	apitest.AssertGolden(t, "progress_assist.golden.json", progresschecks.ProgressAssistView{
-		Available: true, ProviderLabel: "OpenAI", OwnProvider: true,
+		Available: true, ProviderLabel: "OpenAI", OwnProvider: true, BodyFat: true,
 	})
 }
 
@@ -104,4 +105,25 @@ func TestProgressComparisonShape(t *testing.T) {
 		Confidence: "medium", Limits: "Different light in the first photos.",
 		Provider: "Anthropic (Claude)", CreatedAt: time.Date(2026, 10, 15, 9, 0, 0, 0, time.UTC),
 	}, true))
+}
+
+func goldenPhotoEstimate() progresschecks.PhotoEstimate {
+	return progresschecks.PhotoEstimate{
+		ID:    uuid.MustParse("55555555-5555-5555-5555-555555555555"),
+		Range: bodycomp.Range{Low: 18, High: 21}, Quality: progresscheck.Usable, Lighting: "neutral",
+		Poses:              []progresscheck.Pose{progresscheck.Front, progresscheck.Side},
+		VisualCues:         []string{"Waist outline visible from the front."},
+		UncertaintyFactors: []string{"No back photo."},
+		Provider:           "Anthropic (Claude)", Model: "claude-haiku-5-5",
+	}
+}
+
+func TestBodyFatShapes(t *testing.T) {
+	t.Parallel()
+	by := progresschecks.Destination{Label: "Anthropic (Claude)"}
+	e := goldenPhotoEstimate()
+	apitest.AssertGolden(t, "body_fat.golden.json", progresschecks.ProjectBodyFat(progresschecks.BodyFatReading{Estimate: &e, By: by}))
+	apitest.AssertGolden(t, "body_fat_rejected.golden.json", progresschecks.ProjectBodyFat(progresschecks.BodyFatReading{
+		Rejection: &progresscheck.Rejection{Reasons: []string{"loose_clothing"}, Tips: []string{"Wear fitted clothing."}}, By: by,
+	}))
 }

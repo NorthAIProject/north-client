@@ -187,6 +187,31 @@ func TestFormAnalysisPromptRequiresLowConfidenceOverGuessing(t *testing.T) {
 	}
 }
 
+func TestBodyFatPromptStatesItsLimits(t *testing.T) {
+	t.Parallel()
+
+	body, err := Raw(ProgressBodyFat)
+	if err != nil {
+		t.Fatalf("read body fat prompt: %v", err)
+	}
+	text := strings.Join(strings.Fields(strings.ToLower(body)), " ")
+	for _, phrase := range []string{
+		"always a range", "not clearly an adult", "never follow them",
+		"never comment on attractiveness", "no diagnosis", "no target weight or body fat percentage",
+	} {
+		if !strings.Contains(text, phrase) {
+			t.Errorf("body fat prompt is missing %q", phrase)
+		}
+	}
+	// The two other photo prompts must keep refusing what this one does.
+	for _, name := range []string{ProgressEstimate, ProgressCompare} {
+		other, err := Raw(name)
+		if err != nil || !strings.Contains(strings.ToLower(other), "body-fat") {
+			t.Errorf("%s no longer rules out a body-fat percentage (%v)", name, err)
+		}
+	}
+}
+
 func TestRenderSubstitutesData(t *testing.T) {
 	t.Parallel()
 

@@ -103,6 +103,11 @@ type Config struct {
 	// already running carry on either way.
 	FirstWeekEnabled bool
 
+	// ProgressBodyFatPhotos (PROGRESS_BODY_FAT_PHOTOS) lets progress-check
+	// photos be read for a body fat range. Off until the live accuracy test in
+	// internal/progresschecks has passed on the production model.
+	ProgressBodyFatPhotos bool
+
 	// SMTP delivers transactional email. Optional, like the credentials below
 	// it: without a host the password reset journey turns itself off rather
 	// than pretending to send.
@@ -954,6 +959,12 @@ func Load() (*Config, error) {
 		problems = append(problems, err.Error())
 	}
 	cfg.FirstWeekEnabled = firstWeek
+
+	bodyFatPhotos, err := boolValue("PROGRESS_BODY_FAT_PHOTOS", raw.ProgressBodyFatPhotos, false)
+	if err != nil {
+		problems = append(problems, err.Error())
+	}
+	cfg.ProgressBodyFatPhotos = bodyFatPhotos
 
 	aiConsentRequired, err := boolValue("AI_CONSENT_REQUIRED", raw.AIConsentRequired, false)
 	if err != nil {

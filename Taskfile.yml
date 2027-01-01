@@ -185,6 +185,7 @@ tasks:
       # Every eval package. Two are not under internal/ai, and a live tier that
       # is never run passes for the worst possible reason.
       - go test -tags live -count=1 -v ./internal/ai/... ./internal/capture/eval/... ./internal/mealscan/
+      - go test -tags live -count=1 -v -run TestBodyFatLive ./internal/progresschecks/
 
   vet:
     desc: Run go vet

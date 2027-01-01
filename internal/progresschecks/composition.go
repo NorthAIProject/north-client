@@ -69,6 +69,9 @@ func Compose(c Check, f Facts) Composition {
 	if c.WeightKg != nil {
 		in.WeightKg = *c.WeightKg
 	}
+	if c.PhotoEstimate != nil {
+		in.Photo = c.PhotoEstimate.Photo()
+	}
 	out := Composition{Unavailable: f.blocked(c.MeasuredOn)}
 	in.Adult = out.Unavailable == ""
 	out.Result = bodycomp.Compute(in)

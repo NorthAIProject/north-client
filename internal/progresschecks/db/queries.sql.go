@@ -29,6 +29,26 @@ func (q *Queries) AddCheckPhoto(ctx context.Context, arg AddCheckPhotoParams) er
 	return err
 }
 
+const attachPhotoEstimate = `-- name: AttachPhotoEstimate :execrows
+UPDATE progress_photo_estimates SET check_id = $1::uuid
+WHERE id = $2 AND user_id = $3 AND check_id IS NULL
+`
+
+type AttachPhotoEstimateParams struct {
+	CheckID uuid.UUID
+	ID      uuid.UUID
+	UserID  uuid.UUID
+}
+
+// Only an estimate nobody saved yet, so two saves cannot share one.
+func (q *Queries) AttachPhotoEstimate(ctx context.Context, arg AttachPhotoEstimateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, attachPhotoEstimate, arg.CheckID, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createCheck = `-- name: CreateCheck :one
 INSERT INTO progress_checks (
     user_id, measured_on, weight_kg, weight_carried,
@@ -108,6 +128,66 @@ func (q *Queries) CreateCheck(ctx context.Context, arg CreateCheckParams) (Progr
 	return i, err
 }
 
+const createPhotoEstimate = `-- name: CreatePhotoEstimate :one
+INSERT INTO progress_photo_estimates (
+    user_id, low_pct, high_pct, quality, lighting, poses, pose_state,
+    visual_cues, uncertainty_factors, provider_label, model, prompt_version
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, user_id, check_id, low_pct, high_pct, quality, lighting, poses, pose_state, visual_cues, uncertainty_factors, provider_label, model, prompt_version, created_at
+`
+
+type CreatePhotoEstimateParams struct {
+	UserID             uuid.UUID
+	LowPct             float64
+	HighPct            float64
+	Quality            string
+	Lighting           string
+	Poses              []string
+	PoseState          string
+	VisualCues         []string
+	UncertaintyFactors []string
+	ProviderLabel      string
+	Model              string
+	PromptVersion      int32
+}
+
+func (q *Queries) CreatePhotoEstimate(ctx context.Context, arg CreatePhotoEstimateParams) (ProgressPhotoEstimate, error) {
+	row := q.db.QueryRow(ctx, createPhotoEstimate,
+		arg.UserID,
+		arg.LowPct,
+		arg.HighPct,
+		arg.Quality,
+		arg.Lighting,
+		arg.Poses,
+		arg.PoseState,
+		arg.VisualCues,
+		arg.UncertaintyFactors,
+		arg.ProviderLabel,
+		arg.Model,
+		arg.PromptVersion,
+	)
+	var i ProgressPhotoEstimate
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.CheckID,
+		&i.LowPct,
+		&i.HighPct,
+		&i.Quality,
+		&i.Lighting,
+		&i.Poses,
+		&i.PoseState,
+		&i.VisualCues,
+		&i.UncertaintyFactors,
+		&i.ProviderLabel,
+		&i.Model,
+		&i.PromptVersion,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteCheck = `-- name: DeleteCheck :execrows
 DELETE FROM progress_checks WHERE id = $1 AND user_id = $2
 `
@@ -131,6 +211,16 @@ DELETE FROM progress_check_schedules WHERE user_id = $1
 
 func (q *Queries) DeleteSchedule(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteSchedule, userID)
+	return err
+}
+
+const deleteStalePhotoEstimates = `-- name: DeleteStalePhotoEstimates :exec
+DELETE FROM progress_photo_estimates
+WHERE user_id = $1 AND check_id IS NULL AND created_at < now() - interval '1 day'
+`
+
+func (q *Queries) DeleteStalePhotoEstimates(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteStalePhotoEstimates, userID)
 	return err
 }
 
@@ -226,6 +316,40 @@ func (q *Queries) GetSchedule(ctx context.Context, userID uuid.UUID) (ProgressCh
 	return i, err
 }
 
+const getUnsavedPhotoEstimate = `-- name: GetUnsavedPhotoEstimate :one
+SELECT id, user_id, check_id, low_pct, high_pct, quality, lighting, poses, pose_state, visual_cues, uncertainty_factors, provider_label, model, prompt_version, created_at FROM progress_photo_estimates
+WHERE id = $1 AND user_id = $2 AND check_id IS NULL AND created_at >= now() - interval '1 day'
+`
+
+type GetUnsavedPhotoEstimateParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Past a day it is as good as deleted, which happens on the next reading.
+func (q *Queries) GetUnsavedPhotoEstimate(ctx context.Context, arg GetUnsavedPhotoEstimateParams) (ProgressPhotoEstimate, error) {
+	row := q.db.QueryRow(ctx, getUnsavedPhotoEstimate, arg.ID, arg.UserID)
+	var i ProgressPhotoEstimate
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.CheckID,
+		&i.LowPct,
+		&i.HighPct,
+		&i.Quality,
+		&i.Lighting,
+		&i.Poses,
+		&i.PoseState,
+		&i.VisualCues,
+		&i.UncertaintyFactors,
+		&i.ProviderLabel,
+		&i.Model,
+		&i.PromptVersion,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listCheckPhotos = `-- name: ListCheckPhotos :many
 SELECT p.check_id, p.media_id, p.pose
 FROM progress_check_photos p
@@ -302,6 +426,52 @@ func (q *Queries) ListChecks(ctx context.Context, arg ListChecksParams) ([]Progr
 			&i.EquationProfile,
 			&i.PoseState,
 			&i.EstimatedFields,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPhotoEstimates = `-- name: ListPhotoEstimates :many
+SELECT id, user_id, check_id, low_pct, high_pct, quality, lighting, poses, pose_state, visual_cues, uncertainty_factors, provider_label, model, prompt_version, created_at FROM progress_photo_estimates
+WHERE user_id = $1 AND check_id = ANY($2::uuid[])
+`
+
+type ListPhotoEstimatesParams struct {
+	UserID   uuid.UUID
+	CheckIds []uuid.UUID
+}
+
+func (q *Queries) ListPhotoEstimates(ctx context.Context, arg ListPhotoEstimatesParams) ([]ProgressPhotoEstimate, error) {
+	rows, err := q.db.Query(ctx, listPhotoEstimates, arg.UserID, arg.CheckIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProgressPhotoEstimate{}
+	for rows.Next() {
+		var i ProgressPhotoEstimate
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.CheckID,
+			&i.LowPct,
+			&i.HighPct,
+			&i.Quality,
+			&i.Lighting,
+			&i.Poses,
+			&i.PoseState,
+			&i.VisualCues,
+			&i.UncertaintyFactors,
+			&i.ProviderLabel,
+			&i.Model,
+			&i.PromptVersion,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

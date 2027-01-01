@@ -48,6 +48,7 @@ const (
 	MealScan            = "meal_scan.md"
 	ProgressEstimate    = "progress_estimate.md"
 	ProgressCompare     = "progress_compare.md"
+	ProgressBodyFat     = "progress_body_fat.md"
 	CoachOutreach       = "coach_outreach.md"
 	DailyPost           = "daily_post.md"
 	DailyPostReview     = "daily_post_review.md"
