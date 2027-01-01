@@ -149,12 +149,22 @@ type Food struct {
 	CarbG    float64
 	FatG     float64
 
+	// Entries were logged in this app, the last of them at LastAt. Food synced
+	// from another app adds to the totals and to neither of these.
+	Entries int
+	LastAt  time.Time
+
 	// Goal is zero when no macro plan has been generated; HasGoal says which.
 	HasGoal      bool
 	CalorieGoal  float64
 	ProteinGoalG float64
 	CarbGoalG    float64
 	FatGoalG     float64
+}
+
+// Logged reports whether anything eaten is known, from this app or another.
+func (f Food) Logged() bool {
+	return f.Entries > 0 || f.Calories > 0 || f.ProteinG > 0 || f.CarbG > 0 || f.FatG > 0
 }
 
 // Water is one day's drinking against the target.
@@ -226,6 +236,8 @@ type Workouts struct {
 	Minutes  int
 	Calories float64
 	Labels   []string
+	// LastAt is when the last of them ended.
+	LastAt time.Time
 }
 
 // Body is the latest measurement and what it means.

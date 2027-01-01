@@ -143,6 +143,23 @@ type WeekProgress struct {
 	// session this morning; empty otherwise, and empty for any week but the
 	// current one. It wins over Volume for that day only.
 	LighterToday string
+
+	// week is what was recorded, as the rules in plan read it.
+	week plan.Week
+}
+
+// FreeDays are the weekdays, soonest first, that the untrained session on
+// weekday could move to as of now: exactly the ones MoveSession accepts.
+func (w WeekProgress) FreeDays(weekday string, now time.Time) []string {
+	today := plan.WeekPosition(now.In(w.Start.Location()).Weekday().String())
+	var out []string
+	for i := today; i < 7; i++ {
+		to := w.Start.AddDate(0, 0, i).Weekday().String()
+		if _, err := w.week.Move(weekday, to, today, w.Completed); err == nil {
+			out = append(out, to)
+		}
+	}
+	return out
 }
 
 // VolumeOn is the volume a day trains at this week: a deload on a day taken
@@ -264,6 +281,33 @@ func (s *Service) NextWeek(ctx context.Context, user users.User, now time.Time) 
 	// No Next: the session to train next is this week's until this week is
 	// done, and WeekProgress is what knows that.
 	return s.resolve(ctx, user, week, nil, now)
+}
+
+// WeekOf is the week containing date, as of now. A past week is only what was
+// recorded at the time, and nothing is known beyond next week: both answer an
+// empty week rather than making one up.
+func (s *Service) WeekOf(ctx context.Context, user users.User, now, date time.Time) (WeekProgress, error) {
+	loc := user.Location()
+	now = now.In(loc)
+	current, start := activity.WeekStart(now, loc), activity.WeekStart(date, loc)
+	switch {
+	case start.Equal(current):
+		return s.WeekProgress(ctx, user, now)
+	case start.Equal(current.AddDate(0, 0, 7)):
+		return s.NextWeek(ctx, user, now)
+	case start.After(current):
+		return WeekProgress{Start: start}, nil
+	}
+	week, ok, err := s.repo.GetWeek(ctx, user.ID, start)
+	if err != nil || !ok {
+		return WeekProgress{Start: start}, err
+	}
+	week.Start = start
+	done, err := s.completedIn(ctx, user, start.Add(12*time.Hour))
+	if err != nil {
+		return WeekProgress{}, err
+	}
+	return s.resolve(ctx, user, week, done, now)
 }
 
 // SessionRef names one day of one saved plan.
@@ -524,7 +568,7 @@ func (s *Service) resolve(ctx context.Context, user users.User, week StoredWeek,
 	if err != nil {
 		return WeekProgress{}, err
 	}
-	out := WeekProgress{Start: start, Custom: week.Custom, Completed: done, Volume: volume}
+	out := WeekProgress{Start: start, Custom: week.Custom, Completed: done, Volume: volume, week: week.Week()}
 	// A lighter day belongs to the week it was chosen in: resolving next week
 	// on the same morning must not lighten next week's same weekday.
 	if local := now.In(loc); !local.Before(start) && local.Before(start.AddDate(0, 0, 7)) {

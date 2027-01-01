@@ -1,0 +1,97 @@
+{
+  "date": "2027-01-01",
+  "isToday": true,
+  "now": "2027-01-01T13:00:00Z",
+  "summary": "Upper A done. Sleep, meals, water and check-in are all logged.",
+  "coachPrompts": [
+    "How did Upper A compare with last time?",
+    "How do I get the last 80 g of protein today?",
+    "How am I doing on my goal: Back to 97 kg?",
+    "How is my training week going?"
+  ],
+  "workout": {
+    "status": "completed",
+    "label": "Upper A",
+    "weekday": "Friday",
+    "planId": "11111111-1111-1111-1111-111111111111",
+    "dayIndex": 2,
+    "startTime": "18:00",
+    "exerciseCount": 7,
+    "minutes": 60,
+    "lighter": false,
+    "movedFrom": "Tuesday",
+    "receipt": {
+      "sessionId": "55555555-0000-0000-0000-000000000000",
+      "minutes": 58,
+      "setsDone": 14,
+      "setsPlanned": 16,
+      "volumeKg": 5230
+    }
+  },
+  "finished": {
+    "count": 1,
+    "minutes": 58,
+    "calories": 410,
+    "labels": [
+      "Weight lifting"
+    ]
+  },
+  "recovery": {
+    "points": 84,
+    "verdict": "ok",
+    "label": "About your usual",
+    "low": false
+  },
+  "nutrition": {
+    "logged": true,
+    "entries": 2,
+    "calories": 1200,
+    "proteinG": 100,
+    "carbG": 115,
+    "fatG": 38,
+    "goal": {
+      "calories": 2300,
+      "proteinG": 180,
+      "carbG": 220,
+      "fatG": 70
+    }
+  },
+  "water": {
+    "totalMl": 750,
+    "targetMl": 2000,
+    "incrementMl": 250
+  },
+  "sleep": {
+    "totalMinutes": 433,
+    "quality": 4,
+    "source": "apple_health"
+  },
+  "checkIn": {
+    "mood": 4,
+    "energy": 3,
+    "updatedAt": "2027-01-01T12:49:00Z"
+  },
+  "habits": [
+    {
+      "id": "22222222-0000-0000-0000-000000000000",
+      "name": "Stretch",
+      "done": true
+    }
+  ],
+  "goal": {
+    "id": "33333333-0000-0000-0000-000000000000",
+    "title": "Back to 97 kg",
+    "progress": 40,
+    "targetDate": "2027-04-01"
+  },
+  "consistency": {
+    "checkInStreak": 3,
+    "sessionsDone": 3,
+    "sessionsPlanned": 4
+  },
+  "briefing": {
+    "reportId": "44444444-0000-0000-0000-000000000000",
+    "generatedAt": "2027-01-01T07:00:00Z",
+    "stale": true
+  }
+}

@@ -28,6 +28,7 @@ func NewAPI(svc *Service) *API { return &API{svc: svc} }
 
 func (a *API) Register(g *echo.Group) {
 	g.GET("/day", a.show)
+	g.GET("/day/snapshot", a.snapshot)
 	g.GET("/day/rules", a.listRules)
 	g.GET("/day/trends", a.trends)
 	g.GET("/day/checkin", a.checkIn)

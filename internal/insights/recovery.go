@@ -116,6 +116,15 @@ func recoveryWord(ctx context.Context, v score.Verdict) string {
 	return translated(ctx, "insights.recovery."+string(v), "")
 }
 
+// WordIn names how today compares with the person's usual, in ctx's language:
+// the words beside the number. Empty without a score.
+func (r RecoveryData) WordIn(ctx context.Context) string {
+	if !r.Score.HasData {
+		return ""
+	}
+	return recoveryWord(ctx, r.Score.Verdict())
+}
+
 // Low reports a morning to go easier on: a recovery that scores uneven or
 // low. This is the one rule — the lighter-day offer and the morning briefing
 // read it here, so the screen, the offer and the coach never disagree.

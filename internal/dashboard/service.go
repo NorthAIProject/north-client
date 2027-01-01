@@ -324,14 +324,8 @@ func (s *Service) Load(ctx context.Context, user users.User, rg timerange.Range)
 				return err
 			}
 			// Yesterday's briefing is worse than none — it describes a day that
-			// has already happened as though it were starting. Compared by
-			// calendar date in the reader's zone, not by truncating an instant:
-			// Truncate works off the UTC epoch and would put the boundary in the
-			// middle of the day for anyone on a non-zero offset.
-			loc := user.Location()
-			wantY, wantM, wantD := time.Now().In(loc).Date()
-			gotY, gotM, gotD := latest.PeriodStart.In(loc).Date()
-			if gotY != wantY || gotM != wantM || gotD != wantD {
+			// has already happened as though it were starting.
+			if !latest.StartsOn(time.Now().In(user.Location())) {
 				return nil
 			}
 			snap.Briefing = &latest
