@@ -46,27 +46,57 @@ func ParseCursor(s string) (Cursor, error) {
 	if err != nil {
 		return Cursor{}, apperr.Wrap(apperr.ErrValidation, "not a cursor")
 	}
-	return Cursor{At: time.UnixMicro(micros), ID: parsed}, nil
+	when := time.UnixMicro(micros).UTC()
+	if y := when.Year(); y < 1 || y > 9999 {
+		// Past what a timestamp column can be compared with.
+		return Cursor{}, apperr.Wrap(apperr.ErrValidation, "not a cursor")
+	}
+	return Cursor{At: when, ID: parsed}, nil
 }
 
 // maxQuery bounds a search. Nobody types more, and it is matched against every
 // message of theirs.
-const maxQuery = 100
+const (
+	maxQuery = 100
+	maxPage  = 100
+)
 
 // Search lists the threads that hold at least one message, newest first. A
 // query keeps those whose title or visible messages contain it. next is nil on
 // the last page.
 func (s *Service) Search(ctx context.Context, userID uuid.UUID, query string, before *Cursor, limit int) (rows []Listed, next *Cursor, err error) {
-	if limit <= 0 || limit > 100 {
+	if limit <= 0 {
 		limit = 50
 	}
-	rows, err = s.repo.Search(ctx, userID, cut(strings.TrimSpace(query), maxQuery), before, limit+1)
+	limit = min(limit, maxPage)
+	query = strings.TrimSpace(printable(query))
+	if r := []rune(query); len(r) > maxQuery {
+		query = string(r[:maxQuery])
+	}
+	rows, err = s.repo.Search(ctx, userID, query, before, limit+1)
 	if err != nil || len(rows) <= limit {
 		return rows, nil, err
 	}
 	rows = rows[:limit]
 	last := rows[limit-1]
 	return rows, &Cursor{At: last.UpdatedAt, ID: last.ID}, nil
+}
+
+// printable drops what a text column refuses or a reader cannot see: broken
+// UTF-8 and control characters.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && !unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, ""))
+}
+
+// visible reports whether s shows anything at all. Zero-width characters
+// alone do not.
+func visible(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return unicode.IsGraphic(r) && !unicode.IsSpace(r) })
 }
 
 var (
@@ -112,10 +142,10 @@ const maxTitle = 80
 
 // Rename gives a thread the name somebody typed.
 func (s *Service) Rename(ctx context.Context, id, userID uuid.UUID, title string) (Conversation, error) {
-	title = strings.Join(strings.Fields(title), " ")
+	title = strings.Join(strings.Fields(printable(title)), " ")
 	var errs apperr.FieldErrors
 	switch {
-	case title == "":
+	case !visible(title):
 		errs = errs.Add("title", "Give it a name.")
 	case len([]rune(title)) > maxTitle:
 		errs = errs.Add("title", "That name is too long.")
@@ -141,33 +171,47 @@ func (s *Service) Name(ctx context.Context, id, userID uuid.UUID, reply string) 
 // least two words. Asked to title "5" or "ß", a model describes the message
 // instead.
 func Nameable(message string) bool {
-	return len(words(message)) >= 2
+	return len(words(attachment.ReplaceAllString(message, ""))) >= 2
 }
+
+// attachment is what stands in a message for a file sent with it, such as
+// "[photo: IMG_1234.jpg]": a name nobody typed.
+var attachment = regexp.MustCompile(`\[[a-z]+(: [^\]]*)?\]`)
 
 const maxTitleWords = 6
 
-// aboutTheMessage are words a model uses when it describes the message it was
-// shown rather than what the message is about.
-var aboutTheMessage = []string{
-	"message", "input", "greeting", "unclear", "untitled", "unspecified", "gibberish",
-	"mensaje", "saludo", "entrada",
-	"mensagem", "saudação", "saudacao", "cumprimento",
-}
+// A model that cannot name a subject describes the message it was shown, and
+// one that ignores its instructions answers it. Neither is a title.
+var (
+	// describes matches such a description in any position, describesAtEnd only
+	// as the last word: "Single character input" is one, "Protein input per
+	// day" and "Entrada en calor" are subjects.
+	describes      = []string{"greeting", "unclear", "untitled", "unspecified", "gibberish", "saludo", "saudação", "saudacao"}
+	describesAtEnd = []string{"message", "input", "mensaje", "mensagem", "entrada"}
+	// answers are how a sentence about the person, or to them, begins.
+	answers = regexp.MustCompile(`(?i)^(i|i'm|i’m|sure|here's|here’s|here is|(the )?(user|person))\b`)
+	label   = regexp.MustCompile(`(?i)^(title|título|titulo)\s*:\s*`)
+)
 
 // titleFrom reads a model's reply as a title. A short one-line phrase is; a
 // sentence, an explanation or a description of the message is not.
 func titleFrom(reply string) (string, bool) {
-	title := strings.Trim(strings.TrimSpace(reply), "\"'“”«»*#` ")
+	const wrapping = "\"'“”«»*#`- "
+	title := strings.Trim(strings.TrimSpace(printable(reply)), wrapping)
+	title = strings.Trim(label.ReplaceAllString(title, ""), wrapping)
 	title = strings.TrimRight(title, ".")
 	spoken := words(title)
-	if len(spoken) == 0 || strings.ContainsAny(title, "\r\n") ||
+	if len(spoken) == 0 || strings.ContainsAny(title, "\r\n") || answers.MatchString(title) ||
 		len(strings.Fields(title)) > maxTitleWords || len([]rune(title)) > maxTitle {
 		return "", false
 	}
 	for _, w := range spoken {
-		if slices.Contains(aboutTheMessage, strings.ToLower(w)) {
+		if slices.Contains(describes, strings.ToLower(w)) {
 			return "", false
 		}
+	}
+	if slices.Contains(describesAtEnd, strings.ToLower(spoken[len(spoken)-1])) {
+		return "", false
 	}
 	return title, true
 }
