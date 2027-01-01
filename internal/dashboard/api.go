@@ -246,8 +246,10 @@ func projectNudges(nudges []nudge.Nudge) []NudgeResponse {
 	return out
 }
 
+// briefingText is the last text written, also while it is being rewritten or
+// when that failed.
 func briefingText(briefing *report.Report) string {
-	if briefing == nil || !briefing.Ready() {
+	if briefing == nil {
 		return ""
 	}
 	return briefing.Body

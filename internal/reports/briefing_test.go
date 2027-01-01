@@ -3,6 +3,7 @@ package reports_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -149,6 +150,12 @@ func TestTheBriefingReadsYesterday(t *testing.T) {
 				f.exec(`INSERT INTO activity_sessions (user_id, activity_code, status, weight_kg_snapshot, started_at, ended_at)
 					VALUES ($1, 'strength_training_vigorous', 'completed', 80, $2, $3)`, start, start.Add(lasted))
 			}
+			f.exec(`WITH g AS (INSERT INTO goals (user_id, title, motivation) VALUES ($1, 'Half marathon', 'for my health') RETURNING id),
+				m AS (INSERT INTO goal_milestones (user_id, goal_id, title) SELECT $1, id, 'Run 10k' FROM g)
+				INSERT INTO goal_updates (user_id, goal_id, note, progress, created_at)
+				SELECT $1, g.id, n.note, 40, n.at FROM g, (VALUES ('note TODAY', $2::timestamptz), ('note YESTERDAY', $3::timestamptz)) AS n (note, at)`,
+				f.now, f.now.AddDate(0, 0, -1))
+			f.exec(`INSERT INTO habits (user_id, name) VALUES ($1, 'Stretch')`)
 			f.exec(`INSERT INTO user_memories (user_id, category, content, status) VALUES ($1, 'injury', 'Left knee', 'approved')`)
 			f.exec(`INSERT INTO user_memories (user_id, category, content, status, valid_to) VALUES ($1, 'equipment', 'Old gym', 'approved', now())`)
 
@@ -158,14 +165,17 @@ func TestTheBriefingReadsYesterday(t *testing.T) {
 			f.work()
 
 			got := f.prompt()
-			for _, want := range []string{"win YESTERDAY", "slept TODAY", "2.1L of a", "1501/2400 kcal", "47 min", "Left knee"} {
+			for _, want := range []string{
+				"win YESTERDAY", "slept TODAY", "2.1L of a", "1501/2400 kcal", "47 min", "Left knee",
+				"Half marathon — because for my health", "note YESTERDAY",
+			} {
 				if !strings.Contains(got, want) {
 					t.Errorf("the briefing is not told %q", want)
 				}
 			}
 			for _, not := range []string{
 				"win TODAY", "win BEFORE", "slept YESTERDAY", "slept BEFORE", "1.1L", "3.1L", " 501/", " 2501/",
-				"Old gym", "streak: ", "this week", "(none recorded)", "Water today",
+				"note TODAY", "milestones", "40%", "Stretch", "Old gym", "streak: ", "this week", "(none recorded)", "Water today",
 			} {
 				if strings.Contains(got[strings.LastIndex(got, "Person: "):], not) {
 					t.Errorf("the briefing is told %q", not)
@@ -254,10 +264,35 @@ func TestRefreshingABriefingIsQuiet(t *testing.T) {
 			}
 
 			f.now = f.now.AddDate(0, 0, 1)
-			if _, err = f.svc.Regenerate(ctx, first.ID, f.user.ID); !apperr.Is(err, apperr.ErrValidation) {
+			if _, err = f.svc.Regenerate(ctx, first.ID, f.user.ID); !errors.Is(err, reports.ErrDayOver) {
 				t.Errorf("rewriting yesterday's: %v, want a refusal", err)
 			}
 		})
+	}
+}
+
+// A refresh before the morning sweep writes the day's first briefing, so it is
+// the one delivered: the sweep finds it there and sends nothing.
+func TestARefreshBeforeTheSweepIsStillDelivered(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newBriefing(t, "Europe/Lisbon", users.LocaleDefault, macroGoal{})
+	first, err := f.svc.RefreshBriefing(ctx, f.user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first try failed, so nothing was delivered yet.
+	f.exec(`UPDATE reports SET status = 'failed' WHERE user_id = $1`)
+	if _, err = f.svc.RefreshBriefing(ctx, f.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.work()
+	swept, created, err := f.svc.EnsureBriefing(ctx, f.user.ID, reports.DayContaining(f.now, f.user.Location()))
+	if err != nil || created || swept.ID != first.ID {
+		t.Fatalf("the sweep: %s, created %v, %v; want the refreshed one", swept.ID, created, err)
+	}
+	if f.notes.calls != 1 {
+		t.Errorf("sent %d times, want once", f.notes.calls)
 	}
 }
 

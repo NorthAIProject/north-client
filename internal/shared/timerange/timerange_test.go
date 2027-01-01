@@ -112,6 +112,28 @@ func TestPreviousAbutsWithoutOverlap(t *testing.T) {
 
 // A window spanning a DST transition is still N calendar days, even though it
 // is not N*24 hours. Dividing the duration would report six days for a week.
+// The Azores have no midnight on Sunday 29 March 2026. That week is still seven
+// days, one bucket each, and so are the weeks beside it.
+func TestAWeekWithADayWithNoMidnight(t *testing.T) {
+	loc := mustLoad(t, "Atlantic/Azores")
+	for _, day := range []int{28, 29, 30, 31} {
+		r := ParseAt(KeyWeek, loc, time.Date(2026, 3, day, 9, 0, 0, 0, loc))
+		if n := r.Days(); n != 7 {
+			t.Errorf("%d March: %d days, want 7", day, n)
+		}
+		if p := r.Previous(); p.Days() != 7 || !p.Until.Equal(r.Since) {
+			t.Errorf("%d March: the week before is %v to %v", day, p.Since, p.Until)
+		}
+		seen := map[string]bool{}
+		for _, b := range r.Buckets() {
+			seen[b.Label] = true
+		}
+		if len(seen) != 7 {
+			t.Errorf("%d March: buckets %v, want seven different days", day, seen)
+		}
+	}
+}
+
 func TestDaysCountsCalendarDaysAcrossDST(t *testing.T) {
 	loc := mustLoad(t, "Europe/Lisbon")
 

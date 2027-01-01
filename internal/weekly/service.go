@@ -130,7 +130,7 @@ func (s *Service) reportFor(ctx context.Context, user users.User, monday time.Ti
 		return nil, err
 	}
 	for _, r := range list {
-		if sameDay(r.PeriodStart.In(user.Location()), monday) {
+		if r.StartsOn(monday) {
 			return &week.Report{ID: r.ID, Title: r.Title, Body: r.Body, Ready: r.Status == reports.StatusReady}, nil
 		}
 	}
@@ -220,8 +220,4 @@ func (s *Service) VolumeFor(ctx context.Context, user users.User, at time.Time) 
 
 func (s *Service) focus(ctx context.Context, userID uuid.UUID, monday time.Time) (*Focus, error) {
 	return s.repo.Focus(ctx, userID, monday)
-}
-
-func sameDay(a, b time.Time) bool {
-	return a.Year() == b.Year() && a.YearDay() == b.YearDay()
 }

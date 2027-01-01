@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/NorthAIProject/north-client/internal/dashboard"
 	"github.com/NorthAIProject/north-client/internal/reports"
 	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
 )
@@ -47,6 +48,18 @@ func TestTodaysBriefingShowsInEveryZone(t *testing.T) {
 		today := write(now)
 		if snap, err := svc.Load(ctx, user, defaultRange(user)); err != nil || snap.Briefing == nil || snap.Briefing.ID != today.ID {
 			t.Errorf("%s: today's briefing is missing (%v)", zone, err)
+		}
+
+		// Being rewritten, or failing at it, leaves the text there.
+		if _, err := repo.MarkPending(ctx, today.ID, user.ID); err != nil {
+			t.Fatal(err)
+		}
+		snap, err := svc.Load(ctx, user, defaultRange(user))
+		if err != nil || snap.Briefing == nil {
+			t.Fatalf("%s: no briefing while it is rewritten (%v)", zone, err)
+		}
+		if got := dashboard.BriefingText(snap.Briefing); got != "Good morning." {
+			t.Errorf("%s: while rewriting, the card says %q", zone, got)
 		}
 	}
 }

@@ -71,6 +71,23 @@ func TestPlanningWeek(t *testing.T) {
 
 // The loop: a review sets next week's priorities, goal order and volume;
 // the goals list follows the order and next week trains at that volume.
+// A week's review is found by its date, also west of UTC, where the stored date
+// read as an instant is the day before. Missing an archived one writes a second.
+func TestTheWeeksReviewIsFoundInEveryZone(t *testing.T) {
+	pool, user, goalSvc := setup(t)
+	for _, zone := range []string{"America/Los_Angeles", "UTC", "Pacific/Auckland"} {
+		user.Timezone = zone
+		now := time.Date(2026, 10, 4, 20, 0, 0, 0, user.Location())
+		rep := &fakeReports{list: []reports.Report{{
+			ID: uuid.New(), PeriodStart: time.Date(2026, 9, 28, 0, 0, 0, 0, time.UTC), Status: reports.StatusReady, ArchivedAt: &now,
+		}}}
+		svc := weekly.NewService(weekly.NewRepository(pool), goalSvc, rep).WithClock(func() time.Time { return now })
+		if rv, err := svc.Review(context.Background(), user); err != nil || rep.ensured != 0 || rv.Report == nil || !rv.Report.Ready {
+			t.Errorf("%s: asked for %d more reviews, %+v, %v; want the archived one", zone, rep.ensured, rv.Report, err)
+		}
+	}
+}
+
 func TestSetFocusClosesTheLoop(t *testing.T) {
 	ctx := context.Background()
 	pool, user, goalSvc := setup(t)

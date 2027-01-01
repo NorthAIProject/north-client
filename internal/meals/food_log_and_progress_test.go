@@ -13,6 +13,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/meals"
 	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 	"github.com/NorthAIProject/north-client/internal/users"
 )
 
@@ -152,4 +153,21 @@ type notFoundGoalLookup struct{}
 
 func (notFoundGoalLookup) Current(context.Context, uuid.UUID) (calculator.MacroPlan, error) {
 	return calculator.MacroPlan{}, apperr.ErrNotFound
+}
+
+// A week whose Sunday has no midnight still reads every one of its days.
+func TestProgressForRangeAcrossADayWithNoMidnight(t *testing.T) {
+	_, user, _, progressSvc, _, _, _ := setupWithGoal(t, calculator.GoalMaintenance)
+	azores, err := time.LoadLocation("Atlantic/Azores")
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := time.Date(2026, 3, 23, 0, 0, 0, 0, azores)
+	days, err := progressSvc.ForRange(context.Background(), user.ID, from, timerange.AddDays(from, 6))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 7 || days[5].Date.Day() != 28 || days[6].Date.Day() != 29 {
+		t.Errorf("%d days, ending %v; want seven to 29 March", len(days), days[len(days)-1].Date)
+	}
 }
