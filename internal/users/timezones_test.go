@@ -1,6 +1,9 @@
 package users_test
 
 import (
+	"os/exec"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +73,24 @@ func TestResolveZoneFallsBackToUTC(t *testing.T) {
 	for in, want := range cases {
 		if got := users.ResolveZone(in); got != want {
 			t.Errorf("ResolveZone(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The production image has no zone files of its own, and there LoadLocation
+// fails for every zone but UTC: reminders went out at six UTC, and saving a
+// profile wrote UTC over the person's zone. Every other test passes without
+// the embedded copy, because laptops and CI have zone files, so this one asks
+// what is linked into each binary rather than whether a zone loads here.
+func TestBinariesCarryTheirOwnZones(t *testing.T) {
+	for _, binary := range []string{"cmd/api", "cmd/worker"} {
+		out, err := exec.CommandContext(t.Context(), "go", "list", "-deps",
+			"github.com/NorthAIProject/north-client/"+binary).Output()
+		if err != nil {
+			t.Fatalf("list what %s links: %v", binary, err)
+		}
+		if !slices.Contains(strings.Fields(string(out)), "time/tzdata") {
+			t.Errorf("%s does not link time/tzdata, so in production every zone is UTC", binary)
 		}
 	}
 }

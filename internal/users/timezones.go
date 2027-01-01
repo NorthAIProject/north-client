@@ -4,6 +4,10 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	// The production image has no zone files. Without this copy LoadLocation
+	// fails there for every zone but UTC, and everybody is treated as UTC.
+	_ "time/tzdata"
 )
 
 // ZoneGroup is a region and the zones offered under it.
