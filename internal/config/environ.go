@@ -113,6 +113,7 @@ type rawEnv struct {
 	StorageUsePathStyle             string `env:"STORAGE_USE_PATH_STYLE"`
 	AutoMigrate                     string `env:"AUTO_MIGRATE"`
 	FirstWeekEnabled                string `env:"FIRST_WEEK_ENABLED"`
+	ProgressBodyFatPhotos           string `env:"PROGRESS_BODY_FAT_PHOTOS"`
 	AIConsentRequired               string `env:"AI_CONSENT_REQUIRED"`
 	AnthropicFirst                  string `env:"ANTHROPIC_FIRST"`
 	AnthropicWebSearchMaxUses       string `env:"ANTHROPIC_WEB_SEARCH_MAX_USES"`

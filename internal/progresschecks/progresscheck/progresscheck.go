@@ -157,8 +157,11 @@ type Check struct {
 	AssistConfidence *string
 	AssistNotes      string
 
-	Photos    []Photo
-	CreatedAt time.Time
+	Photos []Photo
+	// PhotoEstimate is the body fat reading the check was saved with, if any.
+	// It can exist without Photos: keeping those is the person's choice.
+	PhotoEstimate *PhotoEstimate
+	CreatedAt     time.Time
 }
 
 // Photo returns the check's photo for a pose.
@@ -209,6 +212,9 @@ type Input struct {
 	Source           string
 	AssistConfidence string
 	AssistNotes      string
+
+	// PhotoEstimateID is the unsaved body fat reading this check takes over.
+	PhotoEstimateID *uuid.UUID
 }
 
 // bound is a measurement's plausible range, the same as the table's CHECK.

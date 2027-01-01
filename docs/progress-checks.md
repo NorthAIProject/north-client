@@ -117,6 +117,47 @@ and `ANTHROPIC_BASE_URL` to the stub. The SDK honours that variable. The stub
 answers `POST /v1/messages` with a Messages API body whose text is the
 estimate JSON.
 
+## Body fat from photos
+
+`POST /progress/checks/body-fat` reads a body fat range off today's photos. Off
+unless `PROGRESS_BODY_FAT_PHOTOS=true`, and `GET /progress/assist` says whether
+this person can use it (`bodyFat`) and why not (`bodyFatUnavailable`). Same
+destination rules and shared quota as the estimates above. Spend is recorded
+under `progress_body_fat`.
+
+- **The photos are not kept.** They are held in memory for the call and gone
+  after it. The validated reading goes into `progress_photo_estimates`, and the
+  app saves the check with its id. A client can therefore not make up a reading,
+  and a failed save does not pay for a second one. A reading nobody saves is
+  deleted on that person's next reading after a day.
+- **Keeping photos is a separate choice.** A check can have a `photoEstimate`
+  and no photos.
+- **Blind to the tape.** The model gets height, weight, equation and pose, never
+  a circumference, an earlier result or a scan. The endpoint refuses a tape
+  measurement instead of ignoring it. Otherwise "the two agree" would mean
+  nothing.
+- **The server decides the width.** `BodyFatReply.Judge` widens the range to at
+  least 3 points for two or more photos including the front, 4 for fewer, and 6
+  when limited. Harsh, dim or back light, flexed muscles and low confidence all
+  count as limited, whatever quality the model claims.
+- **Never trimmed to fit.** Under 3% or over 65% is a misreading, so the photos
+  are rejected (`not_readable`). A range that is upside down, a single point or
+  missing is asked for once more, then fails.
+- **Combining.** When the tape number is within 3 points of the photo range, the
+  two agree and the range stretches to hold both. Further apart, it stretches
+  the same way, with low confidence and `agreement: differs`.
+- **Accuracy is measured before it is switched on**, by
+  `bodyfat_live_test.go` on the production model, with photos of adults who
+  agreed to it. It costs money: about one call a photo set, five for a set
+  marked `repeat`. The photos stay out of the repository.
+
+      EVAL_PROVIDER=anthropic ANTHROPIC_EFFORT=low BODY_FAT_PHOTOS=/path/to/sets \
+        go test -tags live -run TestBodyFatLive -v ./internal/progresschecks/
+
+- **Changing the prompt or the checks** means raising `bodyFatPromptVersion`.
+  It and the model's name are stored with each reading, because either can move
+  a trend.
+
 ## Comparing first and latest
 
 "Compare first and latest" sends the front and side photos of the person's

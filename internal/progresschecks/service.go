@@ -38,6 +38,8 @@ type Service struct {
 	assist  *Assist
 	now     func() time.Time
 	awards  Awards
+
+	bodyFatPhotos bool
 }
 
 // Repository is the persistence Service needs. Service names it rather than
@@ -55,6 +57,8 @@ type Repository interface {
 	FirstAndLatestWithPhotos(ctx context.Context, userID uuid.UUID) (first, latest Check, err error)
 	SaveComparison(ctx context.Context, userID uuid.UUID, c Comparison) error
 	Comparison(ctx context.Context, userID uuid.UUID) (Comparison, error)
+	CreatePhotoEstimate(ctx context.Context, userID uuid.UUID, e PhotoEstimate) (PhotoEstimate, error)
+	UnsavedPhotoEstimate(ctx context.Context, id, userID uuid.UUID) (PhotoEstimate, error)
 }
 
 // Awards checks a person's badges after a write. awards.Service satisfies it.
@@ -105,7 +109,15 @@ func (s *Service) Save(ctx context.Context, user users.User, in Input, uploads [
 	if err = distinctPoses(uploads); err != nil {
 		return Check{}, err
 	}
-	if clean.Empty() && len(uploads) == 0 {
+	estimate, err := s.unsavedEstimate(ctx, user, clean.PhotoEstimateID)
+	if err != nil {
+		return Check{}, err
+	}
+	if estimate != nil {
+		// The pose the photos were read in, whatever the form says now.
+		clean.Pose = estimate.PoseState
+	}
+	if clean.Empty() && len(uploads) == 0 && estimate == nil {
 		return Check{}, apperr.FieldErrors{}.Add("waist_cm", "Add a photo or at least one measurement.")
 	}
 

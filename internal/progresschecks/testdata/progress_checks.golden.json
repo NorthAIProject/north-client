@@ -36,22 +36,39 @@
         "tapePct": 21.7,
         "bodyFat": {
           "low": 18,
-          "high": 25,
-          "source": "tape",
-          "confidence": "tape_only"
+          "high": 22,
+          "source": "hybrid",
+          "confidence": "moderate_high",
+          "agreement": "agrees"
         },
         "leanKg": {
-          "low": 75,
+          "low": 78,
           "high": 82
         },
         "ffmi": {
-          "low": 21.6,
+          "low": 22.5,
           "high": 23.7
         },
         "targetPct": {
           "low": 8,
           "high": 28
         }
+      },
+      "photoEstimate": {
+        "id": "55555555-5555-5555-5555-555555555555",
+        "low": 18,
+        "high": 21,
+        "quality": "usable",
+        "lighting": "neutral",
+        "photoCount": 2,
+        "visualCues": [
+          "Waist outline visible from the front."
+        ],
+        "uncertaintyFactors": [
+          "No back photo."
+        ],
+        "providerLabel": "Anthropic (Claude)",
+        "model": "claude-haiku-5-5"
       }
     }
   ],

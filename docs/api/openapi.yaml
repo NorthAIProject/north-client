@@ -7946,6 +7946,61 @@ paths:
           $ref: '#/components/responses/Unavailable'
         '500':
           $ref: '#/components/responses/InternalError'
+  /progress/checks/body-fat:
+    post:
+      operationId: estimateBodyFat
+      summary: Read an approximate body fat range from photos
+      description: |
+        Multipart with the same front, side and back parts as
+        createProgressCheck, front or side required, and an optional setup part
+        with what is known about the person. Each photo is JPEG, PNG or WebP, at
+        most 3.5 MB. The photos are not stored and go only to the provider
+        GET /progress/assist names. Tape measurements are not accepted here, so
+        the two kinds of evidence stay independent.
+
+        A result with an estimate is kept without its photos. Save the check
+        with its id as photoEstimateId; an estimate nobody saves is deleted
+        after a day. A rejected result keeps nothing: show its retake tips.
+        Refused without a birth date or under 18. Shares the photo-estimate
+        quota.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                setup:
+                  $ref: '#/components/schemas/BodyFatSetup'
+                front:
+                  type: string
+                  format: binary
+                side:
+                  type: string
+                  format: binary
+                back:
+                  type: string
+                  format: binary
+            encoding:
+              setup:
+                contentType: application/json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyFatResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /progress/compare:
     post:
       operationId: compareProgressChecks
@@ -12091,6 +12146,10 @@ components:
             all treated as coming from the photo.
           items:
             type: string
+        photoEstimateId:
+          type: string
+          format: uuid
+          description: The estimate from POST /progress/checks/body-fat to save with this check. It can be used once. The check takes the pose the photos were read in.
         source:
           type: string
           description: manual (default) or assisted, when the numbers began as a photo estimate the person accepted or edited.
@@ -12181,6 +12240,82 @@ components:
           format: date-time
         composition:
           $ref: '#/components/schemas/BodyComposition'
+        photoEstimate:
+          $ref: '#/components/schemas/PhotoEstimate'
+    BodyFatSetup:
+      type: object
+      properties:
+        heightCm:
+          type: number
+          format: double
+        weightKg:
+          type: number
+          format: double
+        equationProfile:
+          type: string
+          description: male, female or skip.
+        poseState:
+          type: string
+          description: relaxed or flexed. A flexed reading is always limited.
+    PhotoEstimate:
+      type: object
+      required: [id, low, high, quality, lighting, photoCount, visualCues, uncertaintyFactors, providerLabel]
+      description: A body fat range read from photos, which are not stored with it. Show composition.bodyFat as the result; this is what the photos alone said.
+      properties:
+        id:
+          type: string
+          format: uuid
+        low:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
+        quality:
+          type: string
+          description: usable or limited, as an open string.
+        lighting:
+          type: string
+          description: neutral, harsh_downlight, backlit, dim or unknown, as an open string.
+        photoCount:
+          type: integer
+        visualCues:
+          type: array
+          description: Up to four neutral observations, in the person's language.
+          items:
+            type: string
+        uncertaintyFactors:
+          type: array
+          items:
+            type: string
+        providerLabel:
+          type: string
+        model:
+          type: string
+          description: What read the photos. Mark the trend where it changes. Absent when the provider did not say.
+    BodyFatResult:
+      type: object
+      required: [status, rejectionReasons, retakeTips, providerLabel, ownProvider]
+      properties:
+        status:
+          type: string
+          description: usable, limited or rejected, as an open string.
+        estimate:
+          $ref: '#/components/schemas/PhotoEstimate'
+        rejectionReasons:
+          type: array
+          description: Open strings — too_dark, overexposed, blurry, loose_clothing, torso_obscured, extreme_angle, multiple_subjects, non_adult_or_uncertain, not_body_photo or not_readable. Have a general message for one you do not know, and for none.
+          items:
+            type: string
+        retakeTips:
+          type: array
+          description: Up to three, in the person's language. May be empty.
+          items:
+            type: string
+        providerLabel:
+          type: string
+        ownProvider:
+          type: boolean
     BodyComposition:
       type: object
       description: |
@@ -12317,6 +12452,12 @@ components:
         ownProvider:
           type: boolean
           description: The person's own connected key, billed to their account.
+        bodyFat:
+          type: boolean
+          description: Whether these photos can also be read for a body fat range.
+        bodyFatUnavailable:
+          type: string
+          description: birth_date, under_18 or off, as an open string, when they cannot.
     ProgressEstimate:
       type: object
       required: [confidence, notes]

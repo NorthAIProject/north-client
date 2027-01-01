@@ -53,6 +53,10 @@ const (
 	// first and latest progress-check photos.
 	SurfaceProgressCompare = "progress_compare"
 
+	// SurfaceProgressBodyFat is reading a body fat range off progress-check
+	// photos.
+	SurfaceProgressBodyFat = "progress_body_fat"
+
 	// SurfaceCoachOutreach is the coach's one unprompted message of the day.
 	SurfaceCoachOutreach = "coach_outreach"
 

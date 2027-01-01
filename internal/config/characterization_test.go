@@ -122,6 +122,8 @@ func fullEnv(apnsPEM string) map[string]string {
 		"AUTO_MIGRATE":       "false",
 		"FIRST_WEEK_ENABLED": "true",
 
+		"PROGRESS_BODY_FAT_PHOTOS": "true",
+
 		"SMTP_HOST":      "smtp.example",
 		"SMTP_PORT":      "465",
 		"SMTP_USERNAME":  "mailer",
@@ -282,6 +284,8 @@ func fullConfig(apnsPEM string) *Config {
 		SessionLifetime:  48 * time.Hour,
 		AutoMigrate:      false,
 		FirstWeekEnabled: true,
+
+		ProgressBodyFatPhotos: true,
 
 		SMTP: SMTPConfig{
 			Host: "smtp.example", Port: 465, Username: "mailer", Password: "smtp-pass",
@@ -672,6 +676,7 @@ func unreadable() [][2]string {
 		[2]string{"STORAGE_USE_PATH_STYLE", boolean},
 		[2]string{"AUTO_MIGRATE", boolean},
 		[2]string{"FIRST_WEEK_ENABLED", boolean},
+		[2]string{"PROGRESS_BODY_FAT_PHOTOS", boolean},
 		[2]string{"AI_CONSENT_REQUIRED", boolean},
 		[2]string{"ANTHROPIC_FIRST", boolean},
 		[2]string{"ANTHROPIC_WEB_SEARCH_MAX_USES", number},

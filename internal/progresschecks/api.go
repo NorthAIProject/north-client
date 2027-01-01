@@ -59,6 +59,7 @@ func (a *API) Register(g *echo.Group) {
 func (a *API) RegisterUploads(g *echo.Group) {
 	g.POST("/progress/checks", a.create)
 	g.POST("/progress/checks/estimate", a.estimate, a.quotas.GuardAPI(quota.ProgressEstimate))
+	g.POST("/progress/checks/body-fat", a.bodyFat, a.quotas.GuardAPI(quota.ProgressEstimate))
 }
 
 // maxCheckUpload fits three photos at media's cap plus the framing.
@@ -88,6 +89,8 @@ type ProgressCheckRequest struct {
 	// in. An empty list says none were; leaving it out says nothing, and an
 	// assisted check's numbers are then not used as tape readings.
 	EstimatedFields []string `json:"estimatedFields,omitempty"`
+	// PhotoEstimateID is the body fat estimate to save with the check.
+	PhotoEstimateID *uuid.UUID `json:"photoEstimateId,omitempty"`
 }
 
 // ScheduleRequest sets the cadence; an empty cadence turns the reminder off.
@@ -130,6 +133,9 @@ type ProgressCheckView struct {
 	CreatedAt        time.Time           `json:"createdAt"`
 	// Composition is worked out from the numbers above on every read.
 	Composition *CompositionView `json:"composition,omitempty"`
+	// PhotoEstimate is the body fat reading the check was saved with. Photos
+	// may be empty beside it: keeping them is a separate choice.
+	PhotoEstimate *PhotoEstimateView `json:"photoEstimate,omitempty"`
 }
 
 // ProgressScheduleView is the reminder. Cadence and NextDueOn are absent when
@@ -211,12 +217,8 @@ func (a *API) create(c *echo.Context) error {
 	defer func() { _ = r.MultipartForm.RemoveAll() }()
 
 	var req ProgressCheckRequest
-	if raw := r.FormValue("check"); raw != "" {
-		dec := json.NewDecoder(strings.NewReader(raw))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&req); err != nil {
-			return httpx.Fail(apperr.Wrap(apperr.ErrValidation, "decode check: %v", err), "The check could not be read.")
-		}
+	if err := formJSON(r, "check", &req); err != nil {
+		return httpx.Fail(err, "The check could not be read.")
 	}
 	in, cadence, err := req.input()
 	if err != nil {
@@ -266,6 +268,7 @@ func (req ProgressCheckRequest) input() (Input, progresscheck.Cadence, error) {
 			Pose: progresscheck.PoseState(req.PoseState), Estimated: req.EstimatedFields,
 		},
 		Source: req.Source, AssistConfidence: req.AssistConfidence, AssistNotes: req.AssistNotes,
+		PhotoEstimateID: req.PhotoEstimateID,
 	}
 	if req.MeasuredOn != "" {
 		on, err := time.Parse(time.DateOnly, req.MeasuredOn)
@@ -283,6 +286,21 @@ func (req ProgressCheckRequest) input() (Input, progresscheck.Cadence, error) {
 		cadence = c
 	}
 	return in, cadence, nil
+}
+
+// formJSON decodes the JSON in one part of a parsed multipart body. A missing
+// part leaves out as it is.
+func formJSON(r *http.Request, part string, out any) error {
+	raw := r.FormValue(part)
+	if raw == "" {
+		return nil
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(out); err != nil {
+		return apperr.Wrap(apperr.ErrValidation, "decode %s: %v", part, err)
+	}
+	return nil
 }
 
 // formPhotos opens each pose's file field that is present. The returned func
@@ -439,6 +457,10 @@ func ProjectCheck(c Check, urls map[uuid.UUID]string, comp Composition) Progress
 		Source: c.Source, AssistConfidence: c.AssistConfidence, AssistNotes: c.AssistNotes,
 		Complete: c.Complete(), Photos: make([]ProgressPhotoView, len(c.Photos)), CreatedAt: c.CreatedAt,
 	}
+	if c.PhotoEstimate != nil {
+		view := ProjectPhotoEstimate(*c.PhotoEstimate)
+		out.PhotoEstimate = &view
+	}
 	for i, p := range c.Photos {
 		out.Photos[i] = ProgressPhotoView{Pose: string(p.Pose), URL: urls[p.MediaID], MediaID: p.MediaID}
 	}
@@ -476,6 +498,11 @@ type ProgressAssistView struct {
 	ProviderLabel string `json:"providerLabel,omitempty"`
 	// OwnProvider is the person's own connected key, billed to them.
 	OwnProvider bool `json:"ownProvider"`
+	// BodyFat is whether photos can be read for a body fat range.
+	BodyFat bool `json:"bodyFat"`
+	// BodyFatUnavailable is birth_date, under_18 or off, as an open string,
+	// when they cannot.
+	BodyFatUnavailable string `json:"bodyFatUnavailable,omitempty"`
 }
 
 // ProgressEstimateView is a model's reading of the photos. Nothing is saved:
@@ -500,12 +527,19 @@ func (a *API) assist(c *echo.Context) error {
 	ctx := c.Request().Context()
 	dest, err := a.svc.AssistDestination(ctx, auth.MustUser(ctx))
 	if errors.Is(err, ErrAssistUnavailable) {
-		return c.JSON(http.StatusOK, ProgressAssistView{})
+		return c.JSON(http.StatusOK, ProgressAssistView{BodyFatUnavailable: BodyFatOff})
 	}
 	if err != nil {
 		return httpx.Fail(err, "Photo estimates could not be checked.")
 	}
-	return c.JSON(http.StatusOK, ProgressAssistView{Available: true, ProviderLabel: dest.Label, OwnProvider: dest.Own})
+	reason, err := a.svc.BodyFatUnavailable(ctx, auth.MustUser(ctx))
+	if err != nil {
+		return httpx.Fail(err, "Photo estimates could not be checked.")
+	}
+	return c.JSON(http.StatusOK, ProgressAssistView{
+		Available: true, ProviderLabel: dest.Label, OwnProvider: dest.Own,
+		BodyFat: reason == "", BodyFatUnavailable: reason,
+	})
 }
 
 // estimate reads measurements off the photos in a multipart body with the

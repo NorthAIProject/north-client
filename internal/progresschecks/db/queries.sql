@@ -79,3 +79,28 @@ FROM progress_check_comparisons cmp
 JOIN progress_checks f ON f.id = cmp.from_check_id
 JOIN progress_checks t ON t.id = cmp.to_check_id
 WHERE cmp.user_id = $1;
+
+-- name: CreatePhotoEstimate :one
+INSERT INTO progress_photo_estimates (
+    user_id, low_pct, high_pct, quality, lighting, poses, pose_state,
+    visual_cues, uncertainty_factors, provider_label, model, prompt_version
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING *;
+
+-- name: GetUnsavedPhotoEstimate :one
+SELECT * FROM progress_photo_estimates
+WHERE id = $1 AND user_id = $2 AND check_id IS NULL;
+
+-- name: AttachPhotoEstimate :execrows
+-- Only an estimate nobody saved yet, so two saves cannot share one.
+UPDATE progress_photo_estimates SET check_id = @check_id::uuid
+WHERE id = @id AND user_id = @user_id AND check_id IS NULL;
+
+-- name: ListPhotoEstimates :many
+SELECT * FROM progress_photo_estimates
+WHERE user_id = @user_id AND check_id = ANY(@check_ids::uuid[]);
+
+-- name: DeleteStalePhotoEstimates :exec
+DELETE FROM progress_photo_estimates
+WHERE user_id = $1 AND check_id IS NULL AND created_at < now() - interval '1 day';

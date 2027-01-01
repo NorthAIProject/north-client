@@ -1,0 +1,11 @@
+{
+  "status": "rejected",
+  "rejectionReasons": [
+    "loose_clothing"
+  ],
+  "retakeTips": [
+    "Wear fitted clothing."
+  ],
+  "providerLabel": "Anthropic (Claude)",
+  "ownProvider": false
+}
