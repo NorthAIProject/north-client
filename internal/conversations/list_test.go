@@ -35,11 +35,32 @@ func TestATitleIsAShortPhraseAboutTheSubject(t *testing.T) {
 		"Saudação inicial":                      "",
 		"Title: knee\nIt is about a knee":       "",
 		"The person is asking about their knee": "",
+		"The user asks about knees":             "",
+		"I cannot help with that":               "",
+		"Sure! Leg day plan":                    "",
+		"Title: Knee pain":                      "Knee pain",
+		"- Knee pain":                           "Knee pain",
+		"Entrada en calor":                      "Entrada en calor",
+		"Protein input per day":                 "Protein input per day",
+		"Crew message notifications":            "Crew message notifications",
+		"Iron intake":                           "Iron intake",
 		strings.Repeat("a", 81):                 "",
 	} {
 		got, ok := titleFrom(reply)
 		if got != want || ok != (want != "") {
 			t.Errorf("titleFrom(%q) = %q, %v; want %q", reply, got, ok, want)
+		}
+	}
+}
+
+func TestAMessageWorthNamingAfter(t *testing.T) {
+	t.Parallel()
+	for message, want := range map[string]bool{
+		"5": false, "ß": false, "anything": false, "[photo: IMG_1234.jpg]": false, "[photo]": false,
+		"my knee hurts": true, "[photo: IMG_1234.jpg] is my form okay?": true,
+	} {
+		if got := Nameable(message); got != want {
+			t.Errorf("Nameable(%q) = %v, want %v", message, got, want)
 		}
 	}
 }
@@ -65,7 +86,7 @@ func TestACursorReadsBack(t *testing.T) {
 	if err != nil || !got.At.Equal(want.At) || got.ID != want.ID {
 		t.Errorf("read back %+v, %v; want %+v", got, err, want)
 	}
-	for _, bad := range []string{"x", "1", "1.x", want.ID.String()} {
+	for _, bad := range []string{"x", "1", "1.x", want.ID.String(), "-400000000000000000." + want.ID.String()} {
 		if _, err := ParseCursor(bad); err == nil {
 			t.Errorf("%q was read as a cursor", bad)
 		}

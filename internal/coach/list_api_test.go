@@ -61,6 +61,10 @@ func TestTheListShowsWhatWasSaidAndHidesEmptyThreads(t *testing.T) {
 	f := newThreadFixture(t, fake.Text("unused"))
 	newConversation(t, f.harness)
 	unnamed := f.say(t, "", "5")
+	started, err := f.convos.Get(context.Background(), unnamed, f.user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	knee := f.say(t, "Knee pain", "It hurts", "**Rest** it for\ntwo days.")
 	// The coach's own plumbing is neither the preview nor something to find.
 	if _, err := f.convos.AppendToolCalls(context.Background(), knee, []ai.ToolCall{{Name: "get_exercise"}}, nil); err != nil {
@@ -77,7 +81,7 @@ func TestTheListShowsWhatWasSaidAndHidesEmptyThreads(t *testing.T) {
 	if c := got.Conversations[0]; c.ID != knee || c.Title != "Knee pain" || c.Preview != "Rest it for two days." {
 		t.Errorf("first = %+v", c)
 	}
-	if c := got.Conversations[1]; c.ID != unnamed || c.Title != "Quick chat · "+time.Now().UTC().Format("2 Jan") || c.Preview != "5" {
+	if c := got.Conversations[1]; c.ID != unnamed || c.Title != "Quick chat · "+started.CreatedAt.UTC().Format("2 Jan") || c.Preview != "5" {
 		t.Errorf("second = %+v", c)
 	}
 }
@@ -85,7 +89,8 @@ func TestTheListShowsWhatWasSaidAndHidesEmptyThreads(t *testing.T) {
 func TestSearchingTheList(t *testing.T) {
 	t.Parallel()
 	f := newThreadFixture(t, fake.Text("unused"))
-	knee := f.say(t, "Knee pain", "It hurts when I run")
+	long := strings.Repeat("x", 120)
+	knee := f.say(t, "Knee pain", "It hurts when I run "+long)
 	oats := f.say(t, "Breakfast", "100% oats?", "Yes, with milk")
 	stranger, err := users.NewService(users.NewRepository(f.pool)).Register(context.Background(), users.Registration{
 		Email: "stranger@north.test", PasswordHash: "$2a$12$notarealhashbutthatisfineheretestonly", DisplayName: "Else", Timezone: "UTC",
@@ -103,6 +108,8 @@ func TestSearchingTheList(t *testing.T) {
 
 	for q, want := range map[string][]uuid.UUID{
 		"KNEE": {knee}, "run": {knee}, "milk": {oats}, "100%": {oats}, "%": {oats}, "_": {}, `\`: {}, " ": {oats, knee}, "squat": {},
+		// Nobody types these, and none may be an error.
+		long: {knee}, "kn\x00ee": {knee}, "\xff": {oats, knee},
 	} {
 		var got coach.ConversationList
 		if code := f.call(t, http.MethodGet, "/conversations?q="+url.QueryEscape(q), "", &got); code != http.StatusOK {
@@ -119,7 +126,7 @@ func TestSearchingTheList(t *testing.T) {
 }
 
 // Pages meet without a gap or a repeat, also between threads touched in the
-// same instant and when a newer one arrives in between.
+// same instant and when a new one starts in between.
 func TestPagingTheList(t *testing.T) {
 	t.Parallel()
 	f := newThreadFixture(t, fake.Text("unused"))
@@ -152,8 +159,10 @@ func TestPagingTheList(t *testing.T) {
 	if seen != 7 || len(want) != 0 {
 		t.Errorf("saw %d threads, %d missing", seen, len(want))
 	}
-	if code := f.call(t, http.MethodGet, "/conversations?before=nonsense", "", nil); code != http.StatusUnprocessableEntity {
-		t.Errorf("a made-up cursor = %d, want 422", code)
+	for _, made := range []string{"nonsense", "-400000000000000000." + uuid.NewString()} {
+		if code := f.call(t, http.MethodGet, "/conversations?before="+made, "", nil); code != http.StatusUnprocessableEntity {
+			t.Errorf("a made-up cursor %s = %d, want 422", made, code)
+		}
 	}
 }
 
@@ -183,7 +192,9 @@ func TestRenamingAThread(t *testing.T) {
 	}
 
 	for body, want := range map[string]int{
-		`{"title":"   "}`: http.StatusUnprocessableEntity,
+		`{"title":"   "}`:                             http.StatusUnprocessableEntity,
+		`{"title":"\u200b"}`:                          http.StatusUnprocessableEntity,
+		`{"title":"a\u0000b"}`:                        http.StatusOK,
 		`{"title":"` + strings.Repeat("ç", 81) + `"}`: http.StatusUnprocessableEntity,
 		`{"title":"` + strings.Repeat("ç", 80) + `"}`: http.StatusOK,
 	} {
