@@ -96,7 +96,7 @@ func rollUpByDay(entries []meals.FoodLogEntry, loc *time.Location) []NutritionDa
 	var order []time.Time
 
 	for _, e := range entries {
-		day := timerange.StartOfDay(e.LogDate.In(loc))
+		day := timerange.DayOf(e.LogDate, loc)
 		if _, seen := byDay[day]; !seen {
 			order = append(order, day)
 		}

@@ -49,6 +49,14 @@ func StartOfDay(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
 
+// DayOf is the first instant in loc of a stored calendar date. A date column
+// reads back as midnight UTC, so only its own year, month and day count:
+// converted with In it is the day before for everyone west of UTC.
+func DayOf(date time.Time, loc *time.Location) time.Time {
+	y, m, d := date.Date()
+	return StartOfDay(time.Date(y, m, d, 12, 0, 0, 0, loc))
+}
+
 // StartOfWeek is the first instant of the Monday of the week t falls in, local
 // to t's own location.
 //

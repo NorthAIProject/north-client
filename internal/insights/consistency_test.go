@@ -63,3 +63,26 @@ func TestConsistencyReadsWorkoutsAndCheckIns(t *testing.T) {
 		t.Errorf("sentence = %q", c.Sentence())
 	}
 }
+
+// Today's check-in counts for today, also west of UTC.
+func TestConsistencyCountsACheckInOnItsOwnDay(t *testing.T) {
+	pool := testdb.New(t)
+	ctx := context.Background()
+	user, err := users.NewService(users.NewRepository(pool)).Register(ctx, users.Registration{
+		Email: "west@north.test", PasswordHash: "$2a$12$notarealhashbutthatisfineheretestonly", DisplayName: "Ana", Timezone: "America/Los_Angeles",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkinSvc := checkins.NewService(checkins.NewRepository(pool), nil)
+	if _, err = checkinSvc.UpsertToday(ctx, user, checkins.Input{Mood: 4, Energy: 4}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := insights.NewService(insights.Options{CheckIns: checkinSvc}).Consistency(ctx, user, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := c.Days[len(c.Days)-1]; !last.CheckedIn || c.Days[len(c.Days)-2].CheckedIn {
+		t.Errorf("last two days = %+v, %+v; want the check-in on the last", c.Days[len(c.Days)-2], last)
+	}
+}

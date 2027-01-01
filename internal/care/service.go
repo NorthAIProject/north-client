@@ -192,7 +192,7 @@ func buildHydrationSeries(user users.User, recent []hydration.Day) []DayPoint {
 	days := trailingDays(loc, hydrationWindow)
 	byDate := make(map[string]hydration.Day, len(recent))
 	for _, d := range recent {
-		byDate[d.Date.In(loc).Format("2006-01-02")] = d
+		byDate[d.Date.Format(time.DateOnly)] = d
 	}
 	out := make([]DayPoint, len(days))
 	for i, d := range days {
@@ -210,7 +210,7 @@ func buildSleepSeries(user users.User, logs []sleep.Log) []DayPoint {
 	days := trailingDays(loc, sleepWindow)
 	byDate := make(map[string]sleep.Log, len(logs))
 	for _, l := range logs {
-		byDate[l.LocalDate.In(loc).Format("2006-01-02")] = l
+		byDate[l.LocalDate.Format(time.DateOnly)] = l
 	}
 	out := make([]DayPoint, len(days))
 	for i, d := range days {
