@@ -463,3 +463,53 @@ func TestAdherenceCountsSkippedOnceAndMovedOnce(t *testing.T) {
 		t.Errorf("after a move, planned = %v, want %v", got, want)
 	}
 }
+
+// A skipped session whose day went to another one still counts, and is not
+// done because the other one is.
+func TestASkippedSessionIsNotDoneByTheOneOnItsDay(t *testing.T) {
+	svc, _, sessions, _, user, _ := fourDays(t, "Europe/Lisbon")
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	if _, err := svc.SkipSession(ctx, user, monday, "Thursday"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.MoveSession(ctx, user, monday, "Friday", "Thursday"); err != nil {
+		t.Fatal(err)
+	}
+	thursday := monday.AddDate(0, 0, 3)
+	if _, _, err := sessions.Import(ctx, activitysvc.ImportInput{
+		UserID: user.ID, ActivityCode: "strength_training_vigorous", Source: "hevy", ExternalID: "w1",
+		StartedAt: thursday, EndedAt: thursday.Add(time.Hour), WeightKg: 80,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	now := thursday.Add(3 * time.Hour)
+	week, err := svc.WeekProgress(ctx, user, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, left, err := svc.Board(ctx, user, now, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := days[len(days)-1]; last.Weekday != "Thursday" || last.State != workouts.StateCompleted {
+		t.Errorf("trained = %s %s, want Thursday completed", last.Weekday, last.State)
+	}
+	if len(left) != 2 || left[0].Weekday != "Thursday" || left[0].State != workouts.StateSkipped || left[0].Completed || left[0].Receipt != nil {
+		t.Errorf("left = %+v, want Thursday's first session still skipped, without a receipt", left)
+	}
+
+	schedule, _, err := svc.PlanSchedule(ctx, user, timerange.Between(monday, monday.AddDate(0, 0, 7)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	trained, err := sessions.ListBetween(ctx, user.ID, timerange.Between(monday, now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := activity.WeekStart(monday, user.Location())
+	if got := activity.PlanAdherence(schedule, trained, user.Location(), start, start.AddDate(0, 0, 7)); got.Planned != 4 || got.Done != 1 {
+		t.Errorf("adherence = %d of %d, want 1 of 4", got.Done, got.Planned)
+	}
+}

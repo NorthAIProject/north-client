@@ -119,8 +119,8 @@ type WeekProgress struct {
 	// untrained is still one of them.
 	Days []WeekDay
 
-	// Left are the days whose session was moved or skipped, Monday first.
-	// None of them is a training day any more.
+	// Left are the sessions moved or skipped, by the day they left, Monday
+	// first. A skipped one's day may train another session since.
 	Left []WeekDay
 
 	// Completed are finished weekdays, Monday first. A weekday can be
@@ -603,6 +603,10 @@ func (s *Service) resolve(ctx context.Context, user users.User, week StoredWeek,
 		}
 		if ok {
 			d.Outcome, d.MovedTo = left.Kind, left.To
+			// What was trained on a day is the session the day has now.
+			if _, taken := plan.SlotOn(week.Slots, left.Weekday); taken {
+				d.Completed = false
+			}
 			out.Left = append(out.Left, d)
 		}
 	}

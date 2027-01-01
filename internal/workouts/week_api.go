@@ -30,8 +30,9 @@ type TrainingWeek struct {
 	// Days are the days the week trains, a missed one included.
 	Days []WeekSession `json:"days"`
 	// Sessions is Days plus the days whose session was moved or skipped, in
-	// date order: the whole week as it went. Days from before the plan was
-	// taken up, never asked for, are left out.
+	// date order: the whole week as it went. A weekday is listed twice when
+	// its session was skipped and another one moved there. Days from before
+	// the plan was taken up, never asked for, are left out.
 	Sessions []WeekSession `json:"sessions"`
 	// Next is the session to train next, which may be next week's.
 	Next *WeekSession `json:"next,omitempty"`

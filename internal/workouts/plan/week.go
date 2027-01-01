@@ -27,6 +27,11 @@ type Slot struct {
 	Weekday  string    `json:"weekday"`
 	IntakeID uuid.UUID `json:"intake_id"`
 	DayIndex int       `json:"day_index"`
+
+	// Seq is the session's place in the order its week was laid, kept when it
+	// is moved (see Week). Zero on a week nothing has changed yet, whose
+	// order is its weekdays'.
+	Seq int `json:"seq,omitempty"`
 }
 
 // spreads are the suggested weekdays for each number of training days: as
@@ -200,35 +205,23 @@ func DefaultWeek(p Plan, intake uuid.UUID, start int) []Slot {
 // sessions.
 func Resume(p Plan, intake uuid.UUID, week Week, done []string) (int, bool) {
 	finished := weekdaySet(done)
-	first, last := -1, -1
-	firstDay, lastDay := 7, -1
-	for _, s := range week.inPlanOrder() {
-		if s.IntakeID != intake {
-			continue
-		}
-		if first < 0 {
-			first, firstDay = s.DayIndex, week.origin(s)
-		}
-		if finished[s.Weekday] {
-			last, lastDay = s.DayIndex, week.origin(s)
-		}
-	}
-	for _, o := range week.Left {
-		if o.Kind == Skipped && o.IntakeID == intake && week.origin(o.Slot) < firstDay {
-			first, firstDay = o.DayIndex, week.origin(o.Slot)
-		}
-	}
-
-	var cursor int
-	switch {
-	case last >= 0:
-		cursor = After(p, last)
-	case first >= 0:
-		cursor = positionOf(p, first)
-	default:
+	ours := slices.DeleteFunc(week.numbered().inOrder(), func(e entry) bool { return e.IntakeID != intake })
+	if len(ours) == 0 {
 		return 0, false
 	}
-	cursor, _ = stepOver(RotationOrder(p), cursor, week.skips(intake, lastDay))
+	cursor, after := positionOf(p, ours[0].DayIndex), 0
+	for i, e := range ours {
+		if !e.skipped && finished[e.Weekday] {
+			cursor, after = After(p, e.DayIndex), i+1
+		}
+	}
+	order := RotationOrder(p)
+	for _, e := range ours[after:] {
+		if !e.skipped || len(order) == 0 || e.DayIndex != order[mod(cursor, len(order))] {
+			break
+		}
+		cursor++
+	}
 	return cursor, true
 }
 
@@ -266,26 +259,19 @@ type Change struct {
 // train that session after all, it is recorded as moved there instead, so the
 // week never shows one session both missed and planned.
 func Rebuild(c Change) Week {
-	out, cursor, skips := c.finished()
-	order := RotationOrder(c.Source)
-	var planned []Slot
+	r := c.begin()
 	for _, wd := range c.Weekdays {
-		if _, taken := SlotOn(out, wd); taken || WeekPosition(wd) < c.Today {
-			continue
+		if _, pinned := c.Assign[wd]; !pinned && r.open(wd) {
+			r.planNext(wd)
 		}
-		if pinned, ok := c.Assign[wd]; ok {
-			pinned.Weekday = wd
-			planned = append(planned, pinned)
-			continue
-		}
-		if len(order) == 0 {
-			continue
-		}
-		cursor, skips = stepOver(order, cursor, skips)
-		planned = append(planned, Slot{Weekday: wd, IntakeID: c.SourceIntake, DayIndex: order[mod(cursor, len(order))]})
-		cursor++
 	}
-	return c.settle(out, planned)
+	r.reach(len(r.ahead))
+	for _, wd := range c.Weekdays {
+		if slot, pinned := c.Assign[wd]; pinned && r.open(wd) {
+			r.pin(wd, slot)
+		}
+	}
+	return r.settle()
 }
 
 // Usual puts a week back to Source's own days. It has as many sessions as
@@ -293,111 +279,226 @@ func Rebuild(c Change) Week {
 // days, the past days are the ones left empty, so the week never claims a
 // session was missed on a day it was not planned for.
 func Usual(c Change) Week {
-	out, cursor, _ := c.finished()
-	order := RotationOrder(c.Source)
+	r := c.begin()
 	var free []string
 	for _, wd := range c.Weekdays {
-		if _, taken := SlotOn(out, wd); !taken {
+		if _, taken := SlotOn(r.trained, wd); !taken {
 			free = append(free, wd)
 		}
 	}
-	sessions := max(len(c.Weekdays)-len(out), 0)
+	sessions := max(len(c.Weekdays)-len(r.trained), 0)
 	for len(free) > sessions && WeekPosition(free[0]) < c.Today {
 		free = free[1:]
 	}
-	free = free[:min(len(free), sessions)]
-
-	week := Week{Slots: out}
-	if len(order) > 0 {
-		for _, wd := range free {
-			week.Slots = append(week.Slots, Slot{Weekday: wd, IntakeID: c.SourceIntake, DayIndex: order[mod(cursor, len(order))]})
-			cursor++
-		}
+	r.ahead = nil
+	for _, wd := range free[:min(len(free), sessions)] {
+		r.planNext(wd)
 	}
-	week.Slots = sortedSlots(week.Slots)
+
+	week := Week{Slots: sortedSlots(append(r.trained, r.planned...))}
 	// A move that was trained is still how the week went.
-	finished := weekdaySet(c.Done)
-	for _, o := range c.Existing.Left {
-		if to, ok := SlotOn(out, o.To); ok && o.Kind == Moved && finished[o.To] && sameSession(to, o.Slot) {
+	for _, o := range r.Existing.Left {
+		if o.Kind == Moved && slices.ContainsFunc(r.trained, func(s Slot) bool { return s.Seq == o.Seq }) {
 			week.Left = append(week.Left, o)
 		}
 	}
 	return week
 }
 
-// finished are the sessions already trained, where Source's rotation stands
-// after them, and the skipped sessions it has yet to step over.
-func (c Change) finished() (slots []Slot, cursor int, skips []int) {
-	done := weekdaySet(c.Done)
-	cursor, last := c.Cursor, -1
-	for _, s := range c.Existing.inPlanOrder() {
-		if !done[s.Weekday] {
-			continue
-		}
-		slots = append(slots, s)
-		if s.IntakeID == c.SourceIntake {
-			cursor, last = After(c.Source, s.DayIndex), c.Existing.origin(s)
-		}
-	}
-	return slots, cursor, c.Existing.skips(c.SourceIntake, last)
+// rebuilding is a week part way through a Change.
+type rebuilding struct {
+	Change
+	order []int
+
+	trained []Slot  // finished, and staying where they are
+	untried []entry // every other session the week had, skipped ones included
+	ahead   []entry // those of Source the rotation has still to reach
+
+	planned []Slot
+	// went is the weekday each session of untried is now planned on, by Seq.
+	went map[int]string
+	// reseq is the new Seq of each session of ahead. They are numbered again
+	// as the rotation reaches them, because it may put new ones in between.
+	reseq map[int]int
+	last  int // the highest Seq given out
 }
 
-// settle joins what was trained and what is planned with the days that passed
-// untrained.
-func (c Change) settle(trained, planned []Slot) Week {
-	out := Week{Slots: append(slices.Clone(trained), planned...)}
-	holds := func(wd string, session Slot) bool {
-		s, ok := SlotOn(out.Slots, wd)
-		return ok && sameSession(s, session)
-	}
-
-	// The days that passed without their session.
+// begin sorts what the week already was, and finds where Source's rotation
+// stands after it.
+func (c Change) begin() *rebuilding {
+	c.Existing = c.Existing.numbered()
+	r := &rebuilding{Change: c, order: RotationOrder(c.Source), went: map[int]string{}, reseq: map[int]int{}}
 	done := weekdaySet(c.Done)
-	var passed []Slot
-	for _, s := range c.Existing.Slots {
-		if !done[s.Weekday] && WeekPosition(s.Weekday) < c.Today {
-			passed = append(passed, s)
+	for _, e := range c.Existing.inOrder() {
+		r.last = max(r.last, e.Seq)
+		ours := e.IntakeID == c.SourceIntake
+		if e.skipped || !done[e.Weekday] {
+			r.untried = append(r.untried, e)
+			if ours {
+				r.ahead = append(r.ahead, e)
+			}
+			continue
+		}
+		r.trained = append(r.trained, e.Slot)
+		if ours {
+			r.Cursor, r.ahead = After(c.Source, e.DayIndex), nil
 		}
 	}
-	// A recorded move stands while its session is where it says. Latest
-	// first, so a move that led to another is judged after it.
-	for i := len(c.Existing.Left) - 1; i >= 0; i-- {
-		o := c.Existing.Left[i]
-		onward := slices.ContainsFunc(out.Left, func(later Outcome) bool {
-			return later.Weekday == o.To && sameSession(later.Slot, o.Slot)
-		}) || slices.ContainsFunc(passed, func(s Slot) bool {
-			return s.Weekday == o.To && sameSession(s, o.Slot)
-		})
+	return r
+}
+
+// open says whether weekday can still be given a session.
+func (r *rebuilding) open(weekday string) bool {
+	_, taken := SlotOn(r.trained, weekday)
+	return !taken && WeekPosition(weekday) >= r.Today
+}
+
+// planNext gives weekday the next session of the rotation, stepping over the
+// skipped ones. When the week already had that session it is the same one.
+func (r *rebuilding) planNext(weekday string) {
+	for len(r.order) > 0 {
+		next := Slot{IntakeID: r.SourceIntake, DayIndex: r.order[mod(r.Cursor, len(r.order))]}
+		r.Cursor++
+		i := r.find(weekday, next)
+		if i < 0 {
+			r.place(weekday, next)
+			return
+		}
+		found := r.ahead[i]
+		r.reach(i + 1)
+		if !found.skipped {
+			r.place(weekday, found.Slot)
+			return
+		}
+	}
+}
+
+// find is the index in ahead of session, or -1. The one already on weekday is
+// preferred to a missed one, which then stays missed: a day that keeps its
+// session has not taken over another day's.
+func (r *rebuilding) find(weekday string, session Slot) int {
+	for i, e := range r.ahead {
+		if !e.skipped && e.Weekday == weekday && sameSession(e.Slot, session) {
+			return i
+		}
+		if e.skipped || WeekPosition(e.Weekday) >= r.Today {
+			break
+		}
+	}
+	return slices.IndexFunc(r.ahead, func(e entry) bool { return sameSession(e.Slot, session) })
+}
+
+// reach takes the first n sessions off ahead, in their new order.
+func (r *rebuilding) reach(n int) {
+	for _, e := range r.ahead[:n] {
+		r.last++
+		r.reseq[e.Seq] = r.last
+	}
+	r.ahead = r.ahead[n:]
+}
+
+// pin gives weekday the session someone chose for it. One the week had and
+// that no other day took is that same session, a skipped one taken up again.
+// One it did not have is pulled forward from the weeks after.
+func (r *rebuilding) pin(weekday string, slot Slot) {
+	slot.Seq = 0
+	best := 0
+	for _, e := range r.untried {
+		if _, went := r.went[e.Seq]; went || !sameSession(e.Slot, slot) {
+			continue
+		}
+		fit := 2
 		switch {
-		case o.Kind == Skipped, holds(o.To, o.Slot), onward:
-			out.Left = append(out.Left, o)
-		case WeekPosition(o.Weekday) < c.Today:
-			if _, taken := SlotOn(append(slices.Clone(passed), out.Slots...), o.Weekday); !taken {
-				passed = append(passed, o.Slot)
+		case e.skipped:
+			fit = 1
+		case e.Weekday == weekday:
+			fit = 3
+		}
+		if fit > best {
+			best, slot.Seq = fit, e.Seq
+		}
+	}
+	r.place(weekday, slot)
+}
+
+func (r *rebuilding) place(weekday string, slot Slot) {
+	if slot.Seq == 0 {
+		r.last++
+		slot.Seq = r.last
+	} else {
+		r.went[slot.Seq] = weekday
+	}
+	slot.Weekday = weekday
+	r.planned = append(r.planned, slot)
+}
+
+// settle joins what was trained and planned with the days that passed
+// untrained, and brings the record up to date.
+func (r *rebuilding) settle() Week {
+	week := Week{Slots: append(slices.Clone(r.trained), r.planned...), Left: slices.Clone(r.Existing.Left)}
+	var dropped []Slot
+	for _, e := range r.untried {
+		to, went := r.went[e.Seq]
+		passed := WeekPosition(e.Weekday) < r.Today
+		if e.skipped {
+			if !went {
+				continue
+			}
+			week.Left = slices.DeleteFunc(week.Left, func(o Outcome) bool { return o.Kind == Skipped && o.Seq == e.Seq })
+		}
+		switch {
+		case went && passed:
+			week.Left = append(week.Left, Outcome{Slot: e.Slot, Kind: Moved, To: to})
+		case went && to != e.Weekday:
+			week.Left = replanned(week.Left, e.Slot, to)
+		case went:
+		case passed:
+			week.Slots = append(week.Slots, e.Slot)
+		default:
+			dropped = append(dropped, e.Slot)
+		}
+	}
+	// A session moved to a day that is no longer trained is missed again, on
+	// the last day it passed.
+	for _, s := range dropped {
+		for i := arrival(week.Left, s); i >= 0; i = arrival(week.Left, s) {
+			s = week.Left[i].Slot
+			week.Left = slices.Delete(week.Left, i, i+1)
+			if _, taken := SlotOn(week.Slots, s.Weekday); !taken && WeekPosition(s.Weekday) < r.Today {
+				week.Slots = append(week.Slots, s)
+				break
 			}
 		}
 	}
-	slices.Reverse(out.Left)
+	week = r.restWeek(week, dropped)
 
-	// Each of them either found a new day among the planned ones or stays
-	// where it was, missed. A planned day that already had that session, or
-	// that an earlier move accounts for, is not its new day.
-	spoken := map[string]bool{}
-	for _, s := range planned {
-		was, had := SlotOn(c.Existing.Slots, s.Weekday)
-		spoken[s.Weekday] = out.arrival(s) >= 0 || (had && sameSession(was, s))
-	}
-	for _, s := range sortedSlots(passed) {
-		i := slices.IndexFunc(planned, func(p Slot) bool { return !spoken[p.Weekday] && sameSession(p, s) })
-		if i < 0 {
-			out.Slots = append(out.Slots, s)
-			continue
+	for i, s := range week.Slots {
+		if seq, ok := r.reseq[s.Seq]; ok {
+			week.Slots[i].Seq = seq
 		}
-		spoken[planned[i].Weekday] = true
-		out.Left = append(out.Left, Outcome{Slot: s, Kind: Moved, To: planned[i].Weekday})
 	}
-	out.Slots = sortedSlots(out.Slots)
-	return out
+	for i, o := range week.Left {
+		if seq, ok := r.reseq[o.Seq]; ok {
+			week.Left[i].Seq = seq
+		}
+	}
+	week.Slots = sortedSlots(week.Slots)
+	return week
+}
+
+// restWeek forgets what was skipped after a dropped session once the week has
+// none of Source's left. The rotation goes on from the first session a week
+// knows of, and that would be past the dropped one.
+func (r *rebuilding) restWeek(week Week, dropped []Slot) Week {
+	ours := func(s Slot) bool { return s.IntakeID == r.SourceIntake }
+	first := slices.IndexFunc(dropped, ours)
+	if first < 0 || slices.ContainsFunc(week.Slots, ours) {
+		return week
+	}
+	week.Left = slices.DeleteFunc(week.Left, func(o Outcome) bool {
+		return o.Kind == Skipped && ours(o.Slot) && o.Seq > dropped[first].Seq
+	})
+	return week
 }
 
 // NextSlot is the slot to train next in a week: today's when it is not done,

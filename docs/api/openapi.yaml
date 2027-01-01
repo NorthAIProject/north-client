@@ -15261,8 +15261,9 @@ components:
           type: array
           description: >-
             days plus the days whose session was moved or skipped, in date
-            order: the whole week as it went. Days from before the plan was
-            taken up are left out.
+            order: the whole week as it went. A weekday is listed twice when
+            its session was skipped and another one moved there. Days from
+            before the plan was taken up are left out.
           items:
             $ref: '#/components/schemas/WeekSession'
         next:

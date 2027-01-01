@@ -198,17 +198,18 @@ func adherence(schedule Schedule, sessions []Session, loc *time.Location, since,
 	var out Adherence
 	for day := since; day.Before(until); day = day.AddDate(0, 0, 1) {
 		week := WeekStart(day, loc)
-		slot, ok := slotOn(schedule.For(week), day.Weekday().String())
-		if !ok {
-			continue
-		}
 		finished := done[completion{week: week, weekday: day.Weekday().String()}]
-		out.Planned++
-		if finished {
-			out.Done++
-		}
-		if withDays {
-			out.Days = append(out.Days, DayStatus{Weekday: slot.Weekday, Focus: slot.Focus, Date: day, Done: finished})
+		// A weekday has two sessions when one was skipped and another trained
+		// there instead. Finishing the day finishes the first of them only.
+		for _, slot := range slotsOn(schedule.For(week), day.Weekday().String()) {
+			out.Planned++
+			if finished {
+				out.Done++
+			}
+			if withDays {
+				out.Days = append(out.Days, DayStatus{Weekday: slot.Weekday, Focus: slot.Focus, Date: day, Done: finished})
+			}
+			finished = false
 		}
 	}
 	return out
@@ -227,13 +228,14 @@ func weekSentence(done, planned int) string {
 	}
 }
 
-func slotOn(slots []PlanSlot, weekday string) (PlanSlot, bool) {
+func slotsOn(slots []PlanSlot, weekday string) []PlanSlot {
+	var out []PlanSlot
 	for _, s := range slots {
 		if strings.EqualFold(strings.TrimSpace(s.Weekday), weekday) {
-			return s, true
+			out = append(out, s)
 		}
 	}
-	return PlanSlot{}, false
+	return out
 }
 
 func startOfDay(t time.Time, loc *time.Location) time.Time {
