@@ -300,6 +300,10 @@ func TestSetsReps(t *testing.T) {
 	if got := SetsReps(p); got != "" {
 		t.Errorf("mixed plan = %q, want nothing", got)
 	}
+	unsaid := Plan{Days: []PlanDay{{Exercises: []Exercise{{Name: "Row", Reps: "10"}}}}}
+	if got := SetsReps(unsaid); got != "" {
+		t.Errorf("sets not stated = %q, want nothing", got)
+	}
 	if got := SetsReps(Plan{}); got != "" {
 		t.Errorf("empty plan = %q, want nothing", got)
 	}

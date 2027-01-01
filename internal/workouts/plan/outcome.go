@@ -292,13 +292,14 @@ func sameWork(a, b PlanDay) bool {
 }
 
 // SetsReps is the prescription every exercise of p shares, "4 × 8", or empty
-// when they differ.
+// when they differ or one does not say, as an imported plan may not.
 func SetsReps(p Plan) string {
 	var out string
 	for _, d := range p.Days {
 		for _, e := range d.Exercises {
-			one := fmt.Sprintf("%d × %s", e.Sets, strings.TrimSpace(e.Reps))
-			if out != "" && one != out {
+			reps := strings.TrimSpace(e.Reps)
+			one := fmt.Sprintf("%d × %s", e.Sets, reps)
+			if e.Sets <= 0 || reps == "" || (out != "" && one != out) {
 				return ""
 			}
 			out = one

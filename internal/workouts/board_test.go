@@ -9,9 +9,16 @@ import (
 
 	"github.com/google/uuid"
 
+	activitysvc "github.com/NorthAIProject/north-client/internal/activity"
 	"github.com/NorthAIProject/north-client/internal/activity/activity"
+	"github.com/NorthAIProject/north-client/internal/ai"
+	"github.com/NorthAIProject/north-client/internal/ai/fake"
+	"github.com/NorthAIProject/north-client/internal/biometrics"
+	"github.com/NorthAIProject/north-client/internal/lifts"
 	"github.com/NorthAIProject/north-client/internal/lifts/lift"
+	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 	"github.com/NorthAIProject/north-client/internal/users"
 	"github.com/NorthAIProject/north-client/internal/workouts"
 	"github.com/NorthAIProject/north-client/internal/workouts/plan"
@@ -310,5 +317,149 @@ func TestDescribingAPlanChangesItsWordsOnly(t *testing.T) {
 	}
 	if _, err := f.svc.DescribePlan(ctx, users.User{ID: uuid.New()}, got.ID, plan.Description{Name: &name}); err == nil {
 		t.Error("someone else renamed this plan")
+	}
+}
+
+type bodyweight struct{}
+
+func (bodyweight) Current(context.Context, uuid.UUID) (biometrics.Biometric, error) {
+	return biometrics.Biometric{WeightKg: 80, HeightCm: 180, Sex: biometrics.SexMale}, nil
+}
+
+// fourDays is an account on the four-day split, in zone, with its pool.
+func fourDays(t *testing.T, zone string) (*workouts.Service, *lifts.Service, *activitysvc.Service, *workouts.PostgresRepository, users.User, workouts.StoredPlan) {
+	t.Helper()
+	pool := testdb.New(t)
+	svc, user := newServiceOn(t, pool, &fake.Client{Handler: func(context.Context, ai.Request) (fake.Response, error) {
+		return fake.Response{Text: planJSON(t, upperLower())}, nil
+	}}, zone)
+	sessions := activitysvc.NewService(activitysvc.NewRepository(pool), bodyweight{})
+	liftSvc := lifts.NewService(lifts.NewRepository(pool), nil).WithRecaps(sessions, nil)
+	svc.WithActivity(sessions).WithReceipts(sessions, liftSvc)
+	intake := dumbbellIntake()
+	intake.DaysPerWeek = 4
+	p, err := svc.CreatePlan(context.Background(), user, intake)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc, liftSvc, sessions, workouts.NewRepository(pool), user, p
+}
+
+// The same as the running app is wired: a session missed on Tuesday, trained
+// on Saturday after moving it, with its sets logged.
+func TestAMovedSessionsReceiptLandsOnItsNewDay(t *testing.T) {
+	svc, liftSvc, sessions, _, user, _ := fourDays(t, "Europe/Lisbon")
+	ctx := context.Background()
+	saturday := lisbon(t, 2026, 10, 17, 10)
+
+	if _, err := svc.MoveSession(ctx, user, saturday, "Tuesday", "Saturday"); err != nil {
+		t.Fatal(err)
+	}
+	done, _, err := sessions.Import(ctx, activitysvc.ImportInput{
+		UserID: user.ID, ActivityCode: "strength_training_vigorous", Source: "hevy", ExternalID: "w1",
+		StartedAt: saturday, EndedAt: saturday.Add(52 * time.Minute), WeightKg: 80,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		at := saturday.Add(time.Duration(i+1) * 5 * time.Minute)
+		if _, err = liftSvc.Log(ctx, user, lifts.LogInput{
+			ExerciseName: "Dumbbell Goblet Squat", SetNumber: i + 1, WeightKg: 20, Reps: 10, PerformedAt: &at, ActivitySessionID: &done.ID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	now := saturday.Add(2 * time.Hour)
+	week, err := svc.WeekProgress(ctx, user, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, left, err := svc.Board(ctx, user, now, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := days[len(days)-1]
+	want := workouts.Receipt{SessionID: done.ID, Minutes: 52, SetsDone: 3, SetsPlanned: 3, VolumeKg: 600}
+	if last.Weekday != "Saturday" || last.State != workouts.StateCompleted || last.Receipt == nil || *last.Receipt != want {
+		t.Errorf("Saturday = %s %s %+v, want %+v", last.Weekday, last.State, last.Receipt, want)
+	}
+	if len(left) != 1 || left[0].State != workouts.StateMoved || left[0].Receipt != nil {
+		t.Errorf("Tuesday = %+v, want it moved, without a receipt", left)
+	}
+}
+
+func TestASessionUnderWayIsActive(t *testing.T) {
+	svc, _, sessions, _, user, _ := fourDays(t, "Europe/Lisbon")
+	ctx := context.Background()
+	now := time.Now().In(user.Location())
+	today := now.Weekday().String()
+	week, err := svc.SetWeek(ctx, user, now, workouts.WeekChange{Weekdays: []string{today}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = sessions.Start(ctx, user.ID, "strength_training_vigorous", today); err != nil {
+		t.Fatal(err)
+	}
+	days, _, err := svc.Board(ctx, user, now, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range days {
+		if d.Weekday == today && d.State != workouts.StateActive {
+			t.Errorf("today = %s, want active", d.State)
+		}
+	}
+}
+
+// The plan begins on the person's own date. Between these two zones, 25 hours
+// apart, at least one is on another date than the server at any moment.
+func TestAPlanBeginsOnThePersonsOwnDate(t *testing.T) {
+	for _, zone := range []string{"Pacific/Kiritimati", "Pacific/Pago_Pago"} {
+		t.Run(zone, func(t *testing.T) {
+			_, _, _, repo, user, p := fourDays(t, zone)
+			began, ok, err := repo.PlanStart(context.Background(), user.ID, p.IntakeID)
+			if err != nil || !ok {
+				t.Fatalf("start = %v %v", ok, err)
+			}
+			if got, want := began.Format(time.DateOnly), time.Now().In(user.Location()).Format(time.DateOnly); got != want {
+				t.Errorf("began %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// Skipping what was missed must not make the week look better, and moving it
+// must not make it count twice.
+func TestAdherenceCountsSkippedOnceAndMovedOnce(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	wednesday := monday.AddDate(0, 0, 2)
+	planned := func() []string {
+		t.Helper()
+		schedule, _, err := f.svc.PlanSchedule(ctx, f.user, timerange.Between(monday, monday.AddDate(0, 0, 7)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, s := range schedule.For(activity.WeekStart(monday, f.user.Location())) {
+			out = append(out, s.Weekday)
+		}
+		slices.SortFunc(out, func(a, b string) int { return plan.WeekPosition(a) - plan.WeekPosition(b) })
+		return out
+	}
+	if _, err := f.svc.SkipSession(ctx, f.user, wednesday, "Tuesday"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := planned(), []string{"Monday", "Tuesday", "Thursday", "Friday"}; !slices.Equal(got, want) {
+		t.Errorf("after a skip, planned = %v, want %v", got, want)
+	}
+	if _, err := f.svc.MoveSession(ctx, f.user, wednesday, "Monday", "Saturday"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := planned(), []string{"Tuesday", "Thursday", "Friday", "Saturday"}; !slices.Equal(got, want) {
+		t.Errorf("after a move, planned = %v, want %v", got, want)
 	}
 }

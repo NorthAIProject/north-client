@@ -803,9 +803,19 @@ func (s *Service) schedule(ctx context.Context, user users.User, active StoredPl
 		if err != nil {
 			return activity.Schedule{}, false, err
 		}
-		slots := make([]activity.PlanSlot, 0, len(resolved.Days))
+		slots := make([]activity.PlanSlot, 0, len(resolved.Days)+len(resolved.Left))
 		for _, d := range resolved.Days {
-			slots = append(slots, activity.PlanSlot{Weekday: d.Weekday, Focus: d.Day.Focus})
+			if !d.BeforeStart {
+				slots = append(slots, activity.PlanSlot{Weekday: d.Weekday, Focus: d.Day.Focus})
+			}
+		}
+		// A skipped session was planned and not trained, and counts as that:
+		// skipping what was missed must not make the week look better. A
+		// moved one counts once, on the day it went to.
+		for _, d := range resolved.Left {
+			if d.Outcome == plan.Skipped && !d.BeforeStart {
+				slots = append(slots, activity.PlanSlot{Weekday: d.Weekday, Focus: d.Day.Focus})
+			}
 		}
 		out.Weeks[w.Start.Format(time.DateOnly)] = slots
 	}
