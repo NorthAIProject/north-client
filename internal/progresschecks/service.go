@@ -126,6 +126,16 @@ func (s *Service) Save(ctx context.Context, user users.User, in Input, uploads [
 		}
 	}
 
+	if clean.HeightCm == nil {
+		facts, ferr := s.Facts(ctx, user)
+		if ferr != nil {
+			return Check{}, ferr
+		}
+		if facts.HeightCm > 0 {
+			clean.HeightCm = &facts.HeightCm
+		}
+	}
+
 	photos, err := s.store(ctx, user, uploads)
 	if err != nil {
 		return Check{}, err

@@ -26,6 +26,12 @@ type ProgressCheck struct {
 	AssistConfidence *string
 	AssistNotes      string
 	CreatedAt        time.Time
+	NeckCm           *float64
+	WaistNarrowCm    *float64
+	HeightCm         *float64
+	EquationProfile  string
+	PoseState        string
+	EstimatedFields  []string
 }
 
 type ProgressCheckPhoto struct {

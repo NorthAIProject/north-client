@@ -682,6 +682,9 @@ func (e *Exporter) writeProgressChecks(ctx context.Context, zw *zip.Writer, user
 			{"Chest", c.ChestCm, "cm"},
 			{"Thigh", c.ThighCm, "cm"},
 			{"Arm", c.ArmCm, "cm"},
+			{"Neck", c.NeckCm, "cm"},
+			{"Waist at its narrowest", c.WaistNarrowCm, "cm"},
+			{"Height", c.HeightCm, "cm"},
 		} {
 			if m.v == nil {
 				continue
@@ -691,6 +694,12 @@ func (e *Exporter) writeProgressChecks(ctx context.Context, zw *zip.Writer, user
 				b.WriteString(" (carried)")
 			}
 			b.WriteString("\n")
+		}
+		if c.Profile != "" {
+			fmt.Fprintf(&b, "- Tape equation: %s\n", c.Profile)
+		}
+		if c.Pose != "" {
+			fmt.Fprintf(&b, "- Pose: %s\n", c.Pose)
 		}
 		if c.Source == progresscheck.SourceAssisted {
 			b.WriteString("- Began as a photo estimate you confirmed.\n")

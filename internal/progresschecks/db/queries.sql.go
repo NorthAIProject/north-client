@@ -33,10 +33,11 @@ const createCheck = `-- name: CreateCheck :one
 INSERT INTO progress_checks (
     user_id, measured_on, weight_kg, weight_carried,
     waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm,
-    source, assist_confidence, assist_notes
+    source, assist_confidence, assist_notes,
+    neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+RETURNING id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at, neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields
 `
 
 type CreateCheckParams struct {
@@ -52,6 +53,12 @@ type CreateCheckParams struct {
 	Source           string
 	AssistConfidence *string
 	AssistNotes      string
+	NeckCm           *float64
+	WaistNarrowCm    *float64
+	HeightCm         *float64
+	EquationProfile  string
+	PoseState        string
+	EstimatedFields  []string
 }
 
 func (q *Queries) CreateCheck(ctx context.Context, arg CreateCheckParams) (ProgressCheck, error) {
@@ -68,6 +75,12 @@ func (q *Queries) CreateCheck(ctx context.Context, arg CreateCheckParams) (Progr
 		arg.Source,
 		arg.AssistConfidence,
 		arg.AssistNotes,
+		arg.NeckCm,
+		arg.WaistNarrowCm,
+		arg.HeightCm,
+		arg.EquationProfile,
+		arg.PoseState,
+		arg.EstimatedFields,
 	)
 	var i ProgressCheck
 	err := row.Scan(
@@ -85,6 +98,12 @@ func (q *Queries) CreateCheck(ctx context.Context, arg CreateCheckParams) (Progr
 		&i.AssistConfidence,
 		&i.AssistNotes,
 		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
 	)
 	return i, err
 }
@@ -116,7 +135,7 @@ func (q *Queries) DeleteSchedule(ctx context.Context, userID uuid.UUID) error {
 }
 
 const getCheck = `-- name: GetCheck :one
-SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at FROM progress_checks WHERE id = $1 AND user_id = $2
+SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at, neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields FROM progress_checks WHERE id = $1 AND user_id = $2
 `
 
 type GetCheckParams struct {
@@ -142,6 +161,12 @@ func (q *Queries) GetCheck(ctx context.Context, arg GetCheckParams) (ProgressChe
 		&i.AssistConfidence,
 		&i.AssistNotes,
 		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
 	)
 	return i, err
 }
@@ -236,7 +261,7 @@ func (q *Queries) ListCheckPhotos(ctx context.Context, arg ListCheckPhotosParams
 }
 
 const listChecks = `-- name: ListChecks :many
-SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at FROM progress_checks
+SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at, neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields FROM progress_checks
 WHERE user_id = $1
 ORDER BY measured_on DESC, created_at DESC
 LIMIT $2
@@ -271,6 +296,12 @@ func (q *Queries) ListChecks(ctx context.Context, arg ListChecksParams) ([]Progr
 			&i.AssistConfidence,
 			&i.AssistNotes,
 			&i.CreatedAt,
+			&i.NeckCm,
+			&i.WaistNarrowCm,
+			&i.HeightCm,
+			&i.EquationProfile,
+			&i.PoseState,
+			&i.EstimatedFields,
 		); err != nil {
 			return nil, err
 		}
@@ -283,7 +314,7 @@ func (q *Queries) ListChecks(ctx context.Context, arg ListChecksParams) ([]Progr
 }
 
 const newestCheckWithPhotos = `-- name: NewestCheckWithPhotos :one
-SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at FROM progress_checks c
+SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at, c.neck_cm, c.waist_narrow_cm, c.height_cm, c.equation_profile, c.pose_state, c.estimated_fields FROM progress_checks c
 WHERE c.user_id = $1
   AND EXISTS (SELECT 1 FROM progress_check_photos p WHERE p.check_id = c.id AND p.pose IN ('front', 'side'))
 ORDER BY c.measured_on DESC, c.created_at DESC
@@ -308,12 +339,18 @@ func (q *Queries) NewestCheckWithPhotos(ctx context.Context, userID uuid.UUID) (
 		&i.AssistConfidence,
 		&i.AssistNotes,
 		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
 	)
 	return i, err
 }
 
 const oldestCheckWithPhotos = `-- name: OldestCheckWithPhotos :one
-SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at FROM progress_checks c
+SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at, c.neck_cm, c.waist_narrow_cm, c.height_cm, c.equation_profile, c.pose_state, c.estimated_fields FROM progress_checks c
 WHERE c.user_id = $1
   AND EXISTS (SELECT 1 FROM progress_check_photos p WHERE p.check_id = c.id AND p.pose IN ('front', 'side'))
 ORDER BY c.measured_on ASC, c.created_at ASC
@@ -340,6 +377,12 @@ func (q *Queries) OldestCheckWithPhotos(ctx context.Context, userID uuid.UUID) (
 		&i.AssistConfidence,
 		&i.AssistNotes,
 		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
 	)
 	return i, err
 }

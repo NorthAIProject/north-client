@@ -1,0 +1,147 @@
+[
+  {
+    "name": "design example",
+    "weightKg": 97,
+    "heightCm": 182,
+    "equationProfile": "male",
+    "waistCm": 89,
+    "neckCm": 39.5,
+    "want": {
+      "bmi": 29.3,
+      "bmiBand": "overweight",
+      "waistToHeight": 0.49,
+      "tapePct": 17.7,
+      "bodyFat": {
+        "low": 14,
+        "high": 21,
+        "source": "tape",
+        "confidence": "tape_only"
+      },
+      "leanKg": {
+        "low": 76.6,
+        "high": 83.4
+      },
+      "ffmi": {
+        "low": 23,
+        "high": 25.1
+      },
+      "targetPct": {
+        "low": 8,
+        "high": 28
+      }
+    }
+  },
+  {
+    "name": "women's equation",
+    "weightKg": 64,
+    "heightCm": 165,
+    "equationProfile": "female",
+    "waistCm": 76,
+    "waistNarrowCm": 70,
+    "hipsCm": 96,
+    "neckCm": 33,
+    "want": {
+      "bmi": 23.5,
+      "bmiBand": "healthy",
+      "waistToHeight": 0.46,
+      "tapePct": 24.9,
+      "bodyFat": {
+        "low": 21,
+        "high": 29,
+        "source": "tape",
+        "confidence": "tape_only"
+      },
+      "leanKg": {
+        "low": 45.4,
+        "high": 50.6
+      },
+      "ffmi": {
+        "low": 17.6,
+        "high": 19.5
+      },
+      "targetPct": {
+        "low": 16,
+        "high": 35
+      }
+    }
+  },
+  {
+    "name": "women's equation without the narrow waist",
+    "weightKg": 64,
+    "heightCm": 165,
+    "equationProfile": "female",
+    "waistCm": 76,
+    "hipsCm": 96,
+    "neckCm": 33,
+    "want": {
+      "bmi": 23.5,
+      "bmiBand": "healthy",
+      "waistToHeight": 0.46
+    }
+  },
+  {
+    "name": "tape skipped",
+    "weightKg": 80,
+    "heightCm": 178,
+    "equationProfile": "skip",
+    "waistCm": 84,
+    "want": {
+      "bmi": 25.2,
+      "bmiBand": "overweight",
+      "waistToHeight": 0.47
+    }
+  },
+  {
+    "name": "no neck yet",
+    "weightKg": 80,
+    "heightCm": 178,
+    "equationProfile": "male",
+    "waistCm": 84,
+    "want": {
+      "bmi": 25.2,
+      "bmiBand": "overweight",
+      "waistToHeight": 0.47
+    }
+  },
+  {
+    "name": "underweight hides the target",
+    "weightKg": 55,
+    "heightCm": 180,
+    "equationProfile": "male",
+    "waistCm": 72,
+    "neckCm": 35,
+    "want": {
+      "bmi": 17,
+      "bmiBand": "underweight",
+      "waistToHeight": 0.4,
+      "tapePct": 7.6,
+      "bodyFat": {
+        "low": 4,
+        "high": 11,
+        "source": "tape",
+        "confidence": "tape_only"
+      },
+      "leanKg": {
+        "low": 49,
+        "high": 52.8
+      },
+      "ffmi": {
+        "low": 15.1,
+        "high": 16.3
+      }
+    }
+  },
+  {
+    "name": "neck wider than waist",
+    "weightKg": 80,
+    "heightCm": 178,
+    "equationProfile": "male",
+    "waistCm": 50,
+    "neckCm": 60,
+    "want": {
+      "bmi": 25.2,
+      "bmiBand": "overweight",
+      "waistToHeight": 0.28
+    }
+  }
+]
