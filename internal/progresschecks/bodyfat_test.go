@@ -312,4 +312,9 @@ func TestBodyFatUpload(t *testing.T) {
 	if rec = post(`{"waistCm":89}`); rec.Code == http.StatusOK || app.calls() != 1 {
 		t.Errorf("a tape measurement was accepted: status %d, %d calls", rec.Code, app.calls())
 	}
+
+	// Something to fix must not read like the model being down.
+	if rec = post(`{"heightCm":20}`); rec.Code != http.StatusUnprocessableEntity || strings.Contains(rec.Body.String(), "right now") {
+		t.Errorf("an impossible height: status %d, %s", rec.Code, rec.Body)
+	}
 }

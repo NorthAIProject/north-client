@@ -91,10 +91,13 @@ func (a *API) bodyFat(c *echo.Context) error {
 }
 
 // bodyFatFailure is the sentence for a reading that could not be made. Field
-// errors carry their own.
+// errors add their own beside it.
 func bodyFatFailure(err error) string {
 	if errors.Is(err, ErrAssistUnavailable) {
 		return "Photo estimates aren't available. You can still use tape measurements."
+	}
+	if errors.Is(err, apperr.ErrValidation) {
+		return "Some details need fixing before the photos can be read."
 	}
 	return "The photos couldn't be read right now. Try again, or use tape measurements only."
 }
