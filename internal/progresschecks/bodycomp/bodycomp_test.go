@@ -264,3 +264,25 @@ func TestComputeWithoutHeightOrWeight(t *testing.T) {
 		t.Errorf("no weight gave %+v", got)
 	}
 }
+
+// Clients show the tape in whole points beside the range. Whatever the tape
+// said, that number has to be inside what is shown.
+func TestTheShownTapeIsInsideTheShownRange(t *testing.T) {
+	t.Parallel()
+	waist, neck := 70.0, 38.0
+	for ; waist < 130; waist += 0.1 {
+		w := waist
+		got := bodycomp.Compute(bodycomp.Input{
+			WeightKg: 90, HeightCm: 180, Profile: bodycomp.Male, Adult: true,
+			Tape:  bodycomp.Tape{WaistCm: &w, NeckCm: &neck},
+			Photo: &bodycomp.Photo{Range: bodycomp.Range{Low: 18, High: 21}, Strong: true},
+		})
+		if got.TapePct == nil {
+			continue
+		}
+		sent := math.Round(*got.TapePct*10) / 10
+		if shown := math.Round(sent); shown < got.Fat.Low || shown > got.Fat.High {
+			t.Errorf("waist %.1f: tape %v%% beside %v to %v", waist, shown, got.Fat.Low, got.Fat.High)
+		}
+	}
+}

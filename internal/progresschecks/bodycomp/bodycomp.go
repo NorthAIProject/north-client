@@ -247,8 +247,11 @@ func combine(tape *float64, p Profile, photo *Photo) *Fat {
 		return &Fat{Range: whole(photo.Range), Source: SourcePhoto, Confidence: photoConfidence(*photo)}
 	}
 
+	// The tenth a client is sent: rounding that to a whole point then always
+	// lands inside the range, which is rounded from the same number.
+	shown := math.Round(*tape*10) / 10
 	out := &Fat{
-		Range:  whole(Range{Low: math.Min(photo.Low, *tape), High: math.Max(photo.High, *tape)}),
+		Range:  whole(Range{Low: math.Min(photo.Low, shown), High: math.Max(photo.High, shown)}),
 		Source: SourceHybrid, Agreement: Agrees, Confidence: photoConfidence(*photo),
 	}
 	gap := math.Max(0, math.Max(photo.Low-*tape, *tape-photo.High))
