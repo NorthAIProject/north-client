@@ -131,6 +131,42 @@ func CompletedWeekdays(sessions []Session, loc *time.Location, now time.Time) []
 	return names
 }
 
+// FinishedBy names the session that finished each weekday of the week
+// containing now. A day can have several, such as the workout and a walk home
+// from it: the one started for that plan day wins, then the longest.
+func FinishedBy(sessions []Session, loc *time.Location, now time.Time) map[string]Session {
+	if loc == nil {
+		loc = time.UTC
+	}
+	week := WeekStart(now, loc)
+	out := map[string]Session{}
+	for _, s := range sessions {
+		c, ok := completionOf(s, loc)
+		if !ok || !c.week.Equal(week) || s.EndedAt == nil {
+			continue
+		}
+		if best, have := out[c.weekday]; !have || betterProof(s, best) {
+			out[c.weekday] = s
+		}
+	}
+	return out
+}
+
+func betterProof(a, b Session) bool {
+	if named := a.PlanWeekday != ""; named != (b.PlanWeekday != "") {
+		return named
+	}
+	return a.Elapsed(*a.EndedAt) > b.Elapsed(*b.EndedAt)
+}
+
+// OpenWeekday is the plan day a session still running is for: the one it
+// names, or, for a strength session that names none, the day it started.
+func OpenWeekday(s Session, loc *time.Location) (string, bool) {
+	s.Status = StatusCompleted
+	c, ok := completionOf(s, loc)
+	return c.weekday, ok
+}
+
 // ThisWeek is the plan laid over the Monday–Sunday week containing now: one
 // row per plan day in date order, each done or still open.
 func ThisWeek(schedule Schedule, sessions []Session, loc *time.Location, now time.Time) Adherence {
@@ -162,17 +198,18 @@ func adherence(schedule Schedule, sessions []Session, loc *time.Location, since,
 	var out Adherence
 	for day := since; day.Before(until); day = day.AddDate(0, 0, 1) {
 		week := WeekStart(day, loc)
-		slot, ok := slotOn(schedule.For(week), day.Weekday().String())
-		if !ok {
-			continue
-		}
 		finished := done[completion{week: week, weekday: day.Weekday().String()}]
-		out.Planned++
-		if finished {
-			out.Done++
-		}
-		if withDays {
-			out.Days = append(out.Days, DayStatus{Weekday: slot.Weekday, Focus: slot.Focus, Date: day, Done: finished})
+		// A weekday has two sessions when one was skipped and another trained
+		// there instead. Finishing the day finishes the first of them only.
+		for _, slot := range slotsOn(schedule.For(week), day.Weekday().String()) {
+			out.Planned++
+			if finished {
+				out.Done++
+			}
+			if withDays {
+				out.Days = append(out.Days, DayStatus{Weekday: slot.Weekday, Focus: slot.Focus, Date: day, Done: finished})
+			}
+			finished = false
 		}
 	}
 	return out
@@ -191,13 +228,14 @@ func weekSentence(done, planned int) string {
 	}
 }
 
-func slotOn(slots []PlanSlot, weekday string) (PlanSlot, bool) {
+func slotsOn(slots []PlanSlot, weekday string) []PlanSlot {
+	var out []PlanSlot
 	for _, s := range slots {
 		if strings.EqualFold(strings.TrimSpace(s.Weekday), weekday) {
-			return s, true
+			out = append(out, s)
 		}
 	}
-	return PlanSlot{}, false
+	return out
 }
 
 func startOfDay(t time.Time, loc *time.Location) time.Time {

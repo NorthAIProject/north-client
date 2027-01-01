@@ -44,7 +44,7 @@ func (s *ContextSource) Collect(ctx context.Context, req coach.ContextRequest, i
 	if err != nil {
 		return err
 	}
-	into.WorkoutPlan = WeekStatus(progress, now, stored.CreatedAt) + "\n\nFull program:\n" + stored.Plan.Summary()
+	into.WorkoutPlan = WeekStatus(progress, now) + "\n\nFull program:\n" + stored.Plan.Summary()
 	return nil
 }
 
@@ -52,18 +52,16 @@ func (s *ContextSource) Collect(ctx context.Context, req coach.ContextRequest, i
 // skipped, what comes next, and — when someone changed the week — which days
 // it trains. It is how the coach knows "you already trained today" or "you
 // skipped legs on Monday" without the person saying so, and that this is a
-// three-day week without being told twice. planStart is when the plan was
-// made: a plan followed mid-week fills the whole week, but days before it
-// existed were never asked for, so they are not missed.
-func WeekStatus(progress WeekProgress, now, planStart time.Time) string {
+// three-day week without being told twice.
+func WeekStatus(progress WeekProgress, now time.Time) string {
 	var b strings.Builder
 	b.WriteString("This week: ")
 	var done, missed []string
 	for _, d := range progress.Days {
-		switch {
-		case d.Completed:
+		switch d.State(now, "") {
+		case StateCompleted:
 			done = append(done, dayLabel(d.Day)+" COMPLETED")
-		case missedDay(d.Date, now, planStart):
+		case StateMissed:
 			missed = append(missed, dayLabel(d.Day))
 		}
 	}
@@ -74,6 +72,13 @@ func WeekStatus(progress WeekProgress, now, planStart time.Time) string {
 	}
 	if len(missed) > 0 {
 		b.WriteString(" MISSED: " + strings.Join(missed, "; ") + ".")
+	}
+	for _, d := range progress.Left {
+		if d.MovedTo != "" {
+			b.WriteString(" MOVED: " + dayLabel(d.Day) + " to " + d.MovedTo + ".")
+			continue
+		}
+		b.WriteString(" SKIPPED by choice: " + dayLabel(d.Day) + ".")
 	}
 	if progress.Custom {
 		b.WriteString(" " + customWeek(progress))
@@ -110,17 +115,6 @@ func dayLabel(d PlanDay) string {
 		return d.Weekday
 	}
 	return fmt.Sprintf("%s (%s)", d.Weekday, d.Focus)
-}
-
-// missedDay reports whether a training day dated date already passed
-// without being done. Today is never missed — there is still time.
-func missedDay(date, now, planStart time.Time) bool {
-	if !date.Before(now) || sameDay(date, now) {
-		return false
-	}
-	y, m, d := date.In(now.Location()).Date()
-	endOfDay := time.Date(y, m, d, 23, 59, 59, 0, now.Location())
-	return !endOfDay.Before(planStart)
 }
 
 func sameDay(a, b time.Time) bool {

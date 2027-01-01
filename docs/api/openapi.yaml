@@ -1341,6 +1341,37 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: describePlan
+      summary: Rename a plan or its days, or rewrite its notes
+      description: >-
+        Changes how the plan reads, not what it trains. Absent fields stay as
+        they are. Like every edit, it answers with a new version and its new id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanDescription'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The plan changed since it was loaded; the newest version is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /training/plans/{planID}/activate:
     parameters:
       - name: planID
@@ -1443,6 +1474,69 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training/week/sessions/{weekday}/move:
+    parameters:
+      - $ref: '#/components/parameters/TrainingWeekday'
+    post:
+      operationId: moveTrainingSession
+      summary: Move one of this week's sessions to another day
+      description: >-
+        Only this week changes, never the plan, and every other day keeps its session. The new day is today or later and has no session of its own.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMove'
+      responses:
+        '200':
+          description: The week after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingWeek'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training/week/sessions/{weekday}/skip:
+    parameters:
+      - $ref: '#/components/parameters/TrainingWeekday'
+    post:
+      operationId: skipTrainingSession
+      summary: Let one of this week's sessions go
+      description: >-
+        Only this week changes. A missed session comes back next week; a skipped one does not.
+      responses:
+        '200':
+          description: The week after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingWeek'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training/week/sessions/{weekday}/undo:
+    parameters:
+      - $ref: '#/components/parameters/TrainingWeekday'
+    post:
+      operationId: undoTrainingSession
+      summary: Put back a session that was moved or skipped
+      description: >-
+        The weekday is the one the session left. Refused once the session was trained on its new day, or changed again since.
+      responses:
+        '200':
+          description: The week after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingWeek'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
   /training/plans/{planID}/days/{day}/start-time:
@@ -9176,6 +9270,13 @@ components:
       schema:
         type: string
         format: uuid
+    TrainingWeekday:
+      name: weekday
+      in: path
+      required: true
+      description: English weekday name, such as Tuesday.
+      schema:
+        type: string
     WeekParam:
       name: week
       in: query
@@ -15523,6 +15624,16 @@ components:
           enum: [hold, build, deload]
         days:
           type: array
+          description: The days the week trains, a missed one included.
+          items:
+            $ref: '#/components/schemas/WeekSession'
+        sessions:
+          type: array
+          description: >-
+            days plus the days whose session was moved or skipped, in date
+            order: the whole week as it went. A weekday is listed twice when
+            its session was skipped and another one moved there. Days from
+            before the plan was taken up are left out.
           items:
             $ref: '#/components/schemas/WeekSession'
         next:
@@ -15558,6 +15669,46 @@ components:
           type: boolean
         isNext:
           type: boolean
+        label:
+          type: string
+          description: >-
+            The name to show: focus without its A or B when the plan's lettered
+            days are one session twice. Edits still go by focus.
+        state:
+          type: string
+          description: >-
+            planned, active, completed, missed, skipped or moved. Open-ended;
+            treat an unknown value as planned.
+        movedTo:
+          type: string
+          description: The weekday a moved session went to.
+        receipt:
+          $ref: '#/components/schemas/SessionReceipt'
+    SessionReceipt:
+      type: object
+      required: [sessionId, minutes, setsDone, setsPlanned, volumeKg]
+      description: What a completed session came to.
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+          description: GET /lifts/sessions/{sessionId}/recap is the whole workout.
+        minutes:
+          type: integer
+        setsDone:
+          type: integer
+          description: 0 for a workout timed without logging sets.
+        setsPlanned:
+          type: integer
+        volumeKg:
+          type: number
+    SessionMove:
+      type: object
+      required: [to]
+      properties:
+        to:
+          type: string
+          description: English weekday name, today or later, with no session on it.
     WeekRequest:
       type: object
       properties:
@@ -15658,6 +15809,40 @@ components:
         active:
           type: boolean
           description: The plan being followed.
+        weekNumber:
+          type: integer
+          description: >-
+            1 in the week the plan was taken up. Absent for a plan not followed,
+            or when that week is not known. Runs past weeksTotal when they do.
+        setsReps:
+          type: string
+          description: The prescription every exercise shares, such as "4 × 8"; absent when they differ.
+        minutesPerSession:
+          type: integer
+          description: How long they asked a session to be; absent on an imported plan.
+    PlanDescription:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        rationale:
+          type: string
+          maxLength: 4000
+          description: The plan's notes. Empty clears them.
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayDescription'
+    DayDescription:
+      type: object
+      required: [dayIndex, focus]
+      properties:
+        dayIndex:
+          type: integer
+        focus:
+          type: string
+          maxLength: 80
     TrainingDay:
       type: object
       required: [weekday, focus, exercises, completedThisWeek, isNext]
@@ -15665,6 +15850,9 @@ components:
         weekday:
           type: string
           description: English weekday name, e.g. Monday.
+        label:
+          type: string
+          description: The name to show; see WeekSession.label.
         startTime:
           type: string
           description: HH:MM in the person's time zone; absent means no set time.

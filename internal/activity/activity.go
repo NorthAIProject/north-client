@@ -44,6 +44,8 @@ var (
 	CanonicalWeekday  = activity.CanonicalWeekday
 	WeekStart         = activity.WeekStart
 	CompletedWeekdays = activity.CompletedWeekdays
+	FinishedBy        = activity.FinishedBy
+	OpenWeekday       = activity.OpenWeekday
 	ThisWeek          = activity.ThisWeek
 	PlanAdherence     = activity.PlanAdherence
 )

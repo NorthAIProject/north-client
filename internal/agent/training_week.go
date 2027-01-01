@@ -58,7 +58,7 @@ func getTrainingWeek(svc *workouts.Service, userSvc *users.Service) Capability {
 			if err != nil {
 				return "", err
 			}
-			return describeWeek(week), nil
+			return describeWeek(week, time.Now()), nil
 		},
 	}
 }
@@ -112,7 +112,7 @@ func setTrainingWeek(svc *workouts.Service, userSvc *users.Service) Capability {
 				if resetErr != nil {
 					return "", resetErr
 				}
-				return "Put the week back to the usual one.\n" + describeWeek(week), nil
+				return "Put the week back to the usual one.\n" + describeWeek(week, time.Now()), nil
 			}
 			if in.Days == nil && len(in.Weekdays) == 0 {
 				return "", fmt.Errorf("say how many days (days) or which days (weekdays) to train")
@@ -151,7 +151,7 @@ func setTrainingWeek(svc *workouts.Service, userSvc *users.Service) Capability {
 			if err != nil {
 				return "", err
 			}
-			return "Saved the week.\n" + describeWeek(week), nil
+			return "Saved the week.\n" + describeWeek(week, time.Now()), nil
 		},
 	}
 }
@@ -257,7 +257,7 @@ func planNames(plans []workouts.StoredPlan) string {
 }
 
 // describeWeek is a week as a short list the model can repeat back.
-func describeWeek(week workouts.WeekProgress) string {
+func describeWeek(week workouts.WeekProgress, now time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Week of %s", week.Start.Format("Mon 2 Jan"))
 	if week.Custom {
@@ -272,10 +272,19 @@ func describeWeek(week workouts.WeekProgress) string {
 		switch {
 		case d.Completed:
 			status = " — done"
+		case d.State(now, "") == workouts.StateMissed:
+			status = " — missed"
 		case week.HasNext && week.NextDay.Date.Equal(d.Date):
 			status = " — next"
 		}
 		fmt.Fprintf(&b, "- %s: %s (%s)%s\n", d.Weekday, d.Day.Focus, d.PlanName, status)
+	}
+	for _, d := range week.Left {
+		if d.MovedTo != "" {
+			fmt.Fprintf(&b, "- %s's %s was moved to %s\n", d.Weekday, d.Day.Focus, d.MovedTo)
+			continue
+		}
+		fmt.Fprintf(&b, "- %s's %s was skipped\n", d.Weekday, d.Day.Focus)
 	}
 	return b.String()
 }

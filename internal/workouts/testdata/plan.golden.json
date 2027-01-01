@@ -30,14 +30,16 @@
         }
       ],
       "completedThisWeek": true,
-      "isNext": false
+      "isNext": false,
+      "label": "Lower body"
     },
     {
       "weekday": "Thursday",
       "focus": "Upper body",
       "exercises": [],
       "completedThisWeek": false,
-      "isNext": true
+      "isNext": true,
+      "label": "Upper body"
     }
   ],
   "problems": [
@@ -47,5 +49,8 @@
   "origin": "edited",
   "createdAt": "2026-09-24T07:15:00Z",
   "weekVolume": "hold",
-  "active": true
+  "active": true,
+  "weekNumber": 2,
+  "setsReps": "3 × 8-12",
+  "minutesPerSession": 60
 }

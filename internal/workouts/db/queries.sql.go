@@ -203,8 +203,24 @@ func (q *Queries) GetPlan(ctx context.Context, arg GetPlanParams) (WorkoutPlan, 
 	return i, err
 }
 
+const getPlanStart = `-- name: GetPlanStart :one
+SELECT started_on FROM workout_active_plans WHERE user_id = $1 AND intake_id = $2
+`
+
+type GetPlanStartParams struct {
+	UserID   uuid.UUID
+	IntakeID uuid.UUID
+}
+
+func (q *Queries) GetPlanStart(ctx context.Context, arg GetPlanStartParams) (pgtype.Date, error) {
+	row := q.db.QueryRow(ctx, getPlanStart, arg.UserID, arg.IntakeID)
+	var started_on pgtype.Date
+	err := row.Scan(&started_on)
+	return started_on, err
+}
+
 const getWeek = `-- name: GetWeek :one
-SELECT user_id, week_start, slots, custom, updated_at FROM workout_weeks WHERE user_id = $1 AND week_start = $2
+SELECT user_id, week_start, slots, custom, updated_at, outcomes FROM workout_weeks WHERE user_id = $1 AND week_start = $2
 `
 
 type GetWeekParams struct {
@@ -221,6 +237,7 @@ func (q *Queries) GetWeek(ctx context.Context, arg GetWeekParams) (WorkoutWeek, 
 		&i.Slots,
 		&i.Custom,
 		&i.UpdatedAt,
+		&i.Outcomes,
 	)
 	return i, err
 }
@@ -485,7 +502,7 @@ func (q *Queries) ListPlans(ctx context.Context, arg ListPlansParams) ([]Workout
 }
 
 const listWeeksBetween = `-- name: ListWeeksBetween :many
-SELECT user_id, week_start, slots, custom, updated_at FROM workout_weeks
+SELECT user_id, week_start, slots, custom, updated_at, outcomes FROM workout_weeks
 WHERE user_id = $1 AND week_start >= $2 AND week_start < $3
 ORDER BY week_start
 `
@@ -511,6 +528,7 @@ func (q *Queries) ListWeeksBetween(ctx context.Context, arg ListWeeksBetweenPara
 			&i.Slots,
 			&i.Custom,
 			&i.UpdatedAt,
+			&i.Outcomes,
 		); err != nil {
 			return nil, err
 		}
@@ -557,10 +575,11 @@ func (q *Queries) PlanForIntakeAsOf(ctx context.Context, arg PlanForIntakeAsOfPa
 }
 
 const previousWeekWithIntake = `-- name: PreviousWeekWithIntake :one
-SELECT user_id, week_start, slots, custom, updated_at FROM workout_weeks
+SELECT user_id, week_start, slots, custom, updated_at, outcomes FROM workout_weeks
 WHERE user_id = $1
   AND week_start < $2
-  AND slots @> jsonb_build_array(jsonb_build_object('intake_id', $3::text))
+  AND (slots @> jsonb_build_array(jsonb_build_object('intake_id', $3::text))
+    OR outcomes @> jsonb_build_array(jsonb_build_object('intake_id', $3::text)))
 ORDER BY week_start DESC
 LIMIT 1
 `
@@ -572,7 +591,8 @@ type PreviousWeekWithIntakeParams struct {
 }
 
 // PreviousWeekWithIntake is the latest recorded week before week_start that
-// trained any of a plan's sessions: where that plan's rotation stopped.
+// had any of a plan's sessions: where that plan's rotation stopped. A week
+// whose sessions were all skipped counts, or they would come back.
 func (q *Queries) PreviousWeekWithIntake(ctx context.Context, arg PreviousWeekWithIntakeParams) (WorkoutWeek, error) {
 	row := q.db.QueryRow(ctx, previousWeekWithIntake, arg.UserID, arg.WeekStart, arg.IntakeID)
 	var i WorkoutWeek
@@ -582,38 +602,47 @@ func (q *Queries) PreviousWeekWithIntake(ctx context.Context, arg PreviousWeekWi
 		&i.Slots,
 		&i.Custom,
 		&i.UpdatedAt,
+		&i.Outcomes,
 	)
 	return i, err
 }
 
 const setActivePlan = `-- name: SetActivePlan :exec
-INSERT INTO workout_active_plans (user_id, intake_id)
-VALUES ($1, $2)
+INSERT INTO workout_active_plans (user_id, intake_id, started_on)
+VALUES ($1, $2, $3)
 ON CONFLICT (user_id) DO UPDATE
-SET intake_id = EXCLUDED.intake_id, updated_at = now()
+SET started_on = CASE
+        WHEN workout_active_plans.intake_id = EXCLUDED.intake_id THEN workout_active_plans.started_on
+        ELSE EXCLUDED.started_on
+    END,
+    intake_id = EXCLUDED.intake_id,
+    updated_at = now()
 `
 
 type SetActivePlanParams struct {
-	UserID   uuid.UUID
-	IntakeID uuid.UUID
+	UserID    uuid.UUID
+	IntakeID  uuid.UUID
+	StartedOn pgtype.Date
 }
 
+// SetActivePlan keeps started_on when the plan is already the one followed.
 func (q *Queries) SetActivePlan(ctx context.Context, arg SetActivePlanParams) error {
-	_, err := q.db.Exec(ctx, setActivePlan, arg.UserID, arg.IntakeID)
+	_, err := q.db.Exec(ctx, setActivePlan, arg.UserID, arg.IntakeID, arg.StartedOn)
 	return err
 }
 
 const upsertWeek = `-- name: UpsertWeek :exec
-INSERT INTO workout_weeks (user_id, week_start, slots, custom)
-VALUES ($1, $2, $3, $4)
+INSERT INTO workout_weeks (user_id, week_start, slots, outcomes, custom)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (user_id, week_start) DO UPDATE
-SET slots = EXCLUDED.slots, custom = EXCLUDED.custom, updated_at = now()
+SET slots = EXCLUDED.slots, outcomes = EXCLUDED.outcomes, custom = EXCLUDED.custom, updated_at = now()
 `
 
 type UpsertWeekParams struct {
 	UserID    uuid.UUID
 	WeekStart pgtype.Date
 	Slots     []byte
+	Outcomes  []byte
 	Custom    bool
 }
 
@@ -622,6 +651,7 @@ func (q *Queries) UpsertWeek(ctx context.Context, arg UpsertWeekParams) error {
 		arg.UserID,
 		arg.WeekStart,
 		arg.Slots,
+		arg.Outcomes,
 		arg.Custom,
 	)
 	return err

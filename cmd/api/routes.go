@@ -986,7 +986,7 @@ func routes(
 	activitySvc.WithSync(syncCoordinator)
 	checkinSvc.WithSync(syncCoordinator)
 	foodLogSvc.WithSync(syncCoordinator)
-	workoutSvc.WithActivity(activitySvc)
+	workoutSvc.WithActivity(activitySvc).WithReceipts(activitySvc, liftSvc)
 
 	settingsHandler := settings.NewHandler(
 		userSvc, preferencesSvc, notificationSvc, mealDietSvc, connectionSvc, aicredSvc,

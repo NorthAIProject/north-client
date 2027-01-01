@@ -100,11 +100,20 @@ WHERE a.user_id = $1
 ORDER BY p.created_at DESC
 LIMIT 1;
 
+-- SetActivePlan keeps started_on when the plan is already the one followed.
 -- name: SetActivePlan :exec
-INSERT INTO workout_active_plans (user_id, intake_id)
-VALUES ($1, $2)
+INSERT INTO workout_active_plans (user_id, intake_id, started_on)
+VALUES ($1, $2, $3)
 ON CONFLICT (user_id) DO UPDATE
-SET intake_id = EXCLUDED.intake_id, updated_at = now();
+SET started_on = CASE
+        WHEN workout_active_plans.intake_id = EXCLUDED.intake_id THEN workout_active_plans.started_on
+        ELSE EXCLUDED.started_on
+    END,
+    intake_id = EXCLUDED.intake_id,
+    updated_at = now();
+
+-- name: GetPlanStart :one
+SELECT started_on FROM workout_active_plans WHERE user_id = $1 AND intake_id = $2;
 
 -- name: GetWeek :one
 SELECT * FROM workout_weeks WHERE user_id = $1 AND week_start = $2;
@@ -117,21 +126,23 @@ VALUES ($1, $2, $3, false)
 ON CONFLICT (user_id, week_start) DO NOTHING;
 
 -- name: UpsertWeek :exec
-INSERT INTO workout_weeks (user_id, week_start, slots, custom)
-VALUES ($1, $2, $3, $4)
+INSERT INTO workout_weeks (user_id, week_start, slots, outcomes, custom)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (user_id, week_start) DO UPDATE
-SET slots = EXCLUDED.slots, custom = EXCLUDED.custom, updated_at = now();
+SET slots = EXCLUDED.slots, outcomes = EXCLUDED.outcomes, custom = EXCLUDED.custom, updated_at = now();
 
 -- name: DeleteWeek :exec
 DELETE FROM workout_weeks WHERE user_id = $1 AND week_start = $2;
 
 -- PreviousWeekWithIntake is the latest recorded week before week_start that
--- trained any of a plan's sessions: where that plan's rotation stopped.
+-- had any of a plan's sessions: where that plan's rotation stopped. A week
+-- whose sessions were all skipped counts, or they would come back.
 -- name: PreviousWeekWithIntake :one
 SELECT * FROM workout_weeks
 WHERE user_id = $1
   AND week_start < $2
-  AND slots @> jsonb_build_array(jsonb_build_object('intake_id', sqlc.arg(intake_id)::text))
+  AND (slots @> jsonb_build_array(jsonb_build_object('intake_id', sqlc.arg(intake_id)::text))
+    OR outcomes @> jsonb_build_array(jsonb_build_object('intake_id', sqlc.arg(intake_id)::text)))
 ORDER BY week_start DESC
 LIMIT 1;
 

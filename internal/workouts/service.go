@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/NorthAIProject/north-client/internal/activity/activity"
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/ai/prompts"
 	"github.com/NorthAIProject/north-client/internal/exercises/exercise"
@@ -72,6 +74,8 @@ type Service struct {
 	activity ActivityTracker
 	volume   VolumeSource
 	lighter  LighterSource
+	sessions SessionSource
+	cards    CardSource
 }
 
 // Repository is the persistence Service needs. Service names it rather than
@@ -91,7 +95,8 @@ type Repository interface {
 	ListCurrentPlans(ctx context.Context, userID uuid.UUID, limit int) ([]StoredPlan, error)
 	ListPlans(ctx context.Context, userID uuid.UUID, limit int) ([]StoredPlan, error)
 	ActivePlan(ctx context.Context, userID uuid.UUID) (StoredPlan, error)
-	SetActivePlan(ctx context.Context, userID, intakeID uuid.UUID) error
+	SetActivePlan(ctx context.Context, userID, intakeID uuid.UUID, startedOn time.Time) error
+	PlanStart(ctx context.Context, userID, intakeID uuid.UUID) (time.Time, bool, error)
 	GetWeek(ctx context.Context, userID uuid.UUID, start time.Time) (StoredWeek, bool, error)
 	InsertWeekIfAbsent(ctx context.Context, userID uuid.UUID, start time.Time, slots []Slot) error
 	UpsertWeek(ctx context.Context, userID uuid.UUID, week StoredWeek) error
@@ -354,10 +359,7 @@ func (s *Service) CreatePlan(ctx context.Context, user users.User, in Intake) (S
 	}
 
 	// A plan someone just asked for is the one they mean to follow.
-	if err := s.repo.SetActivePlan(ctx, user.ID, stored.IntakeID); err != nil {
-		return StoredPlan{}, err
-	}
-	if err := s.followInThisWeek(ctx, user, stored, time.Now()); err != nil {
+	if err := s.follow(ctx, user, stored, time.Now()); err != nil {
 		return StoredPlan{}, err
 	}
 	return stored, nil
@@ -448,6 +450,39 @@ func (s *Service) SetStartTimes(ctx context.Context, user users.User, planID uui
 	return s.applyEdit(ctx, user, planID, func(p Plan) (Plan, error) {
 		return SetStartTimes(p, days, startTime)
 	})
+}
+
+// DescribePlan changes a plan's name, notes and day names, not what it trains.
+func (s *Service) DescribePlan(ctx context.Context, user users.User, planID uuid.UUID, change plan.Description) (StoredPlan, error) {
+	return s.applyEdit(ctx, user, planID, change.Apply)
+}
+
+// PlanFacts are the two things about a plan its text does not hold: which
+// week of it this is, counting from the week it was taken up, and how long a
+// session was asked to be. Zero is unknown, or does not apply.
+func (s *Service) PlanFacts(ctx context.Context, user users.User, p StoredPlan, now time.Time) (week, minutes int, err error) {
+	began, ok, err := s.repo.PlanStart(ctx, user.ID, p.IntakeID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if ok {
+		loc := user.Location()
+		first := activity.WeekStart(time.Date(began.Year(), began.Month(), began.Day(), 12, 0, 0, 0, loc), loc)
+		// Counted in whole days, so a week an hour short at a clock change is
+		// still a week.
+		days := int(math.Round(activity.WeekStart(now, loc).Sub(first).Hours() / 24))
+		week = max(days/7+1, 1)
+	}
+	intake, err := s.repo.GetIntake(ctx, p.IntakeID, user.ID)
+	switch {
+	case apperr.Is(err, apperr.ErrNotFound):
+		return week, 0, nil
+	case err != nil:
+		return 0, 0, err
+	case !intake.Imported:
+		minutes = intake.Intake.SessionMinutes
+	}
+	return week, minutes, nil
 }
 
 // SetStartTime sets or clears when a day's session starts.
@@ -757,7 +792,12 @@ func (s *Service) PlanForDisplay(ctx context.Context, id, userID uuid.UUID) (Sto
 	// fall short of.
 	var problems []string
 	if intake, err := s.repo.GetIntake(ctx, stored.IntakeID, userID); err == nil && !intake.Imported {
-		problems = Validate(stored.Plan, intake.Intake)
+		checked := stored.Plan
+		if stored.Source == SourceEdited && strings.TrimSpace(checked.Rationale) == "" {
+			// Someone clearing their plan's notes has not broken the plan.
+			checked.Rationale = checked.Name
+		}
+		problems = Validate(checked, intake.Intake)
 	}
 
 	return stored, problems, nil

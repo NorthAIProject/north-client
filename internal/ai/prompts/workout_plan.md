@@ -28,7 +28,8 @@ the plan unusable, and the plan will be rejected and regenerated.
 - Rep ranges as strings ("8-12", "5", "AMRAP"), because that is how people
   actually train.
 - The rationale explains the plan's structure to this specific person in two or
-  three sentences. Reference their stated goal. Do not pad it.
+  three sentences. Write it to them, as "you": it is shown to them as their
+  plan's notes. Reference their stated goal. Do not pad it.
 
 ## Grounding
 
