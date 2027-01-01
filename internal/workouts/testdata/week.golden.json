@@ -13,7 +13,16 @@
       "startTime": "07:00",
       "exerciseCount": 1,
       "completed": true,
-      "isNext": false
+      "isNext": false,
+      "label": "Lower body",
+      "state": "completed",
+      "receipt": {
+        "sessionId": "efefefef-efef-efef-efef-efefefefefef",
+        "minutes": 52,
+        "setsDone": 3,
+        "setsPlanned": 3,
+        "volumeKg": 1240.5
+      }
     },
     {
       "weekday": "Thursday",
@@ -24,7 +33,59 @@
       "focus": "Upper body",
       "exerciseCount": 0,
       "completed": false,
-      "isNext": true
+      "isNext": true,
+      "label": "Upper body",
+      "state": "planned"
+    }
+  ],
+  "sessions": [
+    {
+      "weekday": "Monday",
+      "date": "2026-09-28",
+      "planId": "abababab-abab-abab-abab-abababababab",
+      "planName": "Strength base",
+      "dayIndex": 0,
+      "focus": "Lower body",
+      "startTime": "07:00",
+      "exerciseCount": 1,
+      "completed": true,
+      "isNext": false,
+      "label": "Lower body",
+      "state": "completed",
+      "receipt": {
+        "sessionId": "efefefef-efef-efef-efef-efefefefefef",
+        "minutes": 52,
+        "setsDone": 3,
+        "setsPlanned": 3,
+        "volumeKg": 1240.5
+      }
+    },
+    {
+      "weekday": "Tuesday",
+      "date": "2026-09-29",
+      "planId": "abababab-abab-abab-abab-abababababab",
+      "planName": "Strength base",
+      "dayIndex": 1,
+      "focus": "Upper body",
+      "exerciseCount": 0,
+      "completed": false,
+      "isNext": false,
+      "label": "Upper body",
+      "state": "moved",
+      "movedTo": "Thursday"
+    },
+    {
+      "weekday": "Thursday",
+      "date": "2026-10-01",
+      "planId": "abababab-abab-abab-abab-abababababab",
+      "planName": "Strength base",
+      "dayIndex": 1,
+      "focus": "Upper body",
+      "exerciseCount": 0,
+      "completed": false,
+      "isNext": true,
+      "label": "Upper body",
+      "state": "planned"
     }
   ],
   "next": {
@@ -36,6 +97,8 @@
     "focus": "Upper body",
     "exerciseCount": 0,
     "completed": false,
-    "isNext": true
+    "isNext": true,
+    "label": "Upper body",
+    "state": "planned"
   }
 }

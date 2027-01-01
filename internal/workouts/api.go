@@ -16,6 +16,7 @@ import (
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/httpx"
 	"github.com/NorthAIProject/north-client/internal/users"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
 
 // API is training for native clients: the same plans, edits and generation as
@@ -42,12 +43,16 @@ func (a *API) Register(g *echo.Group) {
 	g.GET("/training/intake", a.latestIntake)
 	g.GET("/training/overview", a.overview)
 	g.GET("/training/plans/:planID", a.showPlan)
+	g.PATCH("/training/plans/:planID", a.describePlan)
 	g.POST("/training/plans/:planID/activate", a.activatePlan)
 
 	g.GET("/training/week", a.showWeek)
 	g.PUT("/training/week", a.setWeek)
 	g.DELETE("/training/week", a.resetWeek)
 	g.POST("/training/week/suggestion", a.suggestWeek)
+	g.POST("/training/week/sessions/:weekday/move", a.moveSession)
+	g.POST("/training/week/sessions/:weekday/skip", a.skipSession)
+	g.POST("/training/week/sessions/:weekday/undo", a.undoSession)
 
 	g.PUT("/training/plans/:planID/days/:day/start-time", a.setStartTime)
 	g.GET("/training/plans/:planID/days/:day/suggestions", a.suggestForDay)
@@ -106,6 +111,16 @@ type PlanDetail struct {
 	WeekVolume string `json:"weekVolume"`
 	// Active is the plan being followed.
 	Active bool `json:"active"`
+	// WeekNumber counts from the week the plan was taken up, 1 first. Absent
+	// for a plan not followed, or followed since before that was recorded. It
+	// runs past weeksTotal when the person does.
+	WeekNumber int `json:"weekNumber,omitempty"`
+	// SetsReps is the prescription every exercise shares, "4 × 8"; absent
+	// when they differ.
+	SetsReps string `json:"setsReps,omitempty"`
+	// MinutesPerSession is what the person asked for; absent on an imported
+	// plan, which was never asked.
+	MinutesPerSession int `json:"minutesPerSession,omitempty"`
 }
 
 type Day struct {
@@ -120,6 +135,8 @@ type Day struct {
 	// IsNext marks the one day to train next: the session of the week's first
 	// unfinished day from today on. See GET /training/week for which day.
 	IsNext bool `json:"isNext"`
+	// Label is the name to show; see WeekSession.
+	Label string `json:"label"`
 	// Lighter marks today when the person chose a lighter session this
 	// morning; its exercises' thisWeekSets are already reduced.
 	Lighter bool `json:"lighter,omitempty"`
@@ -183,6 +200,19 @@ type PrescriptionRequest struct {
 	Sets        int    `json:"sets"`
 	Reps        string `json:"reps"`
 	RestSeconds int    `json:"restSeconds"`
+}
+
+// PlanDescription changes how a plan reads, not what it trains. What is
+// absent stays as it is.
+type PlanDescription struct {
+	Name      *string          `json:"name,omitempty"`
+	Rationale *string          `json:"rationale,omitempty"`
+	Days      []DayDescription `json:"days,omitempty"`
+}
+
+type DayDescription struct {
+	DayIndex int    `json:"dayIndex"`
+	Focus    string `json:"focus"`
 }
 
 // MARK: Plans
@@ -249,11 +279,12 @@ func (a *API) showPlan(c *echo.Context) error {
 func (a *API) writePlan(c *echo.Context, id uuid.UUID, status int) error {
 	ctx := c.Request().Context()
 	user := auth.MustUser(ctx)
+	now := time.Now()
 	stored, problems, err := a.svc.PlanForDisplay(ctx, id, user.ID)
 	if err != nil {
 		return httpx.Fail(err, "That plan was not found.")
 	}
-	progress, err := a.svc.WeekProgress(ctx, user, time.Now())
+	progress, err := a.svc.WeekProgress(ctx, user, now)
 	if err != nil {
 		return httpx.Fail(err, "That plan could not be loaded.")
 	}
@@ -261,10 +292,32 @@ func (a *API) writePlan(c *echo.Context, id uuid.UUID, status int) error {
 	if err != nil {
 		return httpx.Fail(err, "That plan could not be loaded.")
 	}
-	return c.JSON(status, projectDetail(stored, problems, progress, active.IntakeID))
+	detail := projectDetail(stored, problems, progress, active.IntakeID)
+	if detail.WeekNumber, detail.MinutesPerSession, err = a.svc.PlanFacts(ctx, user, stored, now); err != nil {
+		return httpx.Fail(err, "That plan could not be loaded.")
+	}
+	return c.JSON(status, detail)
 }
 
 // MARK: Edits
+
+func (a *API) describePlan(c *echo.Context) error {
+	id, err := echox.UUIDParam(c, "planID")
+	if err != nil {
+		return err
+	}
+	var req PlanDescription
+	if err = echox.BindJSON(c, &req, httpx.ReadOptions{MaxBytes: 32 << 10}, "The request body could not be read."); err != nil {
+		return err
+	}
+	change := plan.Description{Name: req.Name, Rationale: req.Rationale, Focus: make(map[int]string, len(req.Days))}
+	for _, d := range req.Days {
+		change.Focus[d.DayIndex] = d.Focus
+	}
+	ctx := c.Request().Context()
+	edited, err := a.svc.DescribePlan(ctx, auth.MustUser(ctx), id, change)
+	return a.writeEdit(c, id, edited, err)
+}
 
 func (a *API) setStartTime(c *echo.Context) error {
 	var req StartTimeRequest
@@ -331,32 +384,24 @@ func (a *API) edit(c *echo.Context, withIndex bool, body any, run func(editUser,
 			return err
 		}
 	}
+	edited, err := run(auth.MustUser(c.Request().Context()), t)
+	return a.writeEdit(c, t.plan, edited, err)
+}
+
+// writeEdit answers an edit of planID's version.
+func (a *API) writeEdit(c *echo.Context, planID uuid.UUID, edited StoredPlan, err error) error {
 	ctx := c.Request().Context()
-	user := auth.MustUser(ctx)
-	edited, err := run(user, t)
 	switch {
 	case err == nil:
 		return a.writePlan(c, edited.ID, http.StatusOK)
 	case apperr.Is(err, ErrPlanSuperseded):
 		// Answer with the newest version, so the client can show what is
 		// actually there before trying again.
-		current, latestErr := a.svc.CurrentVersionOf(ctx, user, t.plan)
+		current, latestErr := a.svc.CurrentVersionOf(ctx, auth.MustUser(ctx), planID)
 		if latestErr != nil {
 			return httpx.Fail(latestErr, "That plan was not found.")
 		}
-		stored, problems, detailErr := a.svc.PlanForDisplay(ctx, current.ID, user.ID)
-		if detailErr != nil {
-			return httpx.Fail(detailErr, "That plan was not found.")
-		}
-		progress, progressErr := a.svc.WeekProgress(ctx, user, time.Now())
-		if progressErr != nil {
-			return httpx.Fail(progressErr, "That plan could not be loaded.")
-		}
-		active, activeErr := a.svc.ActivePlan(ctx, user.ID)
-		if activeErr != nil {
-			return httpx.Fail(activeErr, "That plan could not be loaded.")
-		}
-		return c.JSON(http.StatusConflict, projectDetail(stored, problems, progress, active.IntakeID))
+		return a.writePlan(c, current.ID, http.StatusConflict)
 	case apperr.Is(err, apperr.ErrValidation):
 		// The plan package's own words: "an exercise needs at least one set".
 		message := strings.TrimSuffix(err.Error(), ": "+apperr.ErrValidation.Error())
@@ -421,6 +466,7 @@ func projectSummary(p StoredPlan) PlanSummary {
 
 func projectDetail(p StoredPlan, problems []string, progress WeekProgress, active uuid.UUID) PlanDetail {
 	days := make([]Day, 0, len(p.Plan.Days))
+	labels := plan.Labels(p.Plan)
 	for dayIndex, d := range p.Plan.Days {
 		exercises := make([]DayExercise, 0, len(d.Exercises))
 		lighter := progress.Lighter(p.IntakeID, dayIndex)
@@ -442,7 +488,7 @@ func projectDetail(p StoredPlan, problems []string, progress WeekProgress, activ
 		days = append(days, Day{
 			Weekday: d.Weekday, StartTime: d.StartTime, Focus: d.Focus, Exercises: exercises,
 			CompletedThisWeek: progress.Trained(p.IntakeID, dayIndex), IsNext: progress.IsNext(p.IntakeID, dayIndex),
-			Lighter: lighter,
+			Label: labels[dayIndex], Lighter: lighter,
 		})
 	}
 	if problems == nil {
@@ -452,6 +498,7 @@ func projectDetail(p StoredPlan, problems []string, progress WeekProgress, activ
 		ID: p.ID, Name: p.Plan.Name, Rationale: p.Plan.Rationale, WeeksTotal: p.Plan.WeeksTotal,
 		Days: days, Problems: problems, Source: sourceOf(p), Origin: originOf(p), CreatedAt: p.CreatedAt,
 		WeekVolume: string(weekVolume(progress.Volume)), Active: p.IntakeID == active,
+		SetsReps: plan.SetsReps(p.Plan),
 	}
 }
 

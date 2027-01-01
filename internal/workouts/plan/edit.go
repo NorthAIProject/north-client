@@ -1,9 +1,12 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Editing a plan. Pure functions: a plan in, a new plan out, no database and no
@@ -338,6 +341,57 @@ func copyFor(p Plan, day, index int) (Plan, error) {
 	out := p
 	out.Days = append([]PlanDay(nil), p.Days...)
 	out.Days[day].Exercises = append([]Exercise(nil), p.Days[day].Exercises...)
+	return out, nil
+}
+
+// Description is how a plan reads: its name, its notes and its day names.
+// A nil field, and a day not in Focus, stay as they are.
+type Description struct {
+	Name      *string
+	Rationale *string
+	Focus     map[int]string
+}
+
+// Longest texts a description takes, in characters. Notes are generous: an
+// imported plan keeps its rules there.
+const (
+	maxPlanName  = 120
+	maxPlanNotes = 4000
+	maxDayName   = 80
+)
+
+// Apply returns p with the description changed.
+func (d Description) Apply(p Plan) (Plan, error) {
+	out := p
+	if d.Name != nil {
+		out.Name = strings.TrimSpace(*d.Name)
+		if out.Name == "" {
+			return Plan{}, errors.New("a plan needs a name")
+		}
+		if utf8.RuneCountInString(out.Name) > maxPlanName {
+			return Plan{}, fmt.Errorf("keep the name under %d characters", maxPlanName)
+		}
+	}
+	if d.Rationale != nil {
+		out.Rationale = strings.TrimSpace(*d.Rationale)
+		if utf8.RuneCountInString(out.Rationale) > maxPlanNotes {
+			return Plan{}, fmt.Errorf("keep the notes under %d characters", maxPlanNotes)
+		}
+	}
+	out.Days = slices.Clone(p.Days)
+	for day, focus := range d.Focus {
+		if day < 0 || day >= len(out.Days) {
+			return Plan{}, fmt.Errorf("day %d is outside this plan's %d days", day, len(out.Days))
+		}
+		focus = strings.TrimSpace(focus)
+		if focus == "" {
+			return Plan{}, errors.New("a day needs a name")
+		}
+		if utf8.RuneCountInString(focus) > maxDayName {
+			return Plan{}, fmt.Errorf("keep a day's name under %d characters", maxDayName)
+		}
+		out.Days[day].Focus = focus
+	}
 	return out, nil
 }
 

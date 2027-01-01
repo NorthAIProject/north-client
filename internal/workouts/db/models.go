@@ -44,4 +44,5 @@ type WorkoutWeek struct {
 	Slots     []byte
 	Custom    bool
 	UpdatedAt time.Time
+	Outcomes  []byte
 }

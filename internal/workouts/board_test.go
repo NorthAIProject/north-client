@@ -1,0 +1,314 @@
+package workouts_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/NorthAIProject/north-client/internal/activity/activity"
+	"github.com/NorthAIProject/north-client/internal/lifts/lift"
+	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/users"
+	"github.com/NorthAIProject/north-client/internal/workouts"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
+)
+
+// board reads the whole week as "Tuesday Lower A moved Saturday".
+func board(t *testing.T, f weekFixture, now time.Time) []string {
+	t.Helper()
+	ctx := context.Background()
+	week, err := f.svc.WeekProgress(ctx, f.user, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, left, err := f.svc.Board(ctx, f.user, now, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := append(days, left...)
+	slices.SortStableFunc(all, func(a, b workouts.BoardDay) int { return a.Date.Compare(b.Date) })
+	out := make([]string, 0, len(all))
+	for _, d := range all {
+		line := d.Weekday + " " + d.Day.Focus + " " + d.State
+		if d.MovedTo != "" {
+			line += " " + d.MovedTo
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+func wantBoard(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("week = %q\nwant   %q", got, want)
+	}
+}
+
+// The case the redesign is for: Tuesday is missed, and the week keeps saying
+// so through an edit, a move, and the week after.
+func TestAMissedSessionStaysOnTheWeekUntilItIsMoved(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	if _, err := f.svc.WeekProgress(ctx, f.user, monday); err != nil {
+		t.Fatal(err)
+	}
+	f.tracker.finish(monday, "Monday")
+	wednesday := monday.AddDate(0, 0, 2)
+	wantBoard(t, board(t, f, wednesday),
+		"Monday Upper A completed", "Tuesday Lower A missed", "Thursday Upper B planned", "Friday Lower B planned")
+
+	// Dropping Friday used to erase Tuesday as well.
+	if _, err := f.svc.SetWeek(ctx, f.user, wednesday, workouts.WeekChange{
+		Weekdays: []string{"Thursday"},
+		Assign:   map[string]workouts.SessionRef{"Thursday": {PlanID: f.upperLower.ID, DayIndex: 2}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	wantBoard(t, board(t, f, wednesday),
+		"Monday Upper A completed", "Tuesday Lower A missed", "Thursday Upper B planned")
+
+	if _, err := f.svc.MoveSession(ctx, f.user, wednesday, "Tuesday", "Saturday"); err != nil {
+		t.Fatal(err)
+	}
+	wantBoard(t, board(t, f, wednesday),
+		"Monday Upper A completed", "Tuesday Lower A moved Saturday", "Thursday Upper B planned", "Saturday Lower A planned")
+	if got, err := f.svc.ActivePlan(ctx, f.user.ID); err != nil || got.ID != f.upperLower.ID {
+		t.Errorf("moving a session changed the plan: %v %v", got.ID, err)
+	}
+
+	f.tracker.finish(monday, "Monday", "Thursday", "Saturday")
+	next, err := f.svc.WeekProgress(ctx, f.user, monday.AddDate(0, 0, 7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sessions(next), []string{"Monday Lower B", "Tuesday Upper A", "Thursday Lower A", "Friday Upper B"}; !slices.Equal(got, want) {
+		t.Errorf("next week = %v, want %v: Lower B is owed, Lower A is not repeated", got, want)
+	}
+}
+
+func TestSkippingASessionLetsItGo(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	f.tracker.finish(monday, "Monday", "Tuesday", "Thursday")
+	friday := monday.AddDate(0, 0, 4)
+
+	if _, err := f.svc.SkipSession(ctx, f.user, friday, "Friday"); err != nil {
+		t.Fatal(err)
+	}
+	wantBoard(t, board(t, f, friday),
+		"Monday Upper A completed", "Tuesday Lower A completed", "Thursday Upper B completed", "Friday Lower B skipped")
+	if _, _, due, _ := f.svc.DueToday(ctx, f.user, friday); due {
+		t.Error("a skipped session is still due")
+	}
+	next, err := f.svc.WeekProgress(ctx, f.user, monday.AddDate(0, 0, 7))
+	if err != nil || next.Days[0].Day.Focus != "Upper A" {
+		t.Errorf("next week starts with %v (%v), want Upper A", sessions(next), err)
+	}
+
+	if _, err := f.svc.UndoSession(ctx, f.user, friday, "Friday"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, due, _ := f.svc.DueToday(ctx, f.user, friday); !due {
+		t.Error("undone, the session is due again")
+	}
+}
+
+// A week whose every session was skipped is still where the rotation stands.
+func TestAWeekSkippedWholeIsNotRepeated(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	if _, err := f.svc.SetWeek(ctx, f.user, monday, workouts.WeekChange{Weekdays: []string{"Monday", "Thursday"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"Monday", "Thursday"} {
+		if _, err := f.svc.SkipSession(ctx, f.user, monday, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next, err := f.svc.WeekProgress(ctx, f.user, monday.AddDate(0, 0, 7))
+	if err != nil || next.Days[0].Day.Focus != "Upper B" {
+		t.Errorf("next week starts with %v (%v), want Upper B", sessions(next), err)
+	}
+}
+
+func TestARefusedMoveSaysWhyAndChangesNothing(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	before := board(t, f, monday)
+
+	_, err := f.svc.MoveSession(ctx, f.user, monday, "Tuesday", "Thursday")
+	if !errors.Is(err, plan.ErrDayTaken) || !apperr.Is(err, apperr.ErrValidation) {
+		t.Errorf("err = %v, want a validation error that says the day is taken", err)
+	}
+	wantBoard(t, board(t, f, monday), before...)
+}
+
+// Which day is today, and so what is missed, is the person's own.
+func TestMissedFollowsThePersonsOwnDay(t *testing.T) {
+	// Wednesday 14 October 2026, 05:00 UTC: still Tuesday evening in Los
+	// Angeles, Wednesday in Lisbon and Auckland.
+	instant := time.Date(2026, 10, 14, 5, 0, 0, 0, time.UTC)
+	for zone, tuesday := range map[string]string{
+		"America/Los_Angeles": workouts.StatePlanned,
+		"Europe/Lisbon":       workouts.StateMissed,
+		"Pacific/Auckland":    workouts.StateMissed,
+	} {
+		t.Run(zone, func(t *testing.T) {
+			f := newWeekFixture(t)
+			f.user.Timezone = zone
+			wantBoard(t, board(t, f, instant),
+				"Monday Upper A missed", "Tuesday Lower A "+tuesday, "Thursday Upper B planned", "Friday Lower B planned")
+			if _, err := f.svc.MoveSession(context.Background(), f.user, instant, "Monday", "Tuesday"); err == nil {
+				t.Error("Tuesday has its own session, and nothing should move there")
+			}
+		})
+	}
+}
+
+// fakeSessions hands Board the sessions behind a week.
+type fakeSessions struct {
+	finished map[string]activity.Session
+	running  string
+}
+
+func (s fakeSessions) WeekSessions(context.Context, uuid.UUID, *time.Location, time.Time) (map[string]activity.Session, string, error) {
+	return s.finished, s.running, nil
+}
+
+type fakeCards map[uuid.UUID]lift.Card
+
+func (c fakeCards) CardsFor(_ context.Context, _, ids []uuid.UUID) (map[uuid.UUID]lift.Card, error) {
+	out := map[uuid.UUID]lift.Card{}
+	for _, id := range ids {
+		out[id] = c[id]
+	}
+	return out, nil
+}
+
+func TestTheBoardCarriesReceiptsAndWhatIsRunning(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	tuesday := monday.AddDate(0, 0, 1)
+	f.tracker.finish(monday, "Monday")
+	end := monday.Add(52 * time.Minute)
+	done := activity.Session{ID: uuid.New(), Status: activity.StatusCompleted, StartedAt: monday, EndedAt: &end}
+	f.svc.WithReceipts(
+		fakeSessions{finished: map[string]activity.Session{"Monday": done}, running: "Tuesday"},
+		fakeCards{done.ID: {Sets: 3, VolumeKg: 1240}},
+	)
+
+	week, err := f.svc.WeekProgress(ctx, f.user, tuesday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, _, err := f.svc.Board(ctx, f.user, tuesday, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := workouts.Receipt{SessionID: done.ID, Minutes: 52, SetsDone: 3, SetsPlanned: 3, VolumeKg: 1240}
+	if days[0].Receipt == nil || *days[0].Receipt != want {
+		t.Errorf("Monday's receipt = %+v, want %+v", days[0].Receipt, want)
+	}
+	if days[1].State != workouts.StateActive || days[1].Receipt != nil {
+		t.Errorf("Tuesday = %s %+v, want it under way", days[1].State, days[1].Receipt)
+	}
+
+	// This week's sessions say nothing about next week's days.
+	following, err := f.svc.NextWeek(ctx, f.user, tuesday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, _, err = f.svc.Board(ctx, f.user, tuesday, following)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range days {
+		if d.State != workouts.StatePlanned {
+			t.Errorf("next %s = %s, want planned", d.Weekday, d.State)
+		}
+	}
+}
+
+// A plan taken up on Thursday never asked for Monday, and its first week is
+// week 1 whatever day it began.
+func TestAPlanCountsFromTheDayItWasTakenUp(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	now := time.Now().In(f.user.Location())
+	start := activity.WeekStart(now, f.user.Location())
+
+	week, minutes, err := f.svc.PlanFacts(ctx, f.user, f.upperLower, now)
+	if err != nil || week != 1 || minutes != dumbbellIntake().SessionMinutes {
+		t.Errorf("facts = week %d, %d min (%v), want week 1 and the minutes asked for", week, minutes, err)
+	}
+	if week, _, _ = f.svc.PlanFacts(ctx, f.user, f.upperLower, now.AddDate(0, 0, 28)); week != 5 {
+		t.Errorf("four weeks on = week %d, want 5", week)
+	}
+	if week, _, _ = f.svc.PlanFacts(ctx, f.user, f.fullBody, now); week != 0 {
+		t.Errorf("a plan not followed = week %d, want none", week)
+	}
+
+	progress, err := f.svc.WeekProgress(ctx, f.user, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	for _, d := range progress.Days {
+		if d.BeforeStart != d.Date.Before(today) {
+			t.Errorf("%s (week of %s): before start = %v", d.Date.Format(time.DateOnly), start.Format(time.DateOnly), d.BeforeStart)
+		}
+		if d.State(now, "") == workouts.StateMissed {
+			t.Errorf("%s is missed, and the plan began today", d.Weekday)
+		}
+	}
+
+	// Editing the plan, or following it again, does not start it over.
+	if _, err := f.svc.SetActivePlan(ctx, f.user, f.upperLower.ID); err != nil {
+		t.Fatal(err)
+	}
+	if week, _, _ = f.svc.PlanFacts(ctx, f.user, f.upperLower, now.AddDate(0, 0, 28)); week != 5 {
+		t.Errorf("after following it again = week %d, want 5", week)
+	}
+}
+
+func TestDescribingAPlanChangesItsWordsOnly(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	name, notes := "  Strength block ", ""
+	got, err := f.svc.DescribePlan(ctx, f.user, f.upperLower.ID, plan.Description{
+		Name: &name, Rationale: &notes, Focus: map[int]string{0: "Push"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Plan.Name != "Strength block" || got.Plan.Rationale != "" || got.Plan.Days[0].Focus != "Push" || got.Plan.Days[1].Focus != "Lower A" {
+		t.Errorf("plan = %+v", got.Plan)
+	}
+	if got.Plan.Days[0].Exercises[0].Name != f.upperLower.Plan.Days[0].Exercises[0].Name {
+		t.Error("renaming a day changed what it trains")
+	}
+	if _, problems, err := f.svc.PlanForDisplay(ctx, got.ID, f.user.ID); err != nil || len(problems) != 0 {
+		t.Errorf("clearing the notes is not a problem with the plan: %v %v", problems, err)
+	}
+
+	empty := " "
+	if _, err := f.svc.DescribePlan(ctx, f.user, got.ID, plan.Description{Name: &empty}); !apperr.Is(err, apperr.ErrValidation) {
+		t.Errorf("err = %v, want a nameless plan refused", err)
+	}
+	if _, err := f.svc.DescribePlan(ctx, f.user, got.ID, plan.Description{Focus: map[int]string{9: "Legs"}}); !apperr.Is(err, apperr.ErrValidation) {
+		t.Errorf("err = %v, want an unknown day refused", err)
+	}
+	if _, err := f.svc.DescribePlan(ctx, users.User{ID: uuid.New()}, got.ID, plan.Description{Name: &name}); err == nil {
+		t.Error("someone else renamed this plan")
+	}
+}

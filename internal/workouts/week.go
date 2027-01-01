@@ -35,17 +35,22 @@ func (s *Service) SetActivePlan(ctx context.Context, user users.User, planID uui
 	if err != nil {
 		return StoredPlan{}, err
 	}
-	if err = s.repo.SetActivePlan(ctx, user.ID, chosen.IntakeID); err != nil {
-		return StoredPlan{}, err
-	}
 	current, err := s.repo.LatestPlanForIntake(ctx, user.ID, chosen.IntakeID)
 	if err != nil {
 		return StoredPlan{}, err
 	}
-	if err := s.followInThisWeek(ctx, user, current, time.Now()); err != nil {
+	if err := s.follow(ctx, user, current, time.Now()); err != nil {
 		return StoredPlan{}, err
 	}
 	return current, nil
+}
+
+// follow makes p the plan trained from today on.
+func (s *Service) follow(ctx context.Context, user users.User, p StoredPlan, now time.Time) error {
+	if err := s.repo.SetActivePlan(ctx, user.ID, p.IntakeID, now.In(user.Location())); err != nil {
+		return err
+	}
+	return s.followInThisWeek(ctx, user, p, now)
 }
 
 // followInThisWeek rebuilds an untouched current week around active.
@@ -64,12 +69,12 @@ func (s *Service) followInThisWeek(ctx context.Context, user users.User, active 
 	if err != nil {
 		return err
 	}
-	slots := plan.Rebuild(plan.Change{
-		Today: -1, Existing: stored.Slots, Done: done,
+	week := plan.Usual(plan.Change{
+		Today: plan.WeekPosition(now.Weekday().String()), Existing: stored.Week(), Done: done,
 		Weekdays: plan.DefaultWeekdays(active.Plan),
 		Source:   active.Plan, SourceIntake: active.IntakeID, Cursor: cursor,
 	})
-	return s.repo.UpsertWeek(ctx, user.ID, StoredWeek{Start: start, Slots: slots})
+	return s.repo.UpsertWeek(ctx, user.ID, StoredWeek{Start: start, Slots: week.Slots, Left: week.Left})
 }
 
 // WeekDay is one training day of a week, resolved to the session it trains.
@@ -87,7 +92,20 @@ type WeekDay struct {
 	// person usually trains on that weekday.
 	Day PlanDay
 
+	// Label is the session's name as shown: its focus, without the letter
+	// when the plan's A and B are one session twice (see plan.Labels).
+	Label string
+
 	Completed bool
+
+	// BeforeStart is a day that had passed before the plan was taken up. It
+	// was never asked for, so it is not missed.
+	BeforeStart bool
+
+	// Outcome is plan.Moved or plan.Skipped for a session that left this day,
+	// and MovedTo the weekday it went to. Empty on a day the week trains.
+	Outcome string
+	MovedTo string
 }
 
 // WeekProgress is a week of training laid over what was done in it.
@@ -97,8 +115,13 @@ type WeekProgress struct {
 	// Custom is a week someone changed rather than the plan's usual week.
 	Custom bool
 
-	// Days are the week's training days, Monday first.
+	// Days are the week's training days, Monday first. A day that passed
+	// untrained is still one of them.
 	Days []WeekDay
+
+	// Left are the days whose session was moved or skipped, Monday first.
+	// None of them is a training day any more.
+	Left []WeekDay
 
 	// Completed are finished weekdays, Monday first. A weekday can be
 	// finished without being a training day — an unplanned lift counts for
@@ -270,11 +293,11 @@ type WeekChange struct {
 // stays; the rest of the chosen days take the next sessions of the plan.
 func (s *Service) SetWeek(ctx context.Context, user users.User, now time.Time, change WeekChange) (WeekProgress, error) {
 	now = now.In(user.Location())
-	slots, start, err := s.plannedChange(ctx, user, now, change)
+	week, err := s.plannedChange(ctx, user, now, change)
 	if err != nil {
 		return WeekProgress{}, err
 	}
-	if err := s.repo.UpsertWeek(ctx, user.ID, StoredWeek{Start: start, Slots: slots, Custom: true}); err != nil {
+	if err := s.repo.UpsertWeek(ctx, user.ID, week); err != nil {
 		return WeekProgress{}, err
 	}
 	if change.NextWeek {
@@ -287,7 +310,7 @@ func (s *Service) SetWeek(ctx context.Context, user users.User, now time.Time, c
 // page shows it as soon as someone picks a number of days.
 func (s *Service) SuggestWeek(ctx context.Context, user users.User, now time.Time, change WeekChange) (WeekProgress, error) {
 	now = now.In(user.Location())
-	slots, start, err := s.plannedChange(ctx, user, now, change)
+	week, err := s.plannedChange(ctx, user, now, change)
 	if err != nil {
 		return WeekProgress{}, err
 	}
@@ -297,7 +320,7 @@ func (s *Service) SuggestWeek(ctx context.Context, user users.User, now time.Tim
 			return WeekProgress{}, err
 		}
 	}
-	return s.resolve(ctx, user, StoredWeek{Start: start, Slots: slots, Custom: true}, done, now)
+	return s.resolve(ctx, user, week, done, now)
 }
 
 // ResetWeek puts a week back to the plan's usual one. This week keeps what
@@ -332,56 +355,56 @@ func (s *Service) ResetWeek(ctx context.Context, user users.User, now time.Time,
 	return s.WeekProgress(ctx, user, now)
 }
 
-// plannedChange works out the slots a change makes, and the week they are for.
-func (s *Service) plannedChange(ctx context.Context, user users.User, now time.Time, change WeekChange) ([]Slot, time.Time, error) {
+// plannedChange works out the week a change makes.
+func (s *Service) plannedChange(ctx context.Context, user users.User, now time.Time, change WeekChange) (StoredWeek, error) {
 	start := activity.WeekStart(now, user.Location())
 	today := plan.WeekPosition(now.Weekday().String())
-	var existing []Slot
+	var existing plan.Week
 	var done []string
 	if change.NextWeek {
 		start, today = start.AddDate(0, 0, 7), -1
 	} else {
 		week, err := s.currentWeek(ctx, user, start)
 		if err != nil {
-			return nil, time.Time{}, err
+			return StoredWeek{}, err
 		}
-		existing = week.Slots
+		existing = week.Week()
 		if done, err = s.completedIn(ctx, user, now); err != nil {
-			return nil, time.Time{}, err
+			return StoredWeek{}, err
 		}
 	}
 
 	source, err := s.sourcePlan(ctx, user, change.PlanID)
 	if err != nil {
-		return nil, time.Time{}, err
+		return StoredWeek{}, err
 	}
 
 	if change.Days < 0 || change.Days > 7 {
-		return nil, time.Time{}, apperr.Wrap(apperr.ErrValidation, "a week trains between 0 and 7 days")
+		return StoredWeek{}, apperr.Wrap(apperr.ErrValidation, "a week trains between 0 and 7 days")
 	}
 	weekdays, err := plan.NormalizeWeekdays(change.Weekdays)
 	if err != nil {
-		return nil, time.Time{}, apperr.Wrap(apperr.ErrValidation, "%v", err)
+		return StoredWeek{}, apperr.Wrap(apperr.ErrValidation, "%v", err)
 	}
 	if len(weekdays) == 0 && change.Days > 0 {
-		weekdays = plan.SuggestWeekdays(change.Days, today, lockedWeekdays(existing, done))
+		weekdays = plan.SuggestWeekdays(change.Days, today, lockedWeekdays(existing.Slots, done))
 	}
 
 	assign, err := s.pinned(ctx, user, change.Assign, weekdays)
 	if err != nil {
-		return nil, time.Time{}, err
+		return StoredWeek{}, err
 	}
 
 	cursor, err := s.cursor(ctx, user, source, start)
 	if err != nil {
-		return nil, time.Time{}, err
+		return StoredWeek{}, err
 	}
-	slots := plan.Rebuild(plan.Change{
+	week := plan.Rebuild(plan.Change{
 		Today: today, Existing: existing, Done: done,
 		Weekdays: weekdays, Assign: assign,
 		Source: source.Plan, SourceIntake: source.IntakeID, Cursor: cursor,
 	})
-	return slots, start, nil
+	return StoredWeek{Start: start, Slots: week.Slots, Left: week.Left, Custom: true}, nil
 }
 
 // sourcePlan is the newest version of planID's plan, or the active plan.
@@ -478,7 +501,7 @@ func (s *Service) cursor(ctx context.Context, user users.User, p StoredPlan, sta
 	if err != nil {
 		return 0, err
 	}
-	pos, _ := plan.Resume(p.Plan, p.IntakeID, prev.Slots, done)
+	pos, _ := plan.Resume(p.Plan, p.IntakeID, prev.Week(), done)
 	return pos, nil
 }
 
@@ -524,34 +547,83 @@ func (s *Service) resolve(ctx context.Context, user users.User, week StoredWeek,
 	for _, d := range done {
 		finished[d] = true
 	}
-	for _, slot := range week.Slots {
+	since, err := s.takenUp(ctx, user, home, start)
+	if err != nil {
+		return WeekProgress{}, err
+	}
+	labels := make(map[uuid.UUID][]string)
+	// day reads one slot's session; ok is false when it no longer exists.
+	day := func(slot Slot) (WeekDay, bool, error) {
 		p, ok := plans[slot.IntakeID]
 		if !ok {
-			p, err = s.repo.LatestPlanForIntake(ctx, user.ID, slot.IntakeID)
-			if apperr.Is(err, apperr.ErrNotFound) {
-				continue
+			found, findErr := s.repo.LatestPlanForIntake(ctx, user.ID, slot.IntakeID)
+			if apperr.Is(findErr, apperr.ErrNotFound) {
+				return WeekDay{}, false, nil
 			}
-			if err != nil {
-				return WeekProgress{}, err
+			if findErr != nil {
+				return WeekDay{}, false, findErr
 			}
-			plans[slot.IntakeID] = p
+			p, plans[slot.IntakeID] = found, found
 		}
 		if slot.DayIndex < 0 || slot.DayIndex >= len(p.Plan.Days) {
-			continue
+			return WeekDay{}, false, nil
 		}
-		day := out.VolumeOn(slot.Weekday).Day(p.Plan.Days[slot.DayIndex])
-		day.Weekday = slot.Weekday
-		day.StartTime = startTimeOn(home, slot.Weekday, day.StartTime)
-		out.Days = append(out.Days, WeekDay{
-			Slot:      slot,
-			Date:      start.AddDate(0, 0, plan.WeekPosition(slot.Weekday)),
-			PlanID:    p.ID,
-			PlanName:  p.Plan.Name,
-			Day:       day,
-			Completed: finished[slot.Weekday],
-		})
+		if labels[p.IntakeID] == nil {
+			labels[p.IntakeID] = plan.Labels(p.Plan)
+		}
+		session := out.VolumeOn(slot.Weekday).Day(p.Plan.Days[slot.DayIndex])
+		session.Weekday = slot.Weekday
+		session.StartTime = startTimeOn(home, slot.Weekday, session.StartTime)
+		date := start.AddDate(0, 0, plan.WeekPosition(slot.Weekday))
+		return WeekDay{
+			Slot:        slot,
+			Date:        date,
+			PlanID:      p.ID,
+			PlanName:    p.Plan.Name,
+			Day:         session,
+			Label:       labels[p.IntakeID][slot.DayIndex],
+			Completed:   finished[slot.Weekday],
+			BeforeStart: home != nil && slot.IntakeID == home.IntakeID && date.Before(since),
+		}, true, nil
+	}
+
+	for _, slot := range week.Slots {
+		d, ok, dayErr := day(slot)
+		if dayErr != nil {
+			return WeekProgress{}, dayErr
+		}
+		if ok {
+			out.Days = append(out.Days, d)
+		}
+	}
+	for _, left := range week.Week().Gone() {
+		d, ok, dayErr := day(left.Slot)
+		if dayErr != nil {
+			return WeekProgress{}, dayErr
+		}
+		if ok {
+			d.Outcome, d.MovedTo = left.Kind, left.To
+			out.Left = append(out.Left, d)
+		}
 	}
 	return out, nil
+}
+
+// takenUp is the day within the week starting on start that home began to be
+// followed, or start itself when it was followed before, or that is unknown.
+func (s *Service) takenUp(ctx context.Context, user users.User, home *StoredPlan, start time.Time) (time.Time, error) {
+	if home == nil {
+		return start, nil
+	}
+	day, ok, err := s.repo.PlanStart(ctx, user.ID, home.IntakeID)
+	if err != nil || !ok {
+		return start, err
+	}
+	began := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, start.Location())
+	if began.Before(start) || !began.Before(start.AddDate(0, 0, 7)) {
+		return start, nil
+	}
+	return began, nil
 }
 
 // startTimeOn is when someone trains on weekday: the time their plan sets for

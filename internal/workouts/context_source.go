@@ -63,7 +63,7 @@ func WeekStatus(progress WeekProgress, now, planStart time.Time) string {
 		switch {
 		case d.Completed:
 			done = append(done, dayLabel(d.Day)+" COMPLETED")
-		case missedDay(d.Date, now, planStart):
+		case !d.BeforeStart && missedDay(d.Date, now, planStart):
 			missed = append(missed, dayLabel(d.Day))
 		}
 	}
@@ -74,6 +74,13 @@ func WeekStatus(progress WeekProgress, now, planStart time.Time) string {
 	}
 	if len(missed) > 0 {
 		b.WriteString(" MISSED: " + strings.Join(missed, "; ") + ".")
+	}
+	for _, d := range progress.Left {
+		if d.MovedTo != "" {
+			b.WriteString(" MOVED: " + dayLabel(d.Day) + " to " + d.MovedTo + ".")
+			continue
+		}
+		b.WriteString(" SKIPPED by choice: " + dayLabel(d.Day) + ".")
 	}
 	if progress.Custom {
 		b.WriteString(" " + customWeek(progress))

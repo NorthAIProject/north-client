@@ -107,4 +107,13 @@ var portugueseEuropeanWorkouts = map[string]string{
 
 	"workouts.follow.lede":   "Neste momento não estás a seguir este plano.",
 	"workouts.follow.button": "Seguir este plano",
+
+	"workouts.week.refused": "Não foi possível alterar essa sessão.",
+	"workouts.week.refused.notaday": "Esse não é um dia da semana.",
+	"workouts.week.refused.nosession": "Esse dia não tem sessão.",
+	"workouts.week.refused.trained": "Já treinaste essa sessão.",
+	"workouts.week.refused.passed": "Esse dia já passou.",
+	"workouts.week.refused.taken": "Esse dia já tem uma sessão.",
+	"workouts.week.refused.nothing": "Nada foi movido nem saltado nesse dia.",
+	"workouts.week.refused.changed": "Essa sessão mudou entretanto. Anula primeiro a alteração mais recente.",
 }

@@ -441,6 +441,25 @@ func (s *Service) CompletedWeekdays(ctx context.Context, userID uuid.UUID, loc *
 	return CompletedWeekdays(sessions, loc, now), nil
 }
 
+// WeekSessions are the sessions behind the week containing now: the one that
+// finished each weekday, and the weekday a session still running is for, or
+// empty when none is.
+func (s *Service) WeekSessions(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (map[string]Session, string, error) {
+	sessions, err := s.weekSessions(ctx, userID, loc, now)
+	if err != nil {
+		return nil, "", err
+	}
+	running, ok, err := s.Active(ctx, userID)
+	if err != nil {
+		return nil, "", err
+	}
+	open := ""
+	if ok && !running.StartedAt.Before(WeekStart(now, loc)) {
+		open, _ = OpenWeekday(running, loc)
+	}
+	return FinishedBy(sessions, loc, now), open, nil
+}
+
 // ThisWeek lays the plan's days over the week containing now, each done or
 // still open.
 func (s *Service) ThisWeek(ctx context.Context, userID uuid.UUID, schedule Schedule, loc *time.Location, now time.Time) (Adherence, error) {
