@@ -95,7 +95,7 @@ func TestExportCarriesEverythingAPersonPutIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := convoSvc.SetTitle(ctx, convo.ID, "Shoulder plan"); err != nil {
+	if err := convoSvc.Name(ctx, convo.ID, user.ID, "Shoulder plan"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := convoSvc.AppendUserMessage(ctx, convo.ID, "Can I press overhead this week?", nil); err != nil {

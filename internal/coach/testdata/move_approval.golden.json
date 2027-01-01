@@ -1,0 +1,14 @@
+{
+  "messageId": "99999999-9999-9999-9999-999999999999",
+  "calls": [
+    {
+      "name": "move_training_session",
+      "summary": "Move Upper B from Tuesday to Saturday",
+      "move": {
+        "session": "Upper B",
+        "from": "Tuesday",
+        "to": "Saturday"
+      }
+    }
+  ]
+}

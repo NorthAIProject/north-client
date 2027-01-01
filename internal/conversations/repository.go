@@ -133,12 +133,41 @@ func (r *PostgresRepository) Owner(ctx context.Context, id uuid.UUID) (uuid.UUID
 	return owner, nil
 }
 
-func (r *PostgresRepository) SetTitle(ctx context.Context, id uuid.UUID, title string) error {
-	err := r.q.SetConversationTitle(ctx, conversationsdb.SetConversationTitleParams{
-		ID:    id,
-		Title: nilIfEmpty(title),
-	})
-	return apperr.Wrap(err, "set conversation title")
+func (r *PostgresRepository) Name(ctx context.Context, id, userID uuid.UUID, title string) error {
+	err := r.q.NameConversation(ctx, conversationsdb.NameConversationParams{ID: id, UserID: userID, Title: title})
+	return apperr.Wrap(err, "name conversation")
+}
+
+func (r *PostgresRepository) Rename(ctx context.Context, id, userID uuid.UUID, title string) (Conversation, error) {
+	row, err := r.q.RenameConversation(ctx, conversationsdb.RenameConversationParams{ID: id, UserID: userID, Title: title})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Conversation{}, apperr.ErrNotFound
+	}
+	if err != nil {
+		return Conversation{}, apperr.Wrap(err, "rename conversation")
+	}
+	return conversationFromDB(row), nil
+}
+
+// likeEscaper keeps a typed % or _ from matching anything.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+func (r *PostgresRepository) Search(ctx context.Context, userID uuid.UUID, query string, before *Cursor, limit int) ([]Listed, error) {
+	params := conversationsdb.SearchConversationsParams{
+		UserID: userID, Query: likeEscaper.Replace(query), PageSize: int32(limit),
+	}
+	if before != nil {
+		params.BeforeAt, params.BeforeID = &before.At, &before.ID
+	}
+	rows, err := r.q.SearchConversations(ctx, params)
+	if err != nil {
+		return nil, apperr.Wrap(err, "search conversations")
+	}
+	out := make([]Listed, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Listed{Conversation: conversationFromDB(row.Conversation), Preview: Preview(row.LastText)})
+	}
+	return out, nil
 }
 
 func (r *PostgresRepository) Touch(ctx context.Context, id uuid.UUID) error {

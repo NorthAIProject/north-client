@@ -6,6 +6,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/conversations"
 	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
 
 // A photographed plate is proposed through the ordinary approval card, and
@@ -26,6 +27,11 @@ func Describe(ctx context.Context, call ai.ToolCall) string {
 	if call.Name == estimate.ToolName {
 		if plate, err := estimate.ParseCall(call.Arguments); err == nil {
 			return plate.Proposed(ctx)
+		}
+	}
+	if call.Name == plan.MoveToolName {
+		if move, err := plan.ParseMoveCall(call.Arguments); err == nil {
+			return move.Describe(ctx)
 		}
 	}
 	return DescribeCall(call)

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +23,9 @@ import (
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/httpx"
 	"github.com/NorthAIProject/north-client/internal/shared/middleware"
+	"github.com/NorthAIProject/north-client/internal/users"
 	"github.com/NorthAIProject/north-client/internal/watches"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
 
 // API is the coach for native clients: the same service the web chat and
@@ -65,6 +68,7 @@ func (a *API) Register(g *echo.Group) {
 	g.GET("/conversations", a.list)
 	g.POST("/conversations", a.start)
 	g.GET("/conversations/:id", a.show)
+	g.PATCH("/conversations/:id", a.rename)
 	g.DELETE("/conversations/:id", a.delete)
 	g.POST("/conversations/:id/reply", a.reply)
 	g.POST("/conversations/:id/resume", a.resume)
@@ -99,10 +103,18 @@ type ConversationSummary struct {
 	Kind      string    `json:"kind"`
 	Ended     bool      `json:"ended"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// Preview is the last thing said, on one plain line. In the list only.
+	Preview string `json:"preview,omitempty"`
 }
 
 type ConversationList struct {
 	Conversations []ConversationSummary `json:"conversations"`
+	// NextBefore is set when older threads exist; pass it as ?before=.
+	NextBefore string `json:"nextBefore,omitempty"`
+}
+
+type RenameRequest struct {
+	Title string `json:"title"`
 }
 
 // ConversationDetail is one thread with everything a client renders.
@@ -171,6 +183,17 @@ type ApprovalCall struct {
 	// Meal is set when the call is log_meal_estimate and its arguments parse:
 	// a client shows the plate, with a button that adds it to today.
 	Meal *estimate.View `json:"meal,omitempty"`
+	// Move is set when the call is move_training_session and its arguments
+	// parse: a client shows the session with its old day and its new one.
+	Move *MoveProposal `json:"move,omitempty"`
+}
+
+// MoveProposal is one session of this week the coach proposes to move.
+type MoveProposal struct {
+	Session string `json:"session"`
+	// From and To are English weekday names, as everywhere in the API.
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // WatchProposal is a standing task the coach proposes to run.
@@ -219,15 +242,48 @@ type HelpfulRequest struct {
 func (a *API) list(c *echo.Context) error {
 	ctx := c.Request().Context()
 	user := auth.MustUser(ctx)
-	list, err := a.svc.Conversations().List(ctx, user.ID, 50)
+	var before *conversations.Cursor
+	if raw := c.QueryParam("before"); raw != "" {
+		cursor, err := conversations.ParseCursor(raw)
+		if err != nil {
+			return httpx.Fail(apperr.FieldErrors{}.Add("before", "Use the nextBefore of an earlier page."), "That page could not be read.")
+		}
+		before = &cursor
+	}
+	limit, _ := strconv.Atoi(c.QueryParam("limit"))
+	list, next, err := a.svc.Conversations().Search(ctx, user.ID, c.QueryParam("q"), before, limit)
 	if err != nil {
 		return httpx.Fail(err, "Conversations could not be loaded.")
 	}
 	out := ConversationList{Conversations: make([]ConversationSummary, 0, len(list))}
-	for _, conversation := range list {
-		out.Conversations = append(out.Conversations, projectSummary(conversation))
+	for _, row := range list {
+		summary := projectSummary(ctx, user, row.Conversation)
+		summary.Preview = row.Preview
+		out.Conversations = append(out.Conversations, summary)
+	}
+	if next != nil {
+		out.NextBefore = next.String()
 	}
 	return c.JSON(http.StatusOK, out)
+}
+
+// rename gives a thread the name the person typed.
+func (a *API) rename(c *echo.Context) error {
+	id, err := echox.UUIDParam(c, "id")
+	if err != nil {
+		return err
+	}
+	var req RenameRequest
+	if err = echox.BindJSON(c, &req, httpx.ReadOptions{MaxBytes: 1 << 10}, "The request body must carry a title."); err != nil {
+		return err
+	}
+	ctx := c.Request().Context()
+	user := auth.MustUser(ctx)
+	conversation, err := a.svc.Conversations().Rename(ctx, id, user.ID, req.Title)
+	if err != nil {
+		return httpx.Fail(err, "The conversation could not be renamed.")
+	}
+	return c.JSON(http.StatusOK, projectSummary(ctx, user, conversation))
 }
 
 func (a *API) start(c *echo.Context) error {
@@ -255,7 +311,7 @@ func (a *API) start(c *echo.Context) error {
 	if err != nil {
 		return httpx.Fail(err, "The conversation could not be started.")
 	}
-	return c.JSON(http.StatusCreated, projectSummary(conversation))
+	return c.JSON(http.StatusCreated, projectSummary(r.Context(), user, conversation))
 }
 
 func (a *API) show(c *echo.Context) error {
@@ -287,7 +343,7 @@ func (a *API) show(c *echo.Context) error {
 	}
 
 	detail := ConversationDetail{
-		Conversation: projectSummary(conversation),
+		Conversation: projectSummary(ctx, user, conversation),
 		Summary:      conversation.Summary,
 		Messages:     projectMessages(page.Messages),
 		NextBefore:   page.NextBefore,
@@ -306,7 +362,7 @@ func (a *API) show(c *echo.Context) error {
 func (a *API) stats(c *echo.Context) error {
 	ctx := c.Request().Context()
 	user := auth.MustUser(ctx)
-	list, err := a.svc.Conversations().List(ctx, user.ID, 50)
+	list, _, err := a.svc.Conversations().Search(ctx, user.ID, "", nil, 50)
 	if err != nil {
 		return httpx.Fail(err, "Conversations could not be loaded.")
 	}
@@ -624,8 +680,8 @@ func writeEvent(w http.ResponseWriter, rc *http.ResponseController, event string
 	_ = rc.Flush()
 }
 
-func projectSummary(c conversations.Conversation) ConversationSummary {
-	return ConversationSummary{ID: c.ID, Title: c.DisplayTitle(), Kind: c.Kind, Ended: c.Ended(), UpdatedAt: c.UpdatedAt}
+func projectSummary(ctx context.Context, user users.User, c conversations.Conversation) ConversationSummary {
+	return ConversationSummary{ID: c.ID, Title: c.DisplayTitle(ctx, user.Location()), Kind: c.Kind, Ended: c.Ended(), UpdatedAt: c.UpdatedAt}
 }
 
 func projectMessages(history []conversations.Message) []Message {
@@ -689,6 +745,11 @@ func projectApproval(ctx context.Context, p PendingCall) *Approval {
 			if plate, err := estimate.ParseCall(call.Arguments); err == nil {
 				view := plate.Project()
 				item.Meal = &view
+			}
+		}
+		if call.Name == plan.MoveToolName {
+			if move, err := plan.ParseMoveCall(call.Arguments); err == nil {
+				item.Move = &MoveProposal{Session: move.Session, From: move.From, To: move.To}
 			}
 		}
 		if call.Name == watches.ToolName {

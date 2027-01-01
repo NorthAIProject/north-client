@@ -93,7 +93,7 @@ func (f threadFixture) seedThread(t *testing.T, n int) (uuid.UUID, []uuid.UUID) 
 
 	ctx := context.Background()
 	conversationID := newConversation(t, f.harness)
-	if err := f.convos.SetTitle(ctx, conversationID, "A long thread"); err != nil {
+	if err := f.convos.Name(ctx, conversationID, f.user.ID, "A long thread"); err != nil {
 		t.Fatal(err)
 	}
 	ids := make([]uuid.UUID, 0, n)

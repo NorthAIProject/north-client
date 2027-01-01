@@ -151,7 +151,7 @@ func TestLoadAssemblesToday(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = convoSvc.SetTitle(ctx, thread.ID, "Morning training"); err != nil {
+	if err = convoSvc.Name(ctx, thread.ID, user.ID, "Morning training"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -219,8 +219,8 @@ func TestLoadAssemblesToday(t *testing.T) {
 	if snap.LastThread == nil || snap.LastThread.ID != thread.ID {
 		t.Fatalf("last thread = %+v", snap.LastThread)
 	}
-	if snap.LastThread.DisplayTitle() != "Morning training" {
-		t.Fatalf("title = %q", snap.LastThread.DisplayTitle())
+	if snap.LastThread.Title != "Morning training" {
+		t.Fatalf("title = %q", snap.LastThread.Title)
 	}
 	if snap.PlanID != stored.ID {
 		t.Fatalf("plan id = %s want %s", snap.PlanID, stored.ID)

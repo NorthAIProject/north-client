@@ -38,7 +38,9 @@ type Repository interface {
 	MessagesBetween(ctx context.Context, id uuid.UUID, after, through time.Time, limit int) ([]Message, error)
 	AwaitingSummary(ctx context.Context, keepRecent, limit int) ([]Pending, error)
 	Owner(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
-	SetTitle(ctx context.Context, id uuid.UUID, title string) error
+	Search(ctx context.Context, userID uuid.UUID, query string, before *Cursor, limit int) ([]Listed, error)
+	Name(ctx context.Context, id, userID uuid.UUID, title string) error
+	Rename(ctx context.Context, id, userID uuid.UUID, title string) (Conversation, error)
 	Delete(ctx context.Context, id, userID uuid.UUID) error
 	Append(ctx context.Context, msg NewMessage) (Message, error)
 	Messages(ctx context.Context, conversationID uuid.UUID, limit int) ([]Message, error)
@@ -363,24 +365,6 @@ func (s *Service) AppendToolResults(ctx context.Context, conversationID uuid.UUI
 	})
 }
 
-// SetTitle names a conversation.
-func (s *Service) SetTitle(ctx context.Context, id uuid.UUID, title string) error {
-	title = strings.TrimSpace(title)
-	title = strings.Trim(title, `"'`)
-
-	// A model asked for a short title occasionally returns a sentence. Truncate
-	// rather than reject: a long title is a cosmetic problem, and failing the
-	// message because of one would not be.
-	if len(title) > 80 {
-		title = strings.TrimSpace(title[:80])
-	}
-	if title == "" {
-		return nil
-	}
-
-	return s.repo.SetTitle(ctx, id, title)
-}
-
 func (s *Service) CountMessages(ctx context.Context, conversationID uuid.UUID) (int, error) {
 	return s.repo.CountMessages(ctx, conversationID)
 }
@@ -415,11 +399,6 @@ func (s *Service) SetMessageHelpful(ctx context.Context, messageID, userID uuid.
 
 func (s *Service) MarkExtracted(ctx context.Context, id uuid.UUID) error {
 	return s.repo.MarkExtracted(ctx, id)
-}
-
-// NeedsTitle reports whether a conversation is still unnamed.
-func (s *Service) NeedsTitle(ctx context.Context, c Conversation) bool {
-	return strings.TrimSpace(c.Title) == ""
 }
 
 // MessageStatLimit is the most turns one window's charts will read. A heavier
