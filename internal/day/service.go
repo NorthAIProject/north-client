@@ -309,8 +309,8 @@ const (
 // ParseDate reads a ?date= value in the reader's zone. Empty or malformed is
 // today: a hand-edited URL must not take the page down.
 func ParseDate(q string, loc *time.Location, now time.Time) time.Time {
-	if t, err := time.ParseInLocation("2006-01-02", q, loc); err == nil {
-		return t
+	if t, err := time.Parse(time.DateOnly, q); err == nil {
+		return timerange.StartOfDay(time.Date(t.Year(), t.Month(), t.Day(), 12, 0, 0, 0, loc))
 	}
 	return timerange.StartOfDay(now.In(loc))
 }
@@ -323,7 +323,7 @@ func (s *Service) Load(ctx context.Context, user users.User, date time.Time) (Sn
 	loc := user.Location()
 	now := s.now().In(loc)
 	date = timerange.StartOfDay(date.In(loc))
-	rg := timerange.Between(date, date.AddDate(0, 0, 1))
+	rg := timerange.Between(date, timerange.AddDays(date, 1))
 
 	snap := Snapshot{
 		Date:    date,
@@ -493,7 +493,7 @@ func (s *Service) Load(ctx context.Context, user users.User, date time.Time) (Sn
 // Active is measured at now for today and at the end of the day for the past.
 func caffeineFor(entries []caffeine.Entry, rules []day.Rule, date, now time.Time) day.Caffeine {
 	at := now
-	if end := date.AddDate(0, 0, 1); at.After(end) {
+	if end := timerange.AddDays(date, 1); at.After(end) {
 		at = end
 	}
 	out := day.Caffeine{
@@ -572,7 +572,7 @@ func (s *Service) loadFood(ctx context.Context, user users.User, date time.Time,
 	// never uploads what this app wrote itself, so the two add without
 	// counting anything twice.
 	if s.health != nil {
-		next := date.AddDate(0, 0, 1)
+		next := timerange.AddDays(date, 1)
 		for metric, into := range map[string]*float64{
 			metricDietaryEnergy:  &snap.Food.Calories,
 			metricDietaryProtein: &snap.Food.ProteinG,
@@ -723,17 +723,20 @@ func (s *Service) loadMovement(ctx context.Context, user users.User, rg timerang
 	return err
 }
 
-// loadWorkouts sums the sessions finished in rg.
+// loadWorkouts sums the finished sessions that started in rg: one that ran
+// past midnight belongs to the day it began, as it does in the training week.
 func (s *Service) loadWorkouts(ctx context.Context, user users.User, rg timerange.Range, snap *Snapshot) error {
 	if s.activity == nil {
 		return nil
 	}
-	sessions, err := s.activity.ListBetween(ctx, user.ID, rg)
+	// The list goes by when a session ended, so it reaches a day further.
+	ended := timerange.Between(rg.Since, timerange.AddDays(rg.Until, 1))
+	sessions, err := s.activity.ListBetween(ctx, user.ID, ended)
 	if err != nil {
 		return err
 	}
 	for _, sess := range sessions {
-		if sess.EndedAt == nil {
+		if sess.EndedAt == nil || !rg.Contains(sess.StartedAt) {
 			continue
 		}
 		snap.Workouts.Count++
@@ -749,7 +752,7 @@ func (s *Service) loadWorkouts(ctx context.Context, user users.User, rg timerang
 			name = met.Name
 		}
 		snap.Workouts.Labels = append(snap.Workouts.Labels, name)
-		snap.Workouts.LastAt = later(snap.Workouts.LastAt, *sess.EndedAt)
+		snap.Workouts.LastAt = later(snap.Workouts.LastAt, later(*sess.EndedAt, sess.CreatedAt))
 	}
 	return nil
 }

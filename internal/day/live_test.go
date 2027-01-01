@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NorthAIProject/north-client/internal/activity"
 	"github.com/NorthAIProject/north-client/internal/ai"
@@ -40,6 +41,7 @@ type liveFixture struct {
 	t        *testing.T
 	user     users.User
 	now      time.Time
+	pool     *pgxpool.Pool
 	svc      *day.Service
 	training *workouts.Service
 	sessions *activity.Service
@@ -80,7 +82,7 @@ func newLive(t *testing.T, zone string) *liveFixture {
 	registry.Register(client)
 
 	f := &liveFixture{
-		t: t, user: user,
+		t: t, user: user, pool: pool,
 		sessions: activity.NewService(activity.NewRepository(pool), bodyweight{}),
 		checkins: checkins.NewRepository(pool), habits: habits.NewRepository(pool), water: hydration.NewRepository(pool),
 		nights: sleep.NewRepository(pool), reports: reports.NewRepository(pool), health: health.NewService(health.NewRepository(pool)),
@@ -125,7 +127,7 @@ func (f *liveFixture) at(month time.Month, dayOfMonth, hour, minute int) time.Ti
 
 func (f *liveFixture) on(date time.Time) day.Live {
 	f.t.Helper()
-	live, err := f.svc.LoadLive(context.Background(), f.user, date)
+	live, err := f.svc.LoadLive(context.Background(), f.user, date, f.now)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -138,6 +140,20 @@ func (f *liveFixture) train(start time.Time) {
 		UserID: f.user.ID, ActivityCode: "strength_training_vigorous", Source: "hevy", ExternalID: start.String(),
 		StartedAt: start, EndedAt: start.Add(50 * time.Minute), WeightKg: 80,
 	}); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// begin leaves a session for weekday running since start. The database stamps
+// the start itself, so it is set back.
+func (f *liveFixture) begin(start time.Time, weekday string) {
+	f.t.Helper()
+	ctx := context.Background()
+	open, err := f.sessions.Start(ctx, f.user.ID, "strength_training_vigorous", weekday)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err = f.pool.Exec(ctx, `UPDATE activity_sessions SET started_at = $1 WHERE id = $2`, start, open.ID); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -342,4 +358,102 @@ func TestTheSnapshotAgreesWithMyDay(t *testing.T) {
 	if got := live.Summary(ctx); !strings.HasPrefix(got, "Lower B done.") || strings.Contains(got, "meals") || strings.Contains(got, "water") {
 		t.Errorf("summary = %q", got)
 	}
+}
+
+// In these zones the clocks skip midnight itself, so one Sunday starts at
+// 01:00. Its session, its logs and its neighbours still keep to their dates.
+func TestADayWithNoMidnightIsStillItsOwnDay(t *testing.T) {
+	t.Parallel()
+	for zone, sunday := range map[string]string{"Atlantic/Azores": "2026-03-29", "America/Santiago": "2026-09-06"} {
+		t.Run(zone, func(t *testing.T) {
+			t.Parallel()
+			f := newLive(t, zone)
+			ctx := context.Background()
+			loc := f.user.Location()
+			noon, err := time.ParseInLocation("2006-01-02 15:04", sunday+" 12:00", loc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.now = noon.AddDate(0, 0, -3) // Thursday
+			week, err := f.training.SetWeek(ctx, f.user, f.now, workouts.WeekChange{Weekdays: []string{"Thursday", "Sunday"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := week.FreeDays("Thursday", f.now); !slices.Equal(got, []string{"Friday", "Saturday"}) {
+				t.Errorf("free days = %q", got)
+			}
+			for i, ml := range map[int]int{-1: 100, 0: 200, 1: 300} {
+				if _, err = f.water.Create(ctx, f.user.ID, noon.AddDate(0, 0, i), ml); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.now = noon
+			for i, want := range map[int]int{-1: 100, 0: 200, 1: 300} {
+				date := day.ParseDate(noon.AddDate(0, 0, i).Format(time.DateOnly), loc, f.now)
+				live := f.on(date)
+				if live.Date.Format(time.DateOnly) != noon.AddDate(0, 0, i).Format(time.DateOnly) || live.Water.TotalML != want || live.IsToday != (i == 0) {
+					t.Errorf("%+d: date %s, water %d, today %v; want %d ml", i, live.Date, live.Water.TotalML, live.IsToday, want)
+				}
+				if i == 0 && (live.Workout.State != workouts.StatePlanned || live.Workout.Session.Date.Format(time.DateOnly) != sunday) {
+					t.Errorf("Sunday's workout = %+v, want it planned", live.Workout)
+				}
+			}
+			f.train(noon.Add(time.Hour))
+			f.now = noon.Add(3 * time.Hour)
+			if live := f.on(f.now); live.Workout.State != workouts.StateCompleted {
+				t.Errorf("after training, Sunday = %s", live.Workout.State)
+			}
+		})
+	}
+}
+
+// A workout that runs past midnight is the evening's, in the training week
+// and in the day's own list alike.
+func TestAWorkoutPastMidnightBelongsToTheDayItBegan(t *testing.T) {
+	t.Parallel()
+	f := newLive(t, "Europe/Lisbon")
+	f.now = f.at(10, 13, 9, 0)
+	f.train(f.at(10, 12, 23, 30))
+	monday, tuesday := f.on(f.at(10, 12, 0, 0)), f.on(f.now)
+	if monday.Workout.State != workouts.StateCompleted || monday.Finished.Count != 1 || monday.Finished.Minutes != 50 {
+		t.Errorf("Monday = %s, finished %+v", monday.Workout.State, monday.Finished)
+	}
+	if tuesday.Workout.State != workouts.StatePlanned || tuesday.Finished.Count != 0 {
+		t.Errorf("Tuesday = %s, finished %+v", tuesday.Workout.State, tuesday.Finished)
+	}
+}
+
+// A session under way is never hidden, whichever day or week it is for.
+func TestASessionUnderWayShows(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("started a day early", func(t *testing.T) {
+		t.Parallel()
+		f := newLive(t, "Europe/Lisbon")
+		f.now = f.at(10, 14, 18, 0) // a Wednesday off
+		f.begin(f.now, "Thursday")
+		f.now = f.now.Add(10 * time.Minute)
+		if got := f.on(f.now).Summary(ctx); got != "Upper B is under way." {
+			t.Errorf("summary = %q", got)
+		}
+	})
+
+	t.Run("from Sunday night into Monday", func(t *testing.T) {
+		t.Parallel()
+		f := newLive(t, "Europe/Lisbon")
+		f.now = f.at(10, 15, 9, 0)
+		if _, err := f.training.SetWeek(ctx, f.user, f.now, workouts.WeekChange{Weekdays: []string{"Sunday"}}); err != nil {
+			t.Fatal(err)
+		}
+		f.now = f.at(10, 18, 23, 30)
+		f.begin(f.now, "Sunday")
+		f.now = f.at(10, 19, 0, 10)
+		if live := f.on(f.at(10, 18, 0, 0)); live.Workout.State != workouts.StateActive {
+			t.Errorf("Sunday = %s, want active", live.Workout.State)
+		}
+		if live := f.on(f.now); live.Workout.State == workouts.StateActive {
+			t.Error("Sunday's session shows on Monday's own plan")
+		}
+	})
 }

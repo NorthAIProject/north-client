@@ -244,7 +244,7 @@ var englishDay = map[string]string{
 	"day.live.item.meals":      "meals",
 	"day.live.item.water":      "water",
 	"day.live.item.checkin":    "check-in",
-	"day.live.session":         "Your session",
+	"day.live.session":         "Training",
 
 	// Said by the person to the coach.
 	"day.prompt.move":    "Move missed %[1]s to %[2]s",

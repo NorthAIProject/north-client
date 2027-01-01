@@ -234,7 +234,7 @@ var portugueseBrazilianDay = map[string]string{
 	"day.live.rest":            "Dia de descanso.",
 	"day.live.rest.active":     "Dia de descanso, com %[1]d min de atividade registrados.",
 	"day.live.moving":          "%[1]d min de atividade registrados.",
-	"day.live.recovery":        "Sua recuperação é %[1]d, %[2]s.",
+	"day.live.recovery":        "Sua recuperação está em %[1]d, %[2]s.",
 	"day.live.open":            "Falta registrar: %[1]s.",
 	"day.live.complete":        "Sono, refeições, água e check-in já estão registrados.",
 	"day.live.and":             " e ",
@@ -242,7 +242,7 @@ var portugueseBrazilianDay = map[string]string{
 	"day.live.item.meals":      "refeições",
 	"day.live.item.water":      "água",
 	"day.live.item.checkin":    "check-in",
-	"day.live.session":         "Sua sessão",
+	"day.live.session":         "Treino",
 
 	// Said by the person to the coach.
 	"day.prompt.move":    "Mova a sessão perdida %[1]s para %[2]s",

@@ -154,7 +154,7 @@ func (w WeekProgress) FreeDays(weekday string, now time.Time) []string {
 	today := plan.WeekPosition(now.In(w.Start.Location()).Weekday().String())
 	var out []string
 	for i := today; i < 7; i++ {
-		to := w.Start.AddDate(0, 0, i).Weekday().String()
+		to := timerange.AddDays(w.Start, i).Weekday().String()
 		if _, err := w.week.Move(weekday, to, today, w.Completed); err == nil {
 			out = append(out, to)
 		}
@@ -618,7 +618,7 @@ func (s *Service) resolve(ctx context.Context, user users.User, week StoredWeek,
 		session := out.VolumeOn(slot.Weekday).Day(p.Plan.Days[slot.DayIndex])
 		session.Weekday = slot.Weekday
 		session.StartTime = startTimeOn(home, slot.Weekday, session.StartTime)
-		date := start.AddDate(0, 0, plan.WeekPosition(slot.Weekday))
+		date := timerange.AddDays(start, plan.WeekPosition(slot.Weekday))
 		return WeekDay{
 			Slot:        slot,
 			Date:        date,
@@ -667,7 +667,7 @@ func (s *Service) takenUp(ctx context.Context, user users.User, home *StoredPlan
 	if err != nil || !ok {
 		return start, err
 	}
-	began := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, start.Location())
+	began := timerange.StartOfDay(time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, start.Location()))
 	if began.Before(start) || !began.Before(start.AddDate(0, 0, 7)) {
 		return start, nil
 	}

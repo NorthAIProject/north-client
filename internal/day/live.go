@@ -2,6 +2,7 @@ package day
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -140,10 +141,10 @@ func (l Live) BriefingStale() bool {
 
 // LoadLive gathers one date, with Load's error policy: a missing row is an
 // empty card, a real error fails the read rather than showing a half-truth.
-func (s *Service) LoadLive(ctx context.Context, user users.User, date time.Time) (Live, error) {
-	now := s.now().In(user.Location())
+func (s *Service) LoadLive(ctx context.Context, user users.User, date, now time.Time) (Live, error) {
+	now = now.In(user.Location())
 	date = timerange.StartOfDay(date.In(user.Location()))
-	rg := timerange.Between(date, date.AddDate(0, 0, 1))
+	rg := timerange.Between(date, timerange.AddDays(date, 1))
 	live := Live{Date: date, Now: now, IsToday: rg.Contains(now)}
 
 	// The shared loaders each fill their own fields of a Snapshot.
@@ -234,10 +235,16 @@ func (s *Service) loadTraining(ctx context.Context, user users.User, live *Live)
 		}
 	}
 	session := sessionOn(days, left, live.Date)
+	if live.IsToday {
+		// Thursday's session started on a Wednesday is what Wednesday is doing.
+		if i := slices.IndexFunc(days, func(d workouts.BoardDay) bool { return d.State == workouts.StateActive }); i >= 0 {
+			session = &days[i]
+		}
+	}
 	if session != nil {
 		live.Workout = Workout{
 			State: session.State, Session: session, MovedFrom: movedFrom(left, *session),
-			Lighter: live.IsToday && week.LighterToday == session.Weekday,
+			Lighter: live.IsToday && week.LighterToday == session.Weekday && session.Outcome == "",
 		}
 		if live.Workout.Minutes, err = s.training.SessionMinutes(ctx, user, session.IntakeID); err != nil {
 			return err
@@ -269,7 +276,7 @@ func sessionOn(days, left []workouts.BoardDay, date time.Time) *workouts.BoardDa
 // movedFrom is the weekday session came from this week, or empty.
 func movedFrom(left []workouts.BoardDay, session workouts.BoardDay) string {
 	for _, d := range left {
-		if d.MovedTo == session.Weekday && d.IntakeID == session.IntakeID && d.DayIndex == session.DayIndex {
+		if d.MovedTo == session.Weekday && d.IntakeID == session.IntakeID && d.DayIndex == session.DayIndex && d.Seq == session.Seq {
 			return d.Weekday
 		}
 	}
@@ -284,7 +291,7 @@ func missedIn(days []workouts.BoardDay, week workouts.WeekProgress, now time.Tim
 		}
 		for _, to := range week.FreeDays(d.Weekday, now) {
 			for i := range 7 {
-				if date := week.Start.AddDate(0, 0, i); date.Weekday().String() == to {
+				if date := timerange.AddDays(week.Start, i); date.Weekday().String() == to {
 					return &MissedSession{Label: d.Label, To: date}
 				}
 			}

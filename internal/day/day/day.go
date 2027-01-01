@@ -236,7 +236,7 @@ type Workouts struct {
 	Minutes  int
 	Calories float64
 	Labels   []string
-	// LastAt is when the last of them ended.
+	// LastAt is when the last of them ended, or reached us if that was later.
 	LastAt time.Time
 }
 

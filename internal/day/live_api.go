@@ -139,7 +139,8 @@ type SnapshotBriefing struct {
 func (a *API) snapshot(c *echo.Context) error {
 	ctx := c.Request().Context()
 	user := auth.MustUser(ctx)
-	live, err := a.svc.LoadLive(ctx, user, ParseDate(c.QueryParam("date"), user.Location(), a.svc.now()))
+	now := a.svc.now()
+	live, err := a.svc.LoadLive(ctx, user, ParseDate(c.QueryParam("date"), user.Location(), now), now)
 	if err != nil {
 		return httpx.Fail(err, "The day could not be loaded.")
 	}

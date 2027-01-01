@@ -11,6 +11,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/activity/activity"
 	"github.com/NorthAIProject/north-client/internal/lifts/lift"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 	"github.com/NorthAIProject/north-client/internal/users"
 	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
@@ -78,7 +79,7 @@ func (d WeekDay) State(now time.Time, running string) string {
 		return d.Outcome
 	case running != "" && d.Weekday == running:
 		return StateActive
-	case !d.BeforeStart && d.Date.Before(startOfLocalDay(now.In(d.Date.Location()))):
+	case !d.BeforeStart && d.Date.Before(timerange.StartOfDay(now.In(d.Date.Location()))):
 		return StateMissed
 	default:
 		return StatePlanned
@@ -92,17 +93,13 @@ func (s *Service) Board(ctx context.Context, user users.User, now time.Time, wee
 	now = now.In(user.Location())
 	var finished map[string]activity.Session
 	var running string
-	if s.sessions != nil && !now.Before(week.Start) {
-		at, past := now, !now.Before(week.Start.AddDate(0, 0, 7))
-		if past {
+	if s.sessions != nil && len(week.Days)+len(week.Left) > 0 && !now.Before(week.Start) {
+		at := now
+		if !now.Before(timerange.AddDays(week.Start, 7)) {
 			at = week.Start.Add(12 * time.Hour)
 		}
 		if finished, running, err = s.sessions.WeekSessions(ctx, user.ID, user.Location(), at); err != nil {
 			return nil, nil, err
-		}
-		// A session running now is this week's, not one of a week gone by.
-		if past {
-			running = ""
 		}
 	}
 	board := func(in []WeekDay) []BoardDay {

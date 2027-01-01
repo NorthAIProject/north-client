@@ -78,14 +78,14 @@ func TestTheSummaryReadsAsWritten(t *testing.T) {
 		"ahead": {
 			planned,
 			"Upper A is up today, about 60 min. Recovery is 84, about your usual.",
-			"Hoy toca Upper A, unos 60 min. Tu recuperación es 84, " + word(t, "es", 84) + ".",
-			"Hoje tens Upper A, cerca de 60 min. A tua recuperação é 84, " + word(t, "pt-PT", 84) + ".",
+			"Hoy toca Upper A, unos 60 min. Tu recuperación es de 84, " + word(t, "es", 84) + ".",
+			"Hoje tens Upper A, cerca de 60 min. A tua recuperação está em 84, " + word(t, "pt-PT", 84) + ".",
 		},
 		"ahead, taken lighter": {
 			lighter,
 			"Upper A is up today, cut to about 60% of its sets. Recovery is 84, about your usual.",
-			"Hoy toca Upper A, con cerca del 60% de las series. Tu recuperación es 84, " + word(t, "es", 84) + ".",
-			"Hoje tens Upper A, com cerca de 60% das séries. A tua recuperação é 84, " + word(t, "pt-PT", 84) + ".",
+			"Hoy toca Upper A, con cerca del 60% de las series. Tu recuperación es de 84, " + word(t, "es", 84) + ".",
+			"Hoje tens Upper A, com cerca de 60% das séries. A tua recuperação está em 84, " + word(t, "pt-PT", 84) + ".",
 		},
 		"moved away": {
 			with(all, session(workouts.StateMoved, "Upper A")),
@@ -173,7 +173,7 @@ func TestTheSummaryNeverContradictsTheDay(t *testing.T) {
 						t.Errorf("%s: %s logged is %v", where, item, on(i))
 					}
 				}
-				if strings.Contains(got, tr("day.live.complete")) && !(on(0) && on(1) && on(2) && on(3)) {
+				if strings.Contains(got, tr("day.live.complete")) && bits&0b1111 != 0b1111 {
 					t.Errorf("%s says all is logged", where)
 				}
 				if says := strings.Contains(got, "48"); says && !on(4) {
@@ -235,7 +235,7 @@ func TestALongOrMissingSessionNameStillMakesASentence(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	blank := day.Live{IsToday: true, Workout: session(workouts.StateActive, " ")}
-	if got := blank.Summary(ctx); got != "Your session is under way." {
+	if got := blank.Summary(ctx); got != "Training is under way." {
 		t.Errorf("got %q", got)
 	}
 }

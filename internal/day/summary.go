@@ -2,6 +2,7 @@ package day
 
 import (
 	"context"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -136,7 +137,7 @@ func (l Live) CoachPrompts(ctx context.Context) []string {
 	if l.Sleep != nil {
 		add(l.Sleep.TotalMinutes < shortNight, "slept", day.FormatMinutes(l.Sleep.TotalMinutes))
 	}
-	protein := int(l.Food.ProteinGoalG - l.Food.ProteinG)
+	protein := int(math.Round(l.Food.ProteinGoalG) - math.Round(l.Food.ProteinG))
 	add(!l.Food.Logged(), "meals")
 	add(l.Food.Logged() && l.Food.HasGoal && protein >= proteinWorthAsking, "protein", protein)
 	if l.Goal != nil {
