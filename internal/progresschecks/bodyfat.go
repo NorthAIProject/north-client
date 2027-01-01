@@ -91,6 +91,10 @@ func (s *Service) ReadBodyFat(ctx context.Context, user users.User, setup BodyFa
 	if setup.Profile == bodycomp.Skip {
 		setup.Profile = ""
 	}
+	// The check takes its pose from the reading, so the reading has to have one.
+	if setup.Pose == "" {
+		setup.Pose = progresscheck.Relaxed
+	}
 	dest, err := s.assist.Destination(ctx, user.ID)
 	if err != nil {
 		return BodyFatReading{}, err

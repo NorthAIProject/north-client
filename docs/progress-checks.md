@@ -128,8 +128,10 @@ under `progress_body_fat`.
 - **The photos are not kept.** They are held in memory for the call and gone
   after it. The validated reading goes into `progress_photo_estimates`, and the
   app saves the check with its id. A client can therefore not make up a reading,
-  and a failed save does not pay for a second one. A reading nobody saves is
-  deleted on that person's next reading after a day.
+  and a failed save does not pay for a second one. A reading nobody saves can
+  no longer be used after a day, and is deleted on that person's next reading.
+- **A reading belongs to its day.** It cannot be saved on a check dated before
+  yesterday, and the check takes the pose the photos were read in.
 - **Keeping photos is a separate choice.** A check can have a `photoEstimate`
   and no photos.
 - **Blind to the tape.** The model gets height, weight, equation and pose, never

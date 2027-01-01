@@ -74,16 +74,11 @@ func (r *PostgresRepository) Create(ctx context.Context, userID uuid.UUID, in In
 	if err = tx.Commit(ctx); err != nil {
 		return Check{}, apperr.Wrap(err, "commit progress check")
 	}
+	// Nothing may fail from here: the caller removes the stored photos when
+	// Create does, and this check already has them.
 	check := fromDB(row)
 	check.Photos = photos
-	if in.PhotoEstimateID == nil {
-		return check, nil
-	}
-	checks, err := r.withEstimates(ctx, userID, []Check{check})
-	if err != nil {
-		return Check{}, err
-	}
-	return checks[0], nil
+	return check, nil
 }
 
 func (r *PostgresRepository) Get(ctx context.Context, id, userID uuid.UUID) (Check, error) {

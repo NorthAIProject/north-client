@@ -114,6 +114,11 @@ func (s *Service) Save(ctx context.Context, user users.User, in Input, uploads [
 		return Check{}, err
 	}
 	if estimate != nil {
+		// Photos show the person as they are now. Yesterday is allowed for a
+		// reading made just before midnight.
+		if clean.MeasuredOn.Before(today.AddDate(0, 0, -1)) {
+			return Check{}, apperr.FieldErrors{}.Add("measured_on", "A photo estimate belongs to the day the photos were read. Use today's date.")
+		}
 		// The pose the photos were read in, whatever the form says now.
 		clean.Pose = estimate.PoseState
 	}
@@ -157,6 +162,7 @@ func (s *Service) Save(ctx context.Context, user users.User, in Input, uploads [
 		s.discard(ctx, user, photos)
 		return Check{}, err
 	}
+	check.PhotoEstimate = estimate
 
 	if s.awards != nil {
 		s.awards.Check(ctx, user.ID, s.now(), award.Body)
