@@ -9,6 +9,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/bodymap"
 	"github.com/NorthAIProject/north-client/internal/lifts"
 	"github.com/NorthAIProject/north-client/internal/progresschecks"
+	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	"github.com/NorthAIProject/north-client/internal/shared/apitest"
 )
@@ -19,12 +20,18 @@ var (
 	sideID  = uuid.MustParse("99999999-9999-9999-9999-999999999992")
 )
 
+var goldenFacts = progresschecks.Facts{HeightCm: 185, BornOn: date(1990, 1, 1)}
+
 func goldenCheck() progresschecks.Check {
 	medium := "medium"
 	return progresschecks.Check{
 		ID: checkID, MeasuredOn: date(2026, 10, 15),
 		Measurements: progresscheck.Measurements{
-			WeightKg: ptr(100), WaistCm: ptr(96), HipsCm: ptr(108), ChestCm: ptr(104),
+			WeightKg: ptr(100), WaistCm: ptr(96), HipsCm: ptr(108), ChestCm: ptr(104), NeckCm: ptr(40),
+		},
+		Setup: progresscheck.Setup{
+			HeightCm: ptr(185), Profile: bodycomp.Male, Pose: progresscheck.Relaxed,
+			Estimated: []string{progresscheck.FieldChest},
 		},
 		Source: progresscheck.SourceAssisted, AssistConfidence: &medium,
 		AssistNotes: "Waist estimate from the side photo; edited by you.",
@@ -43,7 +50,7 @@ func TestProgressChecksShape(t *testing.T) {
 		sideID:  "https://storage.test/side.jpg?sig=x",
 	}
 	view := progresschecks.ProgressChecksView{
-		Checks: []progresschecks.ProgressCheckView{progresschecks.ProjectCheck(goldenCheck(), urls)},
+		Checks: []progresschecks.ProgressCheckView{progresschecks.ProjectCheck(goldenCheck(), urls, progresschecks.Compose(goldenCheck(), goldenFacts))},
 		Schedule: progresschecks.ProjectSchedule(
 			progresschecks.Schedule{Cadence: progresscheck.Weekly, NextDueOn: date(2026, 10, 22)}, false),
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/db"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
@@ -45,6 +46,8 @@ func (r *PostgresRepository) Create(ctx context.Context, userID uuid.UUID, in In
 		WeightKg: in.WeightKg, WeightCarried: weightCarried,
 		WaistCm: in.WaistCm, HipsCm: in.HipsCm, ChestCm: in.ChestCm, ThighCm: in.ThighCm, ArmCm: in.ArmCm,
 		Source: in.Source, AssistConfidence: confidence, AssistNotes: in.AssistNotes,
+		NeckCm: in.NeckCm, WaistNarrowCm: in.WaistNarrowCm, HeightCm: in.HeightCm,
+		EquationProfile: string(in.Profile), PoseState: string(in.Pose), EstimatedFields: in.Estimated,
 	})
 	if err != nil {
 		return Check{}, apperr.Wrap(err, "create progress check")
@@ -161,6 +164,11 @@ func fromDB(row progresschecksdb.ProgressCheck) Check {
 		Measurements: progresscheck.Measurements{
 			WeightKg: row.WeightKg, WaistCm: row.WaistCm, HipsCm: row.HipsCm,
 			ChestCm: row.ChestCm, ThighCm: row.ThighCm, ArmCm: row.ArmCm,
+			NeckCm: row.NeckCm, WaistNarrowCm: row.WaistNarrowCm,
+		},
+		Setup: progresscheck.Setup{
+			HeightCm: row.HeightCm, Profile: bodycomp.Profile(row.EquationProfile),
+			Pose: progresscheck.PoseState(row.PoseState), Estimated: row.EstimatedFields,
 		},
 		WeightCarried: row.WeightCarried, Source: row.Source,
 		AssistConfidence: row.AssistConfidence, AssistNotes: row.AssistNotes,

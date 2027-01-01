@@ -2,9 +2,10 @@
 INSERT INTO progress_checks (
     user_id, measured_on, weight_kg, weight_carried,
     waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm,
-    source, assist_confidence, assist_notes
+    source, assist_confidence, assist_notes,
+    neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 RETURNING *;
 
 -- name: AddCheckPhoto :exec

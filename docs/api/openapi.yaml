@@ -12064,6 +12064,33 @@ components:
         armCm:
           type: number
           format: double
+        neckCm:
+          type: number
+          format: double
+          description: Just below the larynx, tape sloping slightly down to the front. Both tape equations need it.
+        waistNarrowCm:
+          type: number
+          format: double
+          description: The waist at its narrowest, between ribs and navel. The female equation needs it; waistCm is always at the navel.
+        heightCm:
+          type: number
+          format: double
+          description: Kept with the check so a later change does not rewrite it. Omitted, the height on file is used.
+        equationProfile:
+          type: string
+          description: Which tape equation applies — male, female or skip. Omitted, there is no tape estimate.
+        poseState:
+          type: string
+          description: relaxed or flexed. The two are never put on one trend.
+        estimatedFields:
+          type: array
+          description: |
+            Which of waist, hips and chest a photo filled in and the person did
+            not retype. These never count as tape readings. Send an empty list
+            when there were none: omitted, an assisted check's three numbers are
+            all treated as coming from the photo.
+          items:
+            type: string
         source:
           type: string
           description: manual (default) or assisted, when the numbers began as a photo estimate the person accepted or edited.
@@ -12118,6 +12145,23 @@ components:
         armCm:
           type: number
           format: double
+        neckCm:
+          type: number
+          format: double
+        waistNarrowCm:
+          type: number
+          format: double
+          description: The waist at its narrowest point.
+        heightCm:
+          type: number
+          format: double
+          description: Height on the day. Absent on checks saved before it was kept.
+        equationProfile:
+          type: string
+          description: male, female or skip, as an open string. Absent when nobody chose.
+        poseState:
+          type: string
+          description: relaxed or flexed, as an open string. Absent when nobody said.
         source:
           type: string
           description: manual or assisted, as an open string.
@@ -12135,6 +12179,71 @@ components:
         createdAt:
           type: string
           format: date-time
+        composition:
+          $ref: '#/components/schemas/BodyComposition'
+    BodyComposition:
+      type: object
+      description: |
+        What a check's numbers work out to, done again on every read. Anything
+        absent could not be worked out. Wellness estimates, not a medical scan
+        or a diagnosis.
+      properties:
+        bmi:
+          type: number
+          format: double
+        bmiBand:
+          type: string
+          description: underweight, healthy, overweight or obese, as an open string. Absent without a birth date or under 18, because the bands are for adults. Show it in a neutral colour.
+        waistToHeight:
+          type: number
+          format: double
+          description: Waist at the navel over height.
+        tapePct:
+          type: number
+          format: double
+          description: The tape equation's own answer, for a marker beside the range. Never show it without the range, and round it to a whole point as the range is, so the two agree.
+        bodyFat:
+          $ref: '#/components/schemas/BodyFatRange'
+        leanKg:
+          $ref: '#/components/schemas/ValueRange'
+        ffmi:
+          $ref: '#/components/schemas/ValueRange'
+        targetPct:
+          $ref: '#/components/schemas/ValueRange'
+        unavailable:
+          type: string
+          description: birth_date or under_18, as an open string, when that is why there is no body fat.
+    BodyFatRange:
+      type: object
+      required: [low, high, source, confidence]
+      description: An estimated body fat range in whole percentage points. Always shown as a range with its confidence.
+      properties:
+        low:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
+        source:
+          type: string
+          description: tape, photo or hybrid, as an open string.
+        confidence:
+          type: string
+          description: tape_only, low, moderate or moderate_high, as an open string.
+        agreement:
+          type: string
+          description: agrees or differs, as an open string, when there is both a tape estimate and a photo reading. differs means they are more than three points apart and the range was widened to hold both.
+    ValueRange:
+      type: object
+      required: [low, high]
+      description: A low and a high, in the unit its field names.
+      properties:
+        low:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
     ProgressSchedule:
       type: object
       required: [due]

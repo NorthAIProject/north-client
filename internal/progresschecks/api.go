@@ -17,6 +17,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/day/day"
 	"github.com/NorthAIProject/north-client/internal/lifts"
 	"github.com/NorthAIProject/north-client/internal/media"
+	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	"github.com/NorthAIProject/north-client/internal/quota"
 	"github.com/NorthAIProject/north-client/internal/shared/echox"
@@ -75,9 +76,18 @@ type ProgressCheckRequest struct {
 	ChestCm          *float64 `json:"chestCm,omitempty"`
 	ThighCm          *float64 `json:"thighCm,omitempty"`
 	ArmCm            *float64 `json:"armCm,omitempty"`
+	NeckCm           *float64 `json:"neckCm,omitempty"`
+	WaistNarrowCm    *float64 `json:"waistNarrowCm,omitempty"`
+	HeightCm         *float64 `json:"heightCm,omitempty"`
+	EquationProfile  string   `json:"equationProfile,omitempty"`
+	PoseState        string   `json:"poseState,omitempty"`
 	Source           string   `json:"source,omitempty"`
 	AssistConfidence string   `json:"assistConfidence,omitempty"`
 	AssistNotes      string   `json:"assistNotes,omitempty"`
+	// EstimatedFields is waist, hips and chest as far as a photo filled them
+	// in. An empty list says none were; leaving it out says nothing, and an
+	// assisted check's numbers are then not used as tape readings.
+	EstimatedFields []string `json:"estimatedFields,omitempty"`
 }
 
 // ScheduleRequest sets the cadence; an empty cadence turns the reminder off.
@@ -104,6 +114,13 @@ type ProgressCheckView struct {
 	ChestCm       *float64  `json:"chestCm,omitempty"`
 	ThighCm       *float64  `json:"thighCm,omitempty"`
 	ArmCm         *float64  `json:"armCm,omitempty"`
+	NeckCm        *float64  `json:"neckCm,omitempty"`
+	WaistNarrowCm *float64  `json:"waistNarrowCm,omitempty"`
+	HeightCm      *float64  `json:"heightCm,omitempty"`
+	// EquationProfile is male, female or skip, as an open string.
+	EquationProfile string `json:"equationProfile,omitempty"`
+	// PoseState is relaxed or flexed, as an open string.
+	PoseState string `json:"poseState,omitempty"`
 	// Source is manual or assisted, as an open string.
 	Source           string              `json:"source"`
 	AssistConfidence *string             `json:"assistConfidence,omitempty"`
@@ -111,6 +128,8 @@ type ProgressCheckView struct {
 	Complete         bool                `json:"complete"`
 	Photos           []ProgressPhotoView `json:"photos"`
 	CreatedAt        time.Time           `json:"createdAt"`
+	// Composition is worked out from the numbers above on every read.
+	Composition *CompositionView `json:"composition,omitempty"`
 }
 
 // ProgressScheduleView is the reminder. Cadence and NextDueOn are absent when
@@ -220,7 +239,11 @@ func (a *API) create(c *echo.Context) error {
 		}
 	}
 
-	view, err := a.project(r.Context(), user, check)
+	facts, err := a.svc.Facts(r.Context(), user)
+	if err != nil {
+		return httpx.Fail(err, "The check was saved, but could not be loaded.")
+	}
+	view, err := a.project(r.Context(), user, check, facts)
 	if err != nil {
 		return httpx.Fail(err, "The check was saved, but could not be loaded.")
 	}
@@ -236,6 +259,11 @@ func (req ProgressCheckRequest) input() (Input, progresscheck.Cadence, error) {
 		Measurements: progresscheck.Measurements{
 			WeightKg: req.WeightKg, WaistCm: req.WaistCm, HipsCm: req.HipsCm,
 			ChestCm: req.ChestCm, ThighCm: req.ThighCm, ArmCm: req.ArmCm,
+			NeckCm: req.NeckCm, WaistNarrowCm: req.WaistNarrowCm,
+		},
+		Setup: progresscheck.Setup{
+			HeightCm: req.HeightCm, Profile: bodycomp.Profile(req.EquationProfile),
+			Pose: progresscheck.PoseState(req.PoseState), Estimated: req.EstimatedFields,
 		},
 		Source: req.Source, AssistConfidence: req.AssistConfidence, AssistNotes: req.AssistNotes,
 	}
@@ -358,15 +386,19 @@ func (a *API) respondList(c *echo.Context, status, limit int) error {
 	if out.CanCompare, err = a.svc.CanCompare(ctx, user); err != nil {
 		return httpx.Fail(err, "Your progress checks could not be loaded.")
 	}
+	facts, err := a.svc.Facts(ctx, user)
+	if err != nil {
+		return httpx.Fail(err, "Your progress checks could not be loaded.")
+	}
 	for i, check := range checks {
-		if out.Checks[i], err = a.project(ctx, user, check); err != nil {
+		if out.Checks[i], err = a.project(ctx, user, check, facts); err != nil {
 			return httpx.Fail(err, "Your progress checks could not be loaded.")
 		}
 	}
 	return c.JSON(status, out)
 }
 
-func (a *API) project(ctx context.Context, user users.User, c Check) (ProgressCheckView, error) {
+func (a *API) project(ctx context.Context, user users.User, c Check, facts Facts) (ProgressCheckView, error) {
 	urls := make(map[uuid.UUID]string, len(c.Photos))
 	for _, p := range c.Photos {
 		u, err := a.svc.PhotoURL(ctx, user, p.MediaID)
@@ -375,7 +407,7 @@ func (a *API) project(ctx context.Context, user users.User, c Check) (ProgressCh
 		}
 		urls[p.MediaID] = u
 	}
-	return ProjectCheck(c, urls), nil
+	return ProjectCheck(c, urls, Compose(c, facts)), nil
 }
 
 func (a *API) bodyView(ctx context.Context, user users.User) (BodyCurrentView, error) {
@@ -396,11 +428,14 @@ func (a *API) bodyView(ctx context.Context, user users.User) (BodyCurrentView, e
 
 // ProjectCheck is one check's payload; urls maps each photo's media id to its
 // signed link.
-func ProjectCheck(c Check, urls map[uuid.UUID]string) ProgressCheckView {
+func ProjectCheck(c Check, urls map[uuid.UUID]string, comp Composition) ProgressCheckView {
+	composition := ProjectComposition(comp)
 	out := ProgressCheckView{
 		ID: c.ID, MeasuredOn: c.MeasuredOn.Format(time.DateOnly),
 		WeightKg: c.WeightKg, WeightCarried: c.WeightCarried,
 		WaistCm: c.WaistCm, HipsCm: c.HipsCm, ChestCm: c.ChestCm, ThighCm: c.ThighCm, ArmCm: c.ArmCm,
+		NeckCm: c.NeckCm, WaistNarrowCm: c.WaistNarrowCm, HeightCm: c.HeightCm,
+		EquationProfile: string(c.Profile), PoseState: string(c.Pose), Composition: &composition,
 		Source: c.Source, AssistConfidence: c.AssistConfidence, AssistNotes: c.AssistNotes,
 		Complete: c.Complete(), Photos: make([]ProgressPhotoView, len(c.Photos)), CreatedAt: c.CreatedAt,
 	}

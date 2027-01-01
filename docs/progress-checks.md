@@ -10,6 +10,37 @@ Code: `internal/progresschecks` (service, API, web handler),
 `internal/progresschecks/progresscheck` (domain), `web/progress` (page).
 API: `/api/v1/progress/*` and `/api/v1/body/current`, in `docs/api/openapi.yaml`.
 
+## Body composition
+
+Each check carries `composition`: BMI, waist to height, a body fat range, lean
+mass and FFMI. `internal/progresschecks/bodycomp` does the arithmetic, on every
+read, from what the check stored. Nothing derived is saved, so a corrected
+formula corrects old checks too.
+
+- **Tape equations.** Hodgdon and Beckett, Naval Health Research Center reports
+  84-11 (men) and 84-29 (women), both in centimetres. Read from the scans on
+  the Internet Archive (`DTIC_ADA143890`, `DTIC_ADA146456`), and the tests check
+  us against the lookup tables printed in them.
+- **Two waists.** The men's equation measures at the navel and the women's at
+  the narrowest point. Using the wrong one moves the answer by about three
+  points, so `waist_cm` is always the navel and `waist_narrow_cm` is its own
+  number. Neither stands in for the other.
+- **Always a range.** A tape estimate is shown with the equation's published
+  error: 3.5 points for men (3.52 in the report) and 4 for women (4.04 when it
+  was tested on other Navy women).
+- **Tape means typed.** A waist that "Estimate from photos" filled in is not a
+  tape reading, or a photo could be shown agreeing with itself. Clients send
+  `estimatedFields`; an assisted check without it is trusted for none of its
+  waist, hips and chest.
+- **Height and equation belong to the check**, as they were on the day.
+- **Adults only.** Without a birth date, or under 18 on the day of the check,
+  there is no body fat, BMI band or target. The plain ratios stay.
+- **The target slider's limits** come from the server (`targetPct`), and are
+  absent under a BMI of 18.5. Start it at the person's current range: the app
+  never proposes a target.
+- **The live line on the form** is worked out in each app, checked against
+  `internal/progresschecks/testdata/composition_vectors.json`.
+
 ## Photo estimates
 
 "Estimate from photos" reads waist, hips and chest off the chosen photos and

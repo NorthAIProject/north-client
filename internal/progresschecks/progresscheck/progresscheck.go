@@ -9,12 +9,14 @@ package progresscheck
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/NorthAIProject/north-client/internal/bodymap"
+	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 )
 
@@ -98,6 +100,46 @@ type Measurements struct {
 	ChestCm  *float64
 	ThighCm  *float64
 	ArmCm    *float64
+	NeckCm   *float64
+
+	// WaistNarrowCm is the waist at its narrowest point, which the women's
+	// tape equation needs. WaistCm is always the one at the navel.
+	WaistNarrowCm *float64
+}
+
+// PoseState says whether the muscles were tensed in the photos. Flexed checks
+// are never put on the same trend as relaxed ones.
+type PoseState string
+
+const (
+	Relaxed PoseState = "relaxed"
+	Flexed  PoseState = "flexed"
+)
+
+// The measurements a photo can fill in, as clients name them.
+const (
+	FieldWaist = "waist"
+	FieldHips  = "hips"
+	FieldChest = "chest"
+)
+
+// EstimatedFields is every measurement a photo can fill in.
+var EstimatedFields = []string{FieldWaist, FieldHips, FieldChest}
+
+// Setup is how a check was taken: what composition needs beside the
+// measurements themselves.
+type Setup struct {
+	// HeightCm is the height on the day. Nil on checks saved before it was
+	// recorded.
+	HeightCm *float64
+	// Profile is the tape equation the person picked; empty when nobody did.
+	Profile bodycomp.Profile
+	// Pose is empty when nobody said.
+	Pose PoseState
+	// Estimated names the measurements a photo filled in and the person did
+	// not retype. Nil is a client that did not say, which is not the same as
+	// an empty list.
+	Estimated []string
 }
 
 // Check is one saved progress check.
@@ -105,6 +147,7 @@ type Check struct {
 	ID         uuid.UUID
 	MeasuredOn time.Time
 	Measurements
+	Setup
 
 	// WeightCarried marks a weight copied from the last known one because the
 	// person gave none; a trend must not read it as a new reading.
@@ -135,10 +178,33 @@ func (c Check) Complete() bool {
 	return front && side
 }
 
+// typed reports whether a measurement was read off a tape. A check whose
+// client did not say which numbers came from a photo is not trusted for any
+// number a photo could have given.
+func (c Check) typed(field string) bool {
+	if c.Estimated == nil {
+		return c.Source != SourceAssisted
+	}
+	return !slices.Contains(c.Estimated, field)
+}
+
+// Tape is the circumferences the person measured, without any a photo gave.
+func (c Check) Tape() bodycomp.Tape {
+	t := bodycomp.Tape{NarrowWaistCm: c.WaistNarrowCm, NeckCm: c.NeckCm}
+	if c.typed(FieldWaist) {
+		t.WaistCm = c.WaistCm
+	}
+	if c.typed(FieldHips) {
+		t.HipsCm = c.HipsCm
+	}
+	return t
+}
+
 // Input is a check as submitted, before photos are stored.
 type Input struct {
 	MeasuredOn time.Time
 	Measurements
+	Setup
 
 	Source           string
 	AssistConfidence string
@@ -159,10 +225,15 @@ var bounds = []bound{
 	{"chest_cm", "Chest", 50, 250},
 	{"thigh_cm", "Thigh", 25, 120},
 	{"arm_cm", "Arm", 15, 80},
+	{"neck_cm", "Neck", 20, 80},
+	{"waist_narrow_cm", "Narrowest waist", 40, 250},
 }
 
+// heightBound is the same range a person's measurements accept.
+var heightBound = bound{"height_cm", "Height", 50, 250}
+
 func (m Measurements) values() []*float64 {
-	return []*float64{m.WeightKg, m.WaistCm, m.HipsCm, m.ChestCm, m.ThighCm, m.ArmCm}
+	return []*float64{m.WeightKg, m.WaistCm, m.HipsCm, m.ChestCm, m.ThighCm, m.ArmCm, m.NeckCm, m.WaistNarrowCm}
 }
 
 // Empty reports a check with no number at all.
@@ -191,13 +262,12 @@ func Validate(in Input, today time.Time) (Input, error) {
 		if v == nil {
 			continue
 		}
-		b := bounds[i]
-		if math.IsNaN(*v) || *v < b.min || *v > b.max {
-			errs = errs.Add(b.field, fmt.Sprintf("%s should be between %.0f and %.0f.", b.label, b.min, b.max))
-			continue
-		}
-		*v = math.Round(*v*10) / 10
+		errs = bounds[i].apply(v, errs)
 	}
+	if in.HeightCm != nil {
+		errs = heightBound.apply(in.HeightCm, errs)
+	}
+	errs = in.validateSetup(errs)
 
 	switch in.Source {
 	case "":
@@ -218,6 +288,33 @@ func Validate(in Input, today time.Time) (Input, error) {
 	}
 
 	return in, errs.OrNil()
+}
+
+// apply rounds a plausible value to a tenth, or reports why it is not one.
+func (b bound) apply(v *float64, errs apperr.FieldErrors) apperr.FieldErrors {
+	if math.IsNaN(*v) || *v < b.min || *v > b.max {
+		return errs.Add(b.field, fmt.Sprintf("%s should be between %.0f and %.0f.", b.label, b.min, b.max))
+	}
+	*v = math.Round(*v*10) / 10
+	return errs
+}
+
+func (s Setup) validateSetup(errs apperr.FieldErrors) apperr.FieldErrors {
+	if _, ok := bodycomp.ParseProfile(string(s.Profile)); !ok {
+		errs = errs.Add("equation_profile", "Choose male, female or skip.")
+	}
+	switch s.Pose {
+	case "", Relaxed, Flexed:
+	default:
+		errs = errs.Add("pose_state", "Pose is relaxed or flexed.")
+	}
+	for _, f := range s.Estimated {
+		if !slices.Contains(EstimatedFields, f) {
+			errs = errs.Add("estimated_fields", "Only waist, hips and chest can come from photos.")
+			break
+		}
+	}
+	return errs
 }
 
 func validConfidence(c string) bool {
