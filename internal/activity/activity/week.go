@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 )
 
 // PlanSlot is one day of a training plan, enough to judge whether it was done.
@@ -72,9 +74,7 @@ func WeekStart(t time.Time, loc *time.Location) time.Time {
 	if loc == nil {
 		loc = time.UTC
 	}
-	day := startOfDay(t, loc)
-	back := (int(day.Weekday()) + 6) % 7
-	return day.AddDate(0, 0, -back)
+	return timerange.StartOfWeek(t.In(loc))
 }
 
 // completion is one plan occurrence a session finished: that weekday, in the
@@ -123,7 +123,7 @@ func CompletedWeekdays(sessions []Session, loc *time.Location, now time.Time) []
 	week := WeekStart(now, loc)
 	var names []string
 	for i := 0; i < 7; i++ {
-		name := week.AddDate(0, 0, i).Weekday().String()
+		name := timerange.AddDays(week, i).Weekday().String()
 		if done[completion{week: week, weekday: name}] {
 			names = append(names, name)
 		}
@@ -196,7 +196,7 @@ func PlanAdherence(schedule Schedule, sessions []Session, loc *time.Location, si
 func adherence(schedule Schedule, sessions []Session, loc *time.Location, since, until time.Time, withDays bool) Adherence {
 	done := completions(sessions, loc)
 	var out Adherence
-	for day := since; day.Before(until); day = day.AddDate(0, 0, 1) {
+	for day := since; day.Before(until); day = timerange.AddDays(day, 1) {
 		week := WeekStart(day, loc)
 		finished := done[completion{week: week, weekday: day.Weekday().String()}]
 		// A weekday has two sessions when one was skipped and another trained
@@ -239,6 +239,5 @@ func slotsOn(slots []PlanSlot, weekday string) []PlanSlot {
 }
 
 func startOfDay(t time.Time, loc *time.Location) time.Time {
-	t = t.In(loc)
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
+	return timerange.StartOfDay(t.In(loc))
 }

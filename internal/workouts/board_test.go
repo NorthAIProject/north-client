@@ -513,3 +513,87 @@ func TestASkippedSessionIsNotDoneByTheOneOnItsDay(t *testing.T) {
 		t.Errorf("adherence = %d of %d, want 1 of 4", got.Done, got.Planned)
 	}
 }
+
+// Looking back at a week reads what was recorded of it and records nothing.
+func TestAPastWeekIsReadAsItWas(t *testing.T) {
+	svc, _, sessions, repo, user, _ := fourDays(t, "Europe/Lisbon")
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	if _, err := svc.WeekProgress(ctx, user, monday); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := sessions.Import(ctx, activitysvc.ImportInput{
+		UserID: user.ID, ActivityCode: "strength_training_vigorous", Source: "hevy", ExternalID: "w1",
+		StartedAt: monday, EndedAt: monday.Add(40 * time.Minute), WeightKg: 80,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// A session left running today is not one of last week's.
+	if _, err := sessions.Start(ctx, user.ID, "strength_training_vigorous", "Tuesday"); err != nil {
+		t.Fatal(err)
+	}
+
+	later := monday.AddDate(0, 0, 9)
+	week, err := svc.WeekOf(ctx, user, later, monday.AddDate(0, 0, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, _, err := svc.Board(ctx, user, later, week)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := make([]string, 0, len(days))
+	for _, d := range days {
+		states = append(states, d.Weekday+" "+d.State)
+	}
+	if want := []string{"Monday completed", "Tuesday missed", "Thursday missed", "Friday missed"}; !slices.Equal(states, want) {
+		t.Errorf("last week = %q, want %q", states, want)
+	}
+	if len(days) > 0 && (days[0].Receipt == nil || days[0].Receipt.Minutes != 40) {
+		t.Errorf("last Monday's receipt = %+v, want 40 minutes", days[0].Receipt)
+	}
+
+	for _, date := range []time.Time{monday.AddDate(0, 0, -14), monday.AddDate(0, 0, 28)} {
+		week, err := svc.WeekOf(ctx, user, later, date)
+		if err != nil || len(week.Days) != 0 {
+			t.Errorf("%s: %d days, %v, want none", date.Format(time.DateOnly), len(week.Days), err)
+		}
+		if _, recorded, err := repo.GetWeek(ctx, user.ID, activity.WeekStart(date, user.Location())); err != nil || recorded {
+			t.Errorf("%s: reading it recorded a week (%v)", date.Format(time.DateOnly), err)
+		}
+	}
+}
+
+// FreeDays offers a day exactly when MoveSession takes it.
+func TestFreeDaysAreTheOnesAMoveAccepts(t *testing.T) {
+	f := newWeekFixture(t)
+	ctx := context.Background()
+	monday := lisbon(t, 2026, 10, 12, 8)
+	if _, err := f.svc.WeekProgress(ctx, f.user, monday); err != nil {
+		t.Fatal(err)
+	}
+	f.tracker.finish(monday, "Monday")
+	wednesday := monday.AddDate(0, 0, 2)
+	week, err := f.svc.WeekProgress(ctx, f.user, wednesday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := week.FreeDays("Tuesday", wednesday), []string{"Wednesday", "Saturday", "Sunday"}; !slices.Equal(got, want) {
+		t.Errorf("free days = %q, want %q", got, want)
+	}
+	if got := week.FreeDays("Monday", wednesday); len(got) != 0 {
+		t.Errorf("a trained session was offered %q", got)
+	}
+	for i := range 7 {
+		to := monday.AddDate(0, 0, i).Weekday().String()
+		_, err := f.svc.MoveSession(ctx, f.user, wednesday, "Tuesday", to)
+		if offered := slices.Contains(week.FreeDays("Tuesday", wednesday), to); offered != (err == nil) {
+			t.Errorf("%s: offered %v, move says %v", to, offered, err)
+		}
+		if err == nil {
+			if _, err = f.svc.UndoSession(ctx, f.user, wednesday, "Tuesday"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

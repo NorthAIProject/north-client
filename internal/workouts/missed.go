@@ -84,8 +84,3 @@ func (s *Service) MoveMissed(ctx context.Context, user users.User, now time.Time
 	}
 	return s.MoveSession(ctx, user, now, missed.Weekday, target.Weekday().String())
 }
-
-func startOfLocalDay(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
-}

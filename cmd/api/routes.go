@@ -624,6 +624,12 @@ func routes(
 		Preferences:   preferencesSvc,
 		CheckInTotals: checkinSvc,
 		CheckIns:      checkinSvc,
+
+		CheckInLog: checkinSvc,
+		Training:   workoutSvc,
+		Recovery:   recoverySrc,
+		Habits:     habitSvc,
+		Goals:      goalSvc,
 	})
 
 	// Insights reuses the dashboard's timeline rather than reimplementing the
@@ -740,6 +746,7 @@ func routes(
 	// Late-wired: see Service.WithBriefings. reports needs insights, and
 	// insights needs the dashboard, so the briefing card arrives last.
 	dashboardSvc.WithBriefings(reportSvc)
+	daySvc.WithBriefings(reportSvc)
 
 	// One registry of capabilities, shared by the coach's chat loop and the
 	// MCP server. Two definitions of "calculate my macros" would drift, and

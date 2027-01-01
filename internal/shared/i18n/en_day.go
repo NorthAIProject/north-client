@@ -224,4 +224,37 @@ var englishDay = map[string]string{
 	"day.streak.notyet": "No check-in yet today",
 
 	"day.body.bmi": "BMI",
+
+	// The live summary: whole sentences, at most two of them shown together.
+	"day.live.done":            "%[1]s done.",
+	"day.live.active":          "%[1]s is under way.",
+	"day.live.skipped":         "%[1]s is skipped this week.",
+	"day.live.moved":           "%[1]s moved to %[2]s.",
+	"day.live.planned":         "%[1]s is up today.",
+	"day.live.planned.minutes": "%[1]s is up today, about %[2]d min.",
+	"day.live.planned.lighter": "%[1]s is up today, cut to about 60%% of its sets.",
+	"day.live.rest":            "Rest day.",
+	"day.live.rest.active":     "Rest day, with %[1]d min of activity logged.",
+	"day.live.moving":          "%[1]d min of activity logged.",
+	"day.live.recovery":        "Recovery is %[1]d, %[2]s.",
+	"day.live.open":            "Still to log: %[1]s.",
+	"day.live.complete":        "Sleep, meals, water and check-in are all logged.",
+	"day.live.and":             " and ",
+	"day.live.item.sleep":      "sleep",
+	"day.live.item.meals":      "meals",
+	"day.live.item.water":      "water",
+	"day.live.item.checkin":    "check-in",
+	"day.live.session":         "Training",
+
+	// Said by the person to the coach.
+	"day.prompt.move":    "Move missed %[1]s to %[2]s",
+	"day.prompt.lighter": "Should I take %[1]s lighter today?",
+	"day.prompt.before":  "What should I eat before %[1]s?",
+	"day.prompt.compare": "How did %[1]s compare with last time?",
+	"day.prompt.plan":    "Build me a training plan",
+	"day.prompt.slept":   "I slept %[1]s. What should I change today?",
+	"day.prompt.meals":   "Plan my meals for today",
+	"day.prompt.protein": "How do I get the last %[1]d g of protein today?",
+	"day.prompt.goal":    "How am I doing on my goal: %[1]s?",
+	"day.prompt.week":    "How is my training week going?",
 }

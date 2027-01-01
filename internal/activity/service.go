@@ -454,7 +454,7 @@ func (s *Service) WeekSessions(ctx context.Context, userID uuid.UUID, loc *time.
 		return nil, "", err
 	}
 	open := ""
-	if ok && !running.StartedAt.Before(WeekStart(now, loc)) {
+	if ok && WeekStart(running.StartedAt, loc).Equal(WeekStart(now, loc)) {
 		open, _ = OpenWeekday(running, loc)
 	}
 	return FinishedBy(sessions, loc, now), open, nil

@@ -222,4 +222,37 @@ var spanishDay = map[string]string{
 	"day.streak.notyet": "Aún sin registro hoy",
 
 	"day.body.bmi": "IMC",
+
+	// The live summary: whole sentences, at most two of them shown together.
+	"day.live.done":            "%[1]s: hecho.",
+	"day.live.active":          "%[1]s está en marcha.",
+	"day.live.skipped":         "%[1]s queda fuera esta semana.",
+	"day.live.moved":           "%[1]s pasa al %[2]s.",
+	"day.live.planned":         "Hoy toca %[1]s.",
+	"day.live.planned.minutes": "Hoy toca %[1]s, unos %[2]d min.",
+	"day.live.planned.lighter": "Hoy toca %[1]s, con cerca del 60%% de las series.",
+	"day.live.rest":            "Día de descanso.",
+	"day.live.rest.active":     "Día de descanso, con %[1]d min de actividad registrados.",
+	"day.live.moving":          "%[1]d min de actividad registrados.",
+	"day.live.recovery":        "Tu recuperación es de %[1]d, %[2]s.",
+	"day.live.open":            "Falta registrar: %[1]s.",
+	"day.live.complete":        "Sueño, comidas, agua y check-in ya están registrados.",
+	"day.live.and":             " y ",
+	"day.live.item.sleep":      "sueño",
+	"day.live.item.meals":      "comidas",
+	"day.live.item.water":      "agua",
+	"day.live.item.checkin":    "check-in",
+	"day.live.session":         "Entrenamiento",
+
+	// Said by the person to the coach.
+	"day.prompt.move":    "Mueve la sesión perdida %[1]s al %[2]s",
+	"day.prompt.lighter": "¿Hago %[1]s más suave hoy?",
+	"day.prompt.before":  "¿Qué como antes de %[1]s?",
+	"day.prompt.compare": "¿Cómo fue %[1]s frente a la última vez?",
+	"day.prompt.plan":    "Hazme un plan de entrenamiento",
+	"day.prompt.slept":   "Dormí %[1]s. ¿Qué cambio hoy?",
+	"day.prompt.meals":   "Planifica mis comidas de hoy",
+	"day.prompt.protein": "¿Cómo llego a los %[1]d g de proteína que me faltan hoy?",
+	"day.prompt.goal":    "¿Cómo voy con mi objetivo: %[1]s?",
+	"day.prompt.week":    "¿Cómo va mi semana de entrenamiento?",
 }

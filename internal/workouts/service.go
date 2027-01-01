@@ -473,16 +473,23 @@ func (s *Service) PlanFacts(ctx context.Context, user users.User, p StoredPlan, 
 		days := int(math.Round(activity.WeekStart(now, loc).Sub(first).Hours() / 24))
 		week = max(days/7+1, 1)
 	}
-	intake, err := s.repo.GetIntake(ctx, p.IntakeID, user.ID)
-	switch {
-	case apperr.Is(err, apperr.ErrNotFound):
-		return week, 0, nil
-	case err != nil:
+	if minutes, err = s.SessionMinutes(ctx, user, p.IntakeID); err != nil {
 		return 0, 0, err
-	case !intake.Imported:
-		minutes = intake.Intake.SessionMinutes
 	}
 	return week, minutes, nil
+}
+
+// SessionMinutes is how long a session of intakeID's plan was asked to be, or
+// zero when nobody said: an imported plan's stored length is a placeholder.
+func (s *Service) SessionMinutes(ctx context.Context, user users.User, intakeID uuid.UUID) (int, error) {
+	intake, err := s.repo.GetIntake(ctx, intakeID, user.ID)
+	if apperr.Is(err, apperr.ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil || intake.Imported {
+		return 0, err
+	}
+	return intake.Intake.SessionMinutes, nil
 }
 
 // SetStartTime sets or clears when a day's session starts.

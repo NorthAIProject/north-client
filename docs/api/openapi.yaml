@@ -7661,6 +7661,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /day/snapshot:
+    get:
+      operationId: getDaySnapshot
+      summary: One date as it stands now, for the top of Today
+      description: |
+        The plan's session and what became of it, food, water, sleep, the
+        check-in, habits, the first goal and the training week, with a two
+        sentence summary built only from those fields. Small enough to fetch
+        again after every log. Food, water, sleep and workouts are the same
+        numbers GET /day answers with.
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: YYYY-MM-DD in the person's zone. Defaults to today; a malformed value is today.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaySnapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /day/trends:
     get:
       operationId: getDayTrends
@@ -13367,6 +13396,198 @@ components:
           $ref: '#/components/schemas/DayStreakTile'
         presets:
           $ref: '#/components/schemas/DayPresets'
+    DaySnapshot:
+      type: object
+      required: [date, isToday, now, summary, coachPrompts, workout, finished, nutrition, water, habits, consistency]
+      properties:
+        date:
+          type: string
+          format: date
+        isToday:
+          type: boolean
+        now:
+          type: string
+          format: date-time
+        summary:
+          type: string
+          description: Today in at most two sentences, in the reader's language. Empty for any other date.
+        coachPrompts:
+          type: array
+          description: Up to four things to ask the coach, in the person's voice. Empty for any other date.
+          items:
+            type: string
+        workout:
+          $ref: '#/components/schemas/DaySnapshotWorkout'
+        finished:
+          $ref: '#/components/schemas/DayWorkouts'
+        recovery:
+          $ref: '#/components/schemas/DaySnapshotRecovery'
+        nutrition:
+          $ref: '#/components/schemas/DaySnapshotNutrition'
+        water:
+          $ref: '#/components/schemas/DaySnapshotWater'
+        sleep:
+          $ref: '#/components/schemas/DaySnapshotSleep'
+        checkIn:
+          $ref: '#/components/schemas/DayTodayCheckIn'
+        habits:
+          type: array
+          description: The habits due on the date, and any kept on it anyway.
+          items:
+            $ref: '#/components/schemas/DaySnapshotHabit'
+        goal:
+          $ref: '#/components/schemas/DaySnapshotGoal'
+        consistency:
+          $ref: '#/components/schemas/DaySnapshotConsistency'
+        briefing:
+          $ref: '#/components/schemas/DaySnapshotBriefing'
+    DaySnapshotWorkout:
+      type: object
+      required: [status, exerciseCount, lighter]
+      description: The plan's session on the date. Finished workouts of any kind are in finished.
+      properties:
+        status:
+          type: string
+          description: planned, active, completed, missed, skipped, moved, rest or none, and may grow; treat an unknown value as planned. rest and none carry no session. none is no plan, or a date outside the known weeks.
+        label:
+          type: string
+        weekday:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        dayIndex:
+          type: integer
+        startTime:
+          type: string
+        exerciseCount:
+          type: integer
+        minutes:
+          type: integer
+          description: How long the session was asked to be; absent when unknown.
+        lighter:
+          type: boolean
+          description: Today's session taken at about 60% of its sets.
+        movedFrom:
+          type: string
+          description: The weekday the session was moved here from.
+        movedTo:
+          type: string
+          description: The weekday a moved session went to.
+        receipt:
+          $ref: '#/components/schemas/SessionReceipt'
+    DaySnapshotRecovery:
+      type: object
+      required: [points, verdict, label, low]
+      description: Absent for any date but today, and without enough readings.
+      properties:
+        points:
+          type: integer
+          description: 0 to 100.
+        verdict:
+          type: string
+        label:
+          type: string
+          description: Today against the person's usual, in their language.
+        low:
+          type: boolean
+          description: A day to go easier on.
+    DaySnapshotNutrition:
+      type: object
+      required: [logged, entries, calories, proteinG, carbG, fatG]
+      properties:
+        logged:
+          type: boolean
+          description: Whether anything eaten is known, from this app or another.
+        entries:
+          type: integer
+          description: How many were logged in this app.
+        calories:
+          type: number
+        proteinG:
+          type: number
+        carbG:
+          type: number
+        fatG:
+          type: number
+        goal:
+          $ref: '#/components/schemas/DayMacroGoal'
+    DaySnapshotWater:
+      type: object
+      required: [totalMl, targetMl, incrementMl]
+      properties:
+        totalMl:
+          type: integer
+        targetMl:
+          type: integer
+        incrementMl:
+          type: integer
+          description: What one tap adds.
+    DaySnapshotSleep:
+      type: object
+      required: [totalMinutes, source]
+      description: Absent until a night is known.
+      properties:
+        totalMinutes:
+          type: integer
+        quality:
+          type: integer
+        source:
+          type: string
+    DaySnapshotHabit:
+      type: object
+      required: [id, name, done]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        done:
+          type: boolean
+    DaySnapshotGoal:
+      type: object
+      required: [id, title]
+      description: The goal ranked first, as of now.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        progress:
+          type: integer
+          description: 0 to 100; absent when there is nothing to measure it by.
+        targetDate:
+          type: string
+          format: date
+    DaySnapshotConsistency:
+      type: object
+      required: [checkInStreak, sessionsDone, sessionsPlanned]
+      properties:
+        checkInStreak:
+          type: integer
+          description: As of now, whichever date is read.
+        sessionsDone:
+          type: integer
+          description: Of sessionsPlanned, in the training week around the date.
+        sessionsPlanned:
+          type: integer
+          description: A skipped session was still planned.
+    DaySnapshotBriefing:
+      type: object
+      required: [reportId, stale]
+      description: Today's written briefing, which is opt-in. Open it with GET /reports/{id}.
+      properties:
+        reportId:
+          type: string
+          format: uuid
+        generatedAt:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
+          description: A meal, workout or check-in was logged after it was written.
     DayStreakTile:
       type: object
       required: [streak, version]

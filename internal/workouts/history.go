@@ -8,6 +8,7 @@ import (
 
 	"github.com/NorthAIProject/north-client/internal/activity/activity"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
+	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 	"github.com/NorthAIProject/north-client/internal/users"
 	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
@@ -123,7 +124,7 @@ func (s *Service) PlannedWeeks(ctx context.Context, user users.User, since, unti
 			day.Weekday = slot.Weekday
 			week.Days = append(week.Days, WeekDay{
 				Slot:     slot,
-				Date:     start.AddDate(0, 0, plan.WeekPosition(slot.Weekday)),
+				Date:     timerange.AddDays(start, plan.WeekPosition(slot.Weekday)),
 				PlanID:   p.ID,
 				PlanName: p.Plan.Name,
 				Day:      day,

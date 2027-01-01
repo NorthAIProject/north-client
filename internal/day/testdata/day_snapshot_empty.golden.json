@@ -1,0 +1,40 @@
+{
+  "date": "2027-01-01",
+  "isToday": true,
+  "now": "2027-01-01T13:00:00Z",
+  "summary": "Still to log: sleep, meals, water and check-in.",
+  "coachPrompts": [
+    "Build me a training plan",
+    "Plan my meals for today"
+  ],
+  "workout": {
+    "status": "none",
+    "exerciseCount": 0,
+    "lighter": false
+  },
+  "finished": {
+    "count": 0,
+    "minutes": 0,
+    "calories": 0,
+    "labels": []
+  },
+  "nutrition": {
+    "logged": false,
+    "entries": 0,
+    "calories": 0,
+    "proteinG": 0,
+    "carbG": 0,
+    "fatG": 0
+  },
+  "water": {
+    "totalMl": 0,
+    "targetMl": 2000,
+    "incrementMl": 250
+  },
+  "habits": [],
+  "consistency": {
+    "checkInStreak": 0,
+    "sessionsDone": 0,
+    "sessionsPlanned": 0
+  }
+}
