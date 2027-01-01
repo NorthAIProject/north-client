@@ -165,8 +165,10 @@ func TestTheBriefingReadsYesterday(t *testing.T) {
 			f.work()
 
 			got := f.prompt()
-			for _, want := range []string{"win YESTERDAY", "slept TODAY", "2.1L of a", "1501/2400 kcal", "47 min", "Left knee",
-				"Half marathon — because for my health", "note YESTERDAY"} {
+			for _, want := range []string{
+				"win YESTERDAY", "slept TODAY", "2.1L of a", "1501/2400 kcal", "47 min", "Left knee",
+				"Half marathon — because for my health", "note YESTERDAY",
+			} {
 				if !strings.Contains(got, want) {
 					t.Errorf("the briefing is not told %q", want)
 				}
