@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg" // stills arrive as JPEG; registered for DecodeConfig
@@ -200,6 +201,7 @@ type Repository interface {
 	LatestCreatedAt(ctx context.Context, userID uuid.UUID, kind string) (time.Time, bool, error)
 	GetMedia(ctx context.Context, id, userID uuid.UUID) (Media, error)
 	DeleteMedia(ctx context.Context, id, userID uuid.UUID) (string, error)
+	OfKind(ctx context.Context, userID uuid.UUID, kind string) ([]StoredObject, error)
 	LatestOfKinds(ctx context.Context, userID uuid.UUID, kinds []string, name string) (Media, error)
 	GetMediaByID(ctx context.Context, id uuid.UUID) (Media, error)
 	CreateAnalysis(ctx context.Context, in NewAnalysis) (analysis.Analysis, error)
@@ -699,18 +701,40 @@ func (s *Service) UploadProgressPhoto(ctx context.Context, userID uuid.UUID, fil
 	})
 }
 
-// DeleteOwned removes one of this person's files: the record, then the object.
-// An object that will not delete is logged by the caller's error, not hidden;
-// the record is gone either way, so nothing links to it again.
+// DeleteOwned removes one of this person's files: the object, then the record.
+// A file storage would not delete keeps its record, so the next try, or
+// DeleteProgressPhotos, still finds it. The other way round it would stay in
+// storage with nothing left that knows about it.
 func (s *Service) DeleteOwned(ctx context.Context, userID, id uuid.UUID) error {
-	key, err := s.repo.DeleteMedia(ctx, id, userID)
+	m, err := s.repo.GetMedia(ctx, id, userID)
 	if err != nil {
 		return err
 	}
-	if err := s.storage.Delete(ctx, key); err != nil {
+	if err = s.storage.Delete(ctx, m.StorageKey); err != nil {
 		return apperr.Wrap(err, "delete stored object")
 	}
-	return nil
+	_, err = s.repo.DeleteMedia(ctx, id, userID)
+	return err
+}
+
+// DeleteProgressPhotos removes every progress photo this person has, in
+// DeleteOwned's order. One failure does not stop the rest.
+func (s *Service) DeleteProgressPhotos(ctx context.Context, userID uuid.UUID) error {
+	photos, err := s.repo.OfKind(ctx, userID, KindProgressPhoto)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, p := range photos {
+		if err := s.storage.Delete(ctx, p.Key); err != nil {
+			failed = append(failed, apperr.Wrap(err, "delete stored photo"))
+			continue
+		}
+		if _, err := s.repo.DeleteMedia(ctx, p.ID, userID); err != nil && !apperr.Is(err, apperr.ErrNotFound) {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
 }
 
 // UploadFile stores a document the coach should read this turn: a PDF, a Word

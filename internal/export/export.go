@@ -26,6 +26,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/goals"
 	"github.com/NorthAIProject/north-client/internal/medications/medication"
 	"github.com/NorthAIProject/north-client/internal/memories"
+	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/social/friend"
@@ -74,6 +75,8 @@ type ProgressChecks interface {
 	History(ctx context.Context, user users.User) ([]progresscheck.Check, error)
 	PhotoBytes(ctx context.Context, user users.User, mediaID uuid.UUID) (string, []byte, error)
 	SavedComparison(ctx context.Context, user users.User) (cmp progresscheck.Comparison, stale, ok bool, err error)
+	BodyFat(ctx context.Context, user users.User, checks []progresscheck.Check) (map[uuid.UUID]bodycomp.Fat, error)
+	Scans(ctx context.Context, user users.User) ([]progresscheck.Scan, error)
 }
 
 // Medications is every medication and dose as an export needs them.
@@ -648,11 +651,27 @@ func (e *Exporter) writeProgressChecks(ctx context.Context, zw *zip.Writer, user
 		return err
 	}
 
+	scans, err := e.progress.Scans(ctx, user)
+	if err != nil {
+		return err
+	}
+	bodyFat, err := e.progress.BodyFat(ctx, user, checks)
+	if err != nil {
+		return err
+	}
+
 	var b strings.Builder
 	b.WriteString("# Progress checks\n\n")
-	if len(checks) == 0 {
+	if len(checks) == 0 && len(scans) == 0 {
 		b.WriteString("Nothing recorded yet.\n")
 		return writeFile(zw, "progress-checks.md", b.String())
+	}
+	if len(scans) > 0 {
+		b.WriteString("## Body scans you entered\n\n")
+		for _, s := range scans {
+			fmt.Fprintf(&b, "- %s: %.1f%% body fat (%s)\n", s.ScannedOn.Format("2006-01-02"), s.BodyFatPct, s.Method)
+		}
+		b.WriteString("\n")
 	}
 	b.WriteString("Metric: kg and cm. \"carried\" marks a weight copied from the last known one.\n\n")
 
@@ -701,6 +720,19 @@ func (e *Exporter) writeProgressChecks(ctx context.Context, zw *zip.Writer, user
 		if c.Pose != "" {
 			fmt.Fprintf(&b, "- Pose: %s\n", c.Pose)
 		}
+		if fat, ok := bodyFat[c.ID]; ok {
+			fmt.Fprintf(&b, "- Estimated body fat: %.0f to %.0f%% (from %s, confidence %s). An estimate, not a measurement.\n",
+				fat.Low, fat.High, fatSources[fat.Source], strings.ReplaceAll(string(fat.Confidence), "_", " "))
+		}
+		if p := c.PhotoEstimate; p != nil {
+			fmt.Fprintf(&b, "- Read from %d photos by %s: %.1f to %.1f%%, quality %s\n", len(p.Poses), p.Provider, p.Low, p.High, p.Quality)
+			for _, cue := range p.VisualCues {
+				fmt.Fprintf(&b, "  - Seen: %s\n", cue)
+			}
+			for _, u := range p.UncertaintyFactors {
+				fmt.Fprintf(&b, "  - Less certain because: %s\n", u)
+			}
+		}
 		if c.Source == progresscheck.SourceAssisted {
 			b.WriteString("- Began as a photo estimate you confirmed.\n")
 		}
@@ -719,6 +751,13 @@ func (e *Exporter) writeProgressChecks(ctx context.Context, zw *zip.Writer, user
 		b.WriteString("\n")
 	}
 	return writeFile(zw, "progress-checks.md", b.String())
+}
+
+// fatSources is what a body fat range rests on, in words.
+var fatSources = map[bodycomp.Source]string{
+	bodycomp.SourceTape:   "tape",
+	bodycomp.SourcePhoto:  "photos",
+	bodycomp.SourceHybrid: "tape and photos",
 }
 
 func photoExt(mime string) string {

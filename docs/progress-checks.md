@@ -160,6 +160,20 @@ under `progress_body_fat`.
   It and the model's name are stored with each reading, because either can move
   a trend.
 
+## Scans, and deleting photos
+
+- **A real scan is its own point** (`body_scans`, `/progress/scans`): a date, a
+  method and a percentage the person typed. It moves no estimate, and the model
+  that reads photos never hears of it, or the next reading would lean toward it.
+- **`DELETE /progress/photos`** removes every kept photo at once, together with
+  the comparison, the visual cues and the notes of older estimates: text made
+  from photos does not outlive them. Measurements and ranges stay. Each file is
+  deleted before its record, so when storage refuses one, trying again finds it.
+- **The coach gets one line** with the latest range, what it rests on and that
+  it is an estimate. Like the comparison text, it can reach the free providers.
+  Scans and photos never do. The coach's own rules forbid suggesting a body fat
+  target.
+
 ## Comparing first and latest
 
 "Compare first and latest" sends the front and side photos of the person's

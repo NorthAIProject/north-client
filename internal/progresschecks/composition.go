@@ -5,6 +5,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/NorthAIProject/north-client/internal/biometrics/biometric"
 	"github.com/NorthAIProject/north-client/internal/day/day"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
@@ -76,6 +78,22 @@ func Compose(c Check, f Facts) Composition {
 	in.Adult = out.Unavailable == ""
 	out.Result = bodycomp.Compute(in)
 	return out
+}
+
+// BodyFat is the body fat range of each check that has one, by check id, for
+// an export.
+func (s *Service) BodyFat(ctx context.Context, user users.User, checks []Check) (map[uuid.UUID]bodycomp.Fat, error) {
+	facts, err := s.Facts(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID]bodycomp.Fat{}
+	for _, c := range checks {
+		if fat := Compose(c, facts).Fat; fat != nil {
+			out[c.ID] = *fat
+		}
+	}
+	return out, nil
 }
 
 // RangeView is a low and a high in the unit its field names.

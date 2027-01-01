@@ -21,7 +21,6 @@ import (
 	"github.com/NorthAIProject/north-client/internal/progresschecks/bodycomp"
 	"github.com/NorthAIProject/north-client/internal/progresschecks/progresscheck"
 	"github.com/NorthAIProject/north-client/internal/quota"
-	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
 	"github.com/NorthAIProject/north-client/internal/shared/echox"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/users"
@@ -250,16 +249,9 @@ func TestAPhotoEstimateBelongsToTheDayItWasRead(t *testing.T) {
 // An estimate nobody saved goes on that person's next reading; a saved one and
 // a fresh one stay.
 func TestAbandonedEstimatesAreRemoved(t *testing.T) {
-	pool := testdb.New(t)
+	pool, user := newUser(t)
 	repo := progresschecks.NewRepository(pool)
 	ctx := context.Background()
-	user, err := users.NewService(users.NewRepository(pool)).Register(ctx, users.Registration{
-		Email: "stale@north.test", PasswordHash: "$2a$12$notarealhashbutthatisfineheretestonly",
-		DisplayName: "Fernando", Timezone: "Europe/Lisbon",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	keep := func() uuid.UUID {
 		e, createErr := repo.CreatePhotoEstimate(ctx, user.ID, goldenPhotoEstimate())
 		if createErr != nil {

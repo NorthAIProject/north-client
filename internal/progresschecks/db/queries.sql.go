@@ -49,6 +49,25 @@ func (q *Queries) AttachPhotoEstimate(ctx context.Context, arg AttachPhotoEstima
 	return result.RowsAffected(), nil
 }
 
+const clearAssistNotes = `-- name: ClearAssistNotes :exec
+UPDATE progress_checks SET assist_notes = '' WHERE user_id = $1
+`
+
+func (q *Queries) ClearAssistNotes(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearAssistNotes, userID)
+	return err
+}
+
+const clearPhotoEstimateText = `-- name: ClearPhotoEstimateText :exec
+UPDATE progress_photo_estimates SET visual_cues = '{}', uncertainty_factors = '{}'
+WHERE user_id = $1
+`
+
+func (q *Queries) ClearPhotoEstimateText(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearPhotoEstimateText, userID)
+	return err
+}
+
 const createCheck = `-- name: CreateCheck :one
 INSERT INTO progress_checks (
     user_id, measured_on, weight_kg, weight_carried,
@@ -188,6 +207,38 @@ func (q *Queries) CreatePhotoEstimate(ctx context.Context, arg CreatePhotoEstima
 	return i, err
 }
 
+const createScan = `-- name: CreateScan :one
+INSERT INTO body_scans (user_id, scanned_on, method, body_fat_pct)
+VALUES ($1, $2, $3, $4)
+RETURNING id, user_id, scanned_on, method, body_fat_pct, created_at
+`
+
+type CreateScanParams struct {
+	UserID     uuid.UUID
+	ScannedOn  pgtype.Date
+	Method     string
+	BodyFatPct float64
+}
+
+func (q *Queries) CreateScan(ctx context.Context, arg CreateScanParams) (BodyScan, error) {
+	row := q.db.QueryRow(ctx, createScan,
+		arg.UserID,
+		arg.ScannedOn,
+		arg.Method,
+		arg.BodyFatPct,
+	)
+	var i BodyScan
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ScannedOn,
+		&i.Method,
+		&i.BodyFatPct,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteCheck = `-- name: DeleteCheck :execrows
 DELETE FROM progress_checks WHERE id = $1 AND user_id = $2
 `
@@ -199,6 +250,32 @@ type DeleteCheckParams struct {
 
 func (q *Queries) DeleteCheck(ctx context.Context, arg DeleteCheckParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteCheck, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteComparison = `-- name: DeleteComparison :exec
+DELETE FROM progress_check_comparisons WHERE user_id = $1
+`
+
+func (q *Queries) DeleteComparison(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteComparison, userID)
+	return err
+}
+
+const deleteScan = `-- name: DeleteScan :execrows
+DELETE FROM body_scans WHERE id = $1 AND user_id = $2
+`
+
+type DeleteScanParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteScan(ctx context.Context, arg DeleteScanParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteScan, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -221,6 +298,15 @@ WHERE user_id = $1 AND check_id IS NULL AND created_at < now() - interval '1 day
 
 func (q *Queries) DeleteStalePhotoEstimates(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteStalePhotoEstimates, userID)
+	return err
+}
+
+const deleteUnsavedPhotoEstimates = `-- name: DeleteUnsavedPhotoEstimates :exec
+DELETE FROM progress_photo_estimates WHERE user_id = $1 AND check_id IS NULL
+`
+
+func (q *Queries) DeleteUnsavedPhotoEstimates(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUnsavedPhotoEstimates, userID)
 	return err
 }
 
@@ -471,6 +557,39 @@ func (q *Queries) ListPhotoEstimates(ctx context.Context, arg ListPhotoEstimates
 			&i.ProviderLabel,
 			&i.Model,
 			&i.PromptVersion,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScans = `-- name: ListScans :many
+SELECT id, user_id, scanned_on, method, body_fat_pct, created_at FROM body_scans
+WHERE user_id = $1
+ORDER BY scanned_on DESC, created_at DESC
+`
+
+func (q *Queries) ListScans(ctx context.Context, userID uuid.UUID) ([]BodyScan, error) {
+	rows, err := q.db.Query(ctx, listScans, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BodyScan{}
+	for rows.Next() {
+		var i BodyScan
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ScannedOn,
+			&i.Method,
+			&i.BodyFatPct,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

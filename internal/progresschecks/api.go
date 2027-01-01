@@ -53,6 +53,10 @@ func (a *API) Register(g *echo.Group) {
 	g.PUT("/progress/schedule", a.setSchedule)
 	g.GET("/body/current", a.body)
 	g.GET("/progress/assist", a.assist)
+	g.DELETE("/progress/photos", a.deletePhotos)
+	g.GET("/progress/scans", a.scans)
+	g.POST("/progress/scans", a.addScan)
+	g.DELETE("/progress/scans/:scanID", a.deleteScan)
 	g.POST("/progress/compare", a.compare, a.quotas.GuardAPI(quota.ProgressEstimate))
 }
 
