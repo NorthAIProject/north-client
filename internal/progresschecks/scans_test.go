@@ -131,6 +131,27 @@ func (s *stuckStorage) Delete(ctx context.Context, key string) error {
 	return s.memStorage.Delete(ctx, key)
 }
 
+// One photo that would not delete, as when a check is deleted, has to stay
+// within reach of the next try.
+func TestAPhotoThatWouldNotDeleteIsStillFound(t *testing.T) {
+	pool, user := newUser(t)
+	ctx := context.Background()
+	store := &stuckStorage{memStorage: &memStorage{objs: map[string][]byte{}}, stuck: true}
+	svc := media.NewService(media.Options{Repository: media.NewRepository(pool), Storage: store})
+	u := jpeg(progresscheck.Front)
+	m, err := svc.UploadProgressPhoto(ctx, user.ID, u.Filename, u.Size, u.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = svc.DeleteOwned(ctx, user.ID, m.ID); err == nil {
+		t.Fatal("a photo that could not be deleted was reported as gone")
+	}
+	store.stuck = false
+	if err = svc.DeleteProgressPhotos(ctx, user.ID); err != nil || len(store.objs) != 0 {
+		t.Errorf("after storage came back: %v, %d files left", err, len(store.objs))
+	}
+}
+
 func TestDeletePhotosCanBeTriedAgain(t *testing.T) {
 	pool, user := newUser(t)
 	ctx := context.Background()
