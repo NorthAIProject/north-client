@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/NorthAIProject/north-client/internal/activity"
+	"github.com/NorthAIProject/north-client/internal/hydration"
 	"github.com/NorthAIProject/north-client/internal/insights"
 	"github.com/NorthAIProject/north-client/internal/meals"
 	"github.com/NorthAIProject/north-client/internal/memories"
+	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 	"github.com/NorthAIProject/north-client/internal/users"
 )
@@ -47,7 +50,7 @@ var _ ContextLoader = (*InsightsContext)(nil)
 // failed job. What must not happen is the opposite — a week full of records
 // rendering as "(none recorded)" because a dependency was never wired.
 func (l *InsightsContext) Load(ctx context.Context, user users.User, start, end time.Time) (ReviewContext, error) {
-	rg := timerange.Between(start.In(user.Location()), end.In(user.Location()))
+	rg := timerange.Between(localDay(start, user.Location()), localDay(end, user.Location()))
 
 	var out ReviewContext
 
@@ -65,15 +68,134 @@ func (l *InsightsContext) Load(ctx context.Context, user users.User, start, end 
 		out.Nutrition = nutrition
 	}
 
-	if l.memories != nil {
-		facts, err := l.loadMemories(ctx, user)
+	if err := l.addMemories(ctx, user, &out); err != nil {
+		return ReviewContext{}, err
+	}
+	return out, nil
+}
+
+// LoadDay collects what the briefing for day may speak about: the day before
+// it, which is over, and the night between. Nothing logged on day itself is
+// read, because the briefing is written once and the day goes on changing.
+func (l *InsightsContext) LoadDay(ctx context.Context, user users.User, day time.Time) (ReviewContext, error) {
+	today := localDay(day, user.Location())
+	yesterday := timerange.Between(timerange.AddDays(today, -1), today)
+
+	var out ReviewContext
+	if l.insights != nil {
+		if err := l.loadYesterday(ctx, user, yesterday, &out); err != nil {
+			return ReviewContext{}, err
+		}
+	}
+	if l.meals != nil {
+		nutrition, err := l.loadNutrition(ctx, user, yesterday)
 		if err != nil {
 			return ReviewContext{}, err
 		}
+		out.Nutrition = nutrition
+	}
+	if err := l.addMemories(ctx, user, &out); err != nil {
+		return ReviewContext{}, err
+	}
+	return out, nil
+}
+
+// localDay is where a report's stored date begins for somebody in loc. The
+// column is a calendar date that reads back as midnight UTC, so only its own
+// year, month and day count: converted as an instant it is the day before for
+// everyone west of UTC.
+func localDay(date time.Time, loc *time.Location) time.Time {
+	y, m, d := date.Date()
+	return timerange.StartOfDay(time.Date(y, m, d, 12, 0, 0, 0, loc))
+}
+
+func (l *InsightsContext) addMemories(ctx context.Context, user users.User, out *ReviewContext) error {
+	if l.memories != nil {
+		facts, err := l.loadMemories(ctx, user)
+		if err != nil {
+			return err
+		}
 		out.Memories = facts
 	}
+	return nil
+}
 
-	return out, nil
+// loadYesterday fills a briefing's goals, yesterday's check-in, training and
+// water, last night's sleep, and the habits due today. No streaks and no
+// totals: those are live numbers the app shows itself.
+func (l *InsightsContext) loadYesterday(
+	ctx context.Context, user users.User, yesterday timerange.Range, out *ReviewContext,
+) error {
+	progress, err := l.insights.Progress(ctx, user, yesterday)
+	if err != nil {
+		return err
+	}
+	for _, g := range progress.Active {
+		out.Goals = append(out.Goals, g.Summary())
+	}
+	for _, note := range progress.Notes {
+		out.Goals = append(out.Goals, formatGoalNote(note.GoalTitle, note.Note, note.Progress))
+	}
+
+	mind, err := l.insights.Mind(ctx, user, yesterday)
+	if err != nil {
+		return err
+	}
+	for _, c := range mind.CheckIns {
+		out.CheckIns = append(out.CheckIns, c.Summary())
+	}
+	for _, entry := range mind.Journal {
+		out.CheckIns = append(out.CheckIns, "Journal — "+entry.Summary())
+	}
+
+	// Training is listed by when it ended and sleep by the morning it ended
+	// on, so both are read through today and kept by date.
+	throughToday := timerange.Between(yesterday.Since, timerange.AddDays(yesterday.Until, 1))
+	training, err := l.insights.Training(ctx, user, throughToday)
+	if err != nil {
+		return err
+	}
+	for _, sess := range training.Sessions {
+		if sess.EndedAt == nil || !yesterday.Contains(sess.StartedAt) {
+			continue
+		}
+		name := sess.ActivityCode
+		if met, ok := activity.LookupMET(sess.ActivityCode); ok {
+			name = met.Name
+		}
+		out.Training = append(out.Training,
+			fmt.Sprintf("Yesterday: %s, %d min", name, int(sess.Elapsed(*sess.EndedAt).Minutes())))
+	}
+
+	body, err := l.insights.Body(ctx, user, throughToday)
+	if err != nil {
+		return err
+	}
+	for _, day := range body.Hydration {
+		if day.TotalML > 0 && sameDate(day.Date, yesterday.Since) {
+			out.Hydration = append(out.Hydration, waterLine(day))
+		}
+	}
+	for _, night := range body.Nights {
+		if sameDate(night.LocalDate, yesterday.Until) {
+			out.Sleep = append(out.Sleep, "Last night, "+night.Summary())
+		}
+	}
+	for _, st := range body.Habits {
+		if st.ScheduledToday && !st.DoneToday {
+			out.Habits = append(out.Habits, "Due today: "+st.Habit.Name)
+		}
+	}
+	return nil
+}
+
+func sameDate(a, b time.Time) bool { return a.Format(time.DateOnly) == b.Format(time.DateOnly) }
+
+// waterLine dates a day's water. Day.Summary says "today", which is only true
+// of one of a week's lines.
+func waterLine(day hydration.Day) string {
+	return fmt.Sprintf("%s: %.1fL of a %.1fL target",
+		day.Date.Format("2 Jan"), float64(day.TotalML)/1000, float64(day.TargetML)/1000)
 }
 
 // loadInsights fills goals, check-ins, training, sleep, hydration and habits.
@@ -139,7 +261,7 @@ func (l *InsightsContext) loadInsights(
 	// from a short list against a seven-day window.
 	for _, day := range body.Hydration {
 		if day.TotalML > 0 {
-			out.Hydration = append(out.Hydration, day.Summary())
+			out.Hydration = append(out.Hydration, waterLine(day))
 		}
 	}
 	if body.SleepTrend.Nights > 0 {
@@ -155,21 +277,26 @@ func (l *InsightsContext) loadInsights(
 	return nil
 }
 
-// loadNutrition reports the days of the week that carry a macro goal.
-//
-// ForRange skips days with no plan, so a person who logged food on two days
-// gets two lines rather than seven, five of which say nothing.
+// loadNutrition reports the days in rg with food logged, against the macro
+// goal. Without a goal there is nothing to measure against, which costs this
+// section and not the report.
 func (l *InsightsContext) loadNutrition(
 	ctx context.Context, user users.User, rg timerange.Range,
 ) ([]string, error) {
-	days, err := l.meals.ForRange(ctx, user.ID, rg.Since, rg.Until)
+	// ForRange includes its last day; rg does not.
+	days, err := l.meals.ForRange(ctx, user.ID, rg.Since, timerange.AddDays(rg.Until, -1))
+	if apperr.Is(err, apperr.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 
 	out := make([]string, 0, len(days))
 	for _, day := range days {
-		out = append(out, day.Summary())
+		if day.Logged.Calories > 0 {
+			out = append(out, day.Summary())
+		}
 	}
 	return out, nil
 }
@@ -184,7 +311,7 @@ func (l *InsightsContext) loadMemories(ctx context.Context, user users.User) ([]
 
 	out := make([]string, 0, len(approved))
 	for _, m := range approved {
-		if m.Excluded {
+		if m.Excluded || m.IsSuperseded() {
 			continue
 		}
 		out = append(out, m.Summary())

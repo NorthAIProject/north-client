@@ -46,6 +46,7 @@ func (a *API) Register(g *echo.Group) {
 	}
 	g.POST("/reports/generate", a.generate, generating...)
 	g.POST("/reports/briefing", a.briefing, generating...)
+	g.POST("/reports/briefing/refresh", a.refreshBriefing, generating...)
 	g.POST("/reports/:reportID/regenerate", a.regenerate, generating...)
 }
 
@@ -66,6 +67,16 @@ func (a *API) briefing(c *echo.Context) error {
 	rep, err := a.svc.RequestBriefing(ctx, auth.MustUser(ctx).ID)
 	if err != nil {
 		return refuse(c, err, "The briefing could not be requested.")
+	}
+	return c.JSON(http.StatusAccepted, detail(rep))
+}
+
+// refreshBriefing rewrites today's briefing where it stands.
+func (a *API) refreshBriefing(c *echo.Context) error {
+	ctx := c.Request().Context()
+	rep, err := a.svc.RefreshBriefing(ctx, auth.MustUser(ctx).ID)
+	if err != nil {
+		return refuse(c, err, "The briefing could not be refreshed.")
 	}
 	return c.JSON(http.StatusAccepted, detail(rep))
 }

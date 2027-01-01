@@ -149,10 +149,9 @@ type Food struct {
 	CarbG    float64
 	FatG     float64
 
-	// Entries were logged in this app, the last of them at LastAt. Food synced
-	// from another app adds to the totals and to neither of these.
+	// Entries were logged in this app. Food synced from another app adds to
+	// the totals and not to this.
 	Entries int
-	LastAt  time.Time
 
 	// Goal is zero when no macro plan has been generated; HasGoal says which.
 	HasGoal      bool

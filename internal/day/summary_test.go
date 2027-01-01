@@ -240,7 +240,7 @@ func TestALongOrMissingSessionNameStillMakesASentence(t *testing.T) {
 	}
 }
 
-func TestABriefingIsStaleOnceSomethingWasLoggedAfterIt(t *testing.T) {
+func TestABriefingIsStaleOnceAWorkoutWasFinishedAfterIt(t *testing.T) {
 	t.Parallel()
 	written := friday.Add(7 * time.Hour)
 	before, after := written.Add(-time.Minute), written.Add(time.Minute)
@@ -250,12 +250,12 @@ func TestABriefingIsStaleOnceSomethingWasLoggedAfterIt(t *testing.T) {
 		live day.Live
 		want bool
 	}{
-		"nothing logged": {brief, false},
-		"no briefing":    {day.Live{Food: dayd.Food{LastAt: after}}, false},
-		"earlier meal":   {with(func(l *day.Live) { l.Food.LastAt = before }), false},
-		"later meal":     {with(func(l *day.Live) { l.Food.LastAt = after }), true},
-		"later workout":  {with(func(l *day.Live) { l.Finished.LastAt = after }), true},
-		"later check-in": {with(func(l *day.Live) { l.CheckIn = &checkin.CheckIn{UpdatedAt: after} }), true},
+		"nothing logged":  {brief, false},
+		"no briefing":     {day.Live{Finished: dayd.Workouts{LastAt: after}}, false},
+		"earlier workout": {with(func(l *day.Live) { l.Finished.LastAt = before }), false},
+		"later workout":   {with(func(l *day.Live) { l.Finished.LastAt = after }), true},
+		"later meal":      {with(func(l *day.Live) { l.Food.Entries = 1 }), false},
+		"later check-in":  {with(func(l *day.Live) { l.CheckIn = &checkin.CheckIn{UpdatedAt: after} }), false},
 	} {
 		if got := c.live.BriefingStale(); got != c.want {
 			t.Errorf("%s: stale = %v, want %v", name, got, c.want)
