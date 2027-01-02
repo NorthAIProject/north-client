@@ -62,7 +62,7 @@ func (s *Service) Consistency(ctx context.Context, user users.User, now time.Tim
 		g.Go(func() error {
 			rows, err := s.checkins.ListBetween(gctx, user.ID, rg)
 			for _, c := range rows {
-				checkDays = append(checkDays, day(c.LocalDate))
+				checkDays = append(checkDays, timerange.DayOf(c.LocalDate, loc))
 			}
 			return err
 		})

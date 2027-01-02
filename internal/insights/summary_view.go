@@ -228,7 +228,7 @@ func hydrationSeries(data SummaryData, loc *time.Location) (int, []float64) {
 	points := make([]point, 0, len(data.Body.Hydration))
 	total := 0
 	for _, d := range data.Body.Hydration {
-		points = append(points, point{At: d.Date.In(loc), Value: float64(d.TotalML)})
+		points = append(points, point{At: timerange.DayOf(d.Date, loc), Value: float64(d.TotalML)})
 		total += d.TotalML
 	}
 	return total, bucketedMean(data.Range, points)
@@ -237,7 +237,7 @@ func hydrationSeries(data SummaryData, loc *time.Location) (int, []float64) {
 func sleepPoints(data SummaryData, loc *time.Location) []point {
 	points := make([]point, 0, len(data.Body.Nights))
 	for _, n := range data.Body.Nights {
-		points = append(points, point{At: n.LocalDate.In(loc), Value: float64(n.DurationMinutes) / 60})
+		points = append(points, point{At: timerange.DayOf(n.LocalDate, loc), Value: float64(n.DurationMinutes) / 60})
 	}
 	return points
 }
@@ -245,7 +245,7 @@ func sleepPoints(data SummaryData, loc *time.Location) []point {
 func checkInPoints(data SummaryData, loc *time.Location) []float64 {
 	points := make([]point, 0, len(data.Mind.CheckIns))
 	for _, c := range data.Mind.CheckIns {
-		points = append(points, point{At: c.LocalDate.In(loc), Value: 1})
+		points = append(points, point{At: timerange.DayOf(c.LocalDate, loc), Value: 1})
 	}
 	return bucketed(data.Range, points)
 }

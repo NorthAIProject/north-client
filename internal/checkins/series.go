@@ -47,7 +47,7 @@ func BuildChartSeries(user users.User, list []CheckIn) ChartSeries {
 	days := trailingCalendarDays(loc, contextDays)
 	byDate := make(map[string]CheckIn, len(list))
 	for _, c := range list {
-		key := c.LocalDate.In(loc).Format("2006-01-02")
+		key := c.LocalDate.Format(time.DateOnly)
 		byDate[key] = c
 	}
 

@@ -574,12 +574,11 @@ func averageHours(nights []sleep.Log) float64 {
 }
 
 func buildCheckInSeries(rg timerange.Range, list []checkins.CheckIn) CheckInSeries {
-	loc := rg.Location()
 	buckets := rg.Buckets()
 
 	byDate := make(map[string]checkins.CheckIn, len(list))
 	for _, c := range list {
-		byDate[c.LocalDate.In(loc).Format("2006-01-02")] = c
+		byDate[c.LocalDate.Format(time.DateOnly)] = c
 	}
 
 	out := make([]CheckInDay, len(buckets))
@@ -620,12 +619,11 @@ func summarizeHabits(stats []habits.Stats) HabitsSummary {
 }
 
 func buildHydrationSummary(rg timerange.Range, today hydration.Day, recent []hydration.Day) HydrationSummary {
-	loc := rg.Location()
 	buckets := rg.Buckets()
 
 	byDate := make(map[string]hydration.Day, len(recent))
 	for _, d := range recent {
-		byDate[d.Date.In(loc).Format("2006-01-02")] = d
+		byDate[d.Date.Format(time.DateOnly)] = d
 	}
 
 	target := today.TargetML

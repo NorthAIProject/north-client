@@ -53,3 +53,14 @@ func TestAverages(t *testing.T) {
 		t.Fatalf("avg energy = %v", avgEnergy)
 	}
 }
+
+// A check-in is charted on its stored date, also west of UTC.
+func TestBuildChartSeriesWestOfUTC(t *testing.T) {
+	user := users.User{Timezone: "America/Los_Angeles"}
+	now := time.Now().In(user.Location())
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	series := BuildChartSeries(user, []CheckIn{{LocalDate: today, Mood: 4}})
+	if last := series.Days[len(series.Days)-1]; last.Mood != 4 {
+		t.Errorf("days = %+v, want today's check-in on the last one", series.Days)
+	}
+}

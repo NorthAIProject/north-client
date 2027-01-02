@@ -85,7 +85,7 @@ func buildBodyView(ctx context.Context, data BodyData) (insightview.BodyView, er
 	waterPoints := make([]point, 0, len(data.Hydration))
 	totalWaterML := 0
 	for _, d := range data.Hydration {
-		waterPoints = append(waterPoints, point{At: d.Date.In(loc), Value: float64(d.TotalML)})
+		waterPoints = append(waterPoints, point{At: timerange.DayOf(d.Date, loc), Value: float64(d.TotalML)})
 		totalWaterML += d.TotalML
 	}
 	water := bucketedMean(data.Range, waterPoints)
@@ -93,7 +93,7 @@ func buildBodyView(ctx context.Context, data BodyData) (insightview.BodyView, er
 	sleepPoints := make([]point, 0, len(data.Nights))
 	for _, n := range data.Nights {
 		sleepPoints = append(sleepPoints, point{
-			At:    n.LocalDate.In(loc),
+			At:    timerange.DayOf(n.LocalDate, loc),
 			Value: float64(n.DurationMinutes) / 60,
 		})
 	}
@@ -372,7 +372,7 @@ func moodEnergyBuckets(data MindData) (mood, energy []int) {
 	mood = make([]int, len(buckets))
 	energy = make([]int, len(buckets))
 	for _, c := range data.CheckIns {
-		if i := data.Range.Index(buckets, c.LocalDate.In(loc)); i >= 0 {
+		if i := data.Range.Index(buckets, timerange.DayOf(c.LocalDate, loc)); i >= 0 {
 			mood[i] = c.Mood
 			energy[i] = c.Energy
 		}
