@@ -567,24 +567,14 @@ func (s *Service) loadFood(ctx context.Context, user users.User, date time.Time,
 		}
 	}
 
-	// Food logged in another app and synced through Apple Health. The phone
-	// never uploads what this app wrote itself, so the two add without
-	// counting anything twice.
-	if s.health != nil {
-		next := timerange.AddDays(date, 1)
-		for metric, into := range map[string]*float64{
-			metricDietaryEnergy:  &snap.Food.Calories,
-			metricDietaryProtein: &snap.Food.ProteinG,
-			metricDietaryCarbs:   &snap.Food.CarbG,
-			metricDietaryFat:     &snap.Food.FatG,
-		} {
-			v, _, err := s.sum(ctx, user.ID, metric, date, next)
-			if err != nil {
-				return err
-			}
-			*into += v
-		}
+	synced, err := s.SyncedFood(ctx, user.ID, date)
+	if err != nil {
+		return err
 	}
+	snap.Food.Calories += synced.Calories
+	snap.Food.ProteinG += synced.ProteinG
+	snap.Food.CarbG += synced.CarbG
+	snap.Food.FatG += synced.FatG
 
 	if s.macroGoals == nil {
 		return nil
@@ -603,6 +593,31 @@ func (s *Service) loadFood(ctx context.Context, user users.User, date time.Time,
 	default:
 		return err
 	}
+}
+
+// SyncedFood is food logged in another app on date's day and synced through
+// Apple Health. The phone never uploads what this app wrote itself, so it adds
+// to the food log without counting anything twice.
+func (s *Service) SyncedFood(ctx context.Context, userID uuid.UUID, date time.Time) (meals.Macros, error) {
+	var out meals.Macros
+	if s.health == nil {
+		return out, nil
+	}
+	start := timerange.StartOfDay(date)
+	next := timerange.AddDays(start, 1)
+	for metric, into := range map[string]*float64{
+		metricDietaryEnergy:  &out.Calories,
+		metricDietaryProtein: &out.ProteinG,
+		metricDietaryCarbs:   &out.CarbG,
+		metricDietaryFat:     &out.FatG,
+	} {
+		v, _, err := s.sum(ctx, userID, metric, start, next)
+		if err != nil {
+			return meals.Macros{}, err
+		}
+		*into = v
+	}
+	return out, nil
 }
 
 func (s *Service) loadWater(ctx context.Context, user users.User, rg timerange.Range, snap *Snapshot) error {

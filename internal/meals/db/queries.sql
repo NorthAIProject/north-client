@@ -95,6 +95,20 @@ SELECT * FROM meal_plans WHERE id = $1 AND user_id = $2 FOR UPDATE;
 -- name: ListMealPlans :many
 SELECT * FROM meal_plans WHERE user_id = $1 ORDER BY created_at DESC;
 
+-- name: FollowedMealPlanID :one
+-- The plan they chose to follow, or their newest.
+SELECT p.id FROM meal_plans p
+LEFT JOIN meal_active_plans a ON a.meal_plan_id = p.id AND a.user_id = p.user_id
+WHERE p.user_id = $1
+ORDER BY (a.user_id IS NOT NULL) DESC, p.created_at DESC, p.id
+LIMIT 1;
+
+-- name: FollowMealPlan :execrows
+-- Only a plan of their own.
+INSERT INTO meal_active_plans (user_id, meal_plan_id)
+SELECT p.user_id, p.id FROM meal_plans p WHERE p.id = $1 AND p.user_id = $2
+ON CONFLICT (user_id) DO UPDATE SET meal_plan_id = excluded.meal_plan_id, updated_at = now();
+
 -- name: UpdateMealPlanSettings :exec
 UPDATE meal_plans
 SET name = $2, description = $3, plan_type = $4, custom_carb_pct = $5, mode = $6, updated_at = now()
@@ -249,11 +263,16 @@ INSERT INTO food_logs (user_id, log_date, meal_id, ingredient_id, quantity_grams
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
--- name: InsertFoodLogWithID :execrows
--- The client names the row, so a tap sent twice is one entry.
-INSERT INTO food_logs (id, user_id, log_date, label, calories, protein_g, fat_g, carbs_g)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-ON CONFLICT (id) DO NOTHING;
+-- name: InsertFoodLogWithID :one
+-- The client names the row, so a tap sent twice is one entry. No row comes
+-- back when the id is taken.
+INSERT INTO food_logs (id, user_id, log_date, meal_id, ingredient_id, quantity_grams, label, calories, protein_g, fat_g, carbs_g)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (id) DO NOTHING
+RETURNING *;
+
+-- name: GetFoodLog :one
+SELECT * FROM food_logs WHERE id = $1 AND user_id = $2;
 
 -- name: DeleteFoodLog :exec
 DELETE FROM food_logs WHERE id = $1 AND user_id = $2;

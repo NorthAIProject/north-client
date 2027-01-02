@@ -355,6 +355,10 @@ func TestTheSnapshotAgreesWithMyDay(t *testing.T) {
 	if live.Water.TotalML != 750 || live.Food.Calories != 640 || !live.Food.Logged() {
 		t.Errorf("Apple Health is missing: %+v %+v", live.Water, live.Food)
 	}
+	// The Meals page adds the same synced food, asked at any time of the day.
+	if synced, err := f.svc.SyncedFood(ctx, f.user.ID, f.now); err != nil || synced.Calories != 640 {
+		t.Errorf("synced food = %+v, %v", synced, err)
+	}
 	if got := live.Summary(ctx); !strings.HasPrefix(got, "Lower B done.") || strings.Contains(got, "meals") || strings.Contains(got, "water") {
 		t.Errorf("summary = %q", got)
 	}

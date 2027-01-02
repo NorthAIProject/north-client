@@ -632,6 +632,9 @@ func routes(
 		Goals:      goalSvc,
 	})
 
+	// Late-wired: My Day counts the food synced from other apps.
+	mealsOpts.Today = meals.NewTodayService(mealPlanSvc, foodLogSvc, calculatorSvc, daySvc)
+
 	// Insights reuses the dashboard's timeline rather than reimplementing the
 	// merge across eight slices. Two copies of that would drift.
 	// Stats reads every slice above over a window; it owns no tables.

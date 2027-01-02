@@ -108,6 +108,22 @@ func TestNutritionAPI(t *testing.T) {
 		t.Errorf("log = %+v, want two entries totalling 570 kcal", log)
 	}
 
+	// The same day on the Meals page, where its totals must agree.
+	var today struct {
+		Totals struct{ Calories float64 }
+		Plan   struct {
+			ID        string
+			Following bool
+		}
+	}
+	decode(http.StatusOK, http.MethodPut, "/api/v1/nutrition/followed-plan", `{"planId":"`+plan.ID+`"}`, &today)
+	if today.Plan.ID != plan.ID || !today.Plan.Following || math.Abs(today.Totals.Calories-log.Totals.Calories) > 0.5 {
+		t.Errorf("today = %+v, want the followed plan and the log's totals", today)
+	}
+	if rec := api.call(http.MethodPut, "/api/v1/nutrition/followed-plan", `{"planId":"`+breakfast+`"}`); rec.Code != http.StatusNotFound {
+		t.Errorf("following no plan: %d, want 404", rec.Code)
+	}
+
 	decode(http.StatusOK, http.MethodDelete, "/api/v1/nutrition/log/"+log.Entries[0].ID, "", &log)
 	if len(log.Entries) != 1 {
 		t.Errorf("after delete, %d entries", len(log.Entries))

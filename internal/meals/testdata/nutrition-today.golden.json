@@ -1,0 +1,77 @@
+{
+  "date": "2026-09-24",
+  "target": {
+    "calories": 2200,
+    "proteinG": 130,
+    "fatG": 70,
+    "carbG": 260
+  },
+  "totals": {
+    "calories": 303.2,
+    "proteinG": 10.6,
+    "fatG": 5.2,
+    "carbG": 54.2
+  },
+  "synced": {
+    "calories": 120,
+    "proteinG": 0,
+    "fatG": 0,
+    "carbG": 30
+  },
+  "plan": {
+    "id": "33333333-aaaa-aaaa-aaaa-333333333333",
+    "name": "Cut",
+    "description": "",
+    "planType": "mid_carb",
+    "mode": "easy",
+    "dayCount": 1,
+    "totalMacros": {
+      "calories": 0,
+      "proteinG": 0,
+      "fatG": 0,
+      "carbG": 0
+    },
+    "following": true
+  },
+  "slots": [
+    {
+      "mealNumber": 1,
+      "name": "Breakfast",
+      "optional": false,
+      "options": [
+        {
+          "id": "66666666-aaaa-aaaa-aaaa-666666666666",
+          "macros": {
+            "calories": 303.2,
+            "proteinG": 10.6,
+            "fatG": 5.2,
+            "carbG": 54.2
+          }
+        },
+        {
+          "id": "77777777-aaaa-aaaa-aaaa-777777777777",
+          "label": "Option 2",
+          "macros": {
+            "calories": 303.2,
+            "proteinG": 10.6,
+            "fatG": 5.2,
+            "carbG": 54.2
+          }
+        }
+      ],
+      "entry": {
+        "id": "55555555-aaaa-aaaa-aaaa-555555555555",
+        "mealId": "66666666-aaaa-aaaa-aaaa-666666666666",
+        "label": "Breakfast",
+        "macros": {
+          "calories": 303.2,
+          "proteinG": 10.6,
+          "fatG": 5.2,
+          "carbG": 54.2
+        },
+        "loggedAt": "2026-09-24T08:00:00Z"
+      }
+    }
+  ],
+  "others": []
+}

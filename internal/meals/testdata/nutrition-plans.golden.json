@@ -12,7 +12,8 @@
         "proteinG": 10.6,
         "fatG": 5.2,
         "carbG": 54.2
-      }
+      },
+      "following": false
     }
   ]
 }

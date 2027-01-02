@@ -144,6 +144,8 @@ type MealPlan struct {
 	TotalMacros Macros
 	// Days run Monday first. ListPlans loads them without their meals.
 	Days []Day
+	// Following marks the one plan today's meals come from.
+	Following bool
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
