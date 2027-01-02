@@ -1,0 +1,23 @@
+{
+  "status": "usable",
+  "estimate": {
+    "id": "55555555-5555-5555-5555-555555555555",
+    "low": 18,
+    "high": 21,
+    "quality": "usable",
+    "lighting": "neutral",
+    "photoCount": 2,
+    "visualCues": [
+      "Waist outline visible from the front."
+    ],
+    "uncertaintyFactors": [
+      "No back photo."
+    ],
+    "providerLabel": "Anthropic (Claude)",
+    "model": "claude-haiku-5-5"
+  },
+  "rejectionReasons": [],
+  "retakeTips": [],
+  "providerLabel": "Anthropic (Claude)",
+  "ownProvider": false
+}

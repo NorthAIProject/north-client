@@ -57,6 +57,15 @@ func DayOf(date time.Time, loc *time.Location) time.Time {
 	return StartOfDay(time.Date(y, m, d, 12, 0, 0, 0, loc))
 }
 
+// AddDays is the first instant of the day n days after the one t falls in,
+// local to t's own location. AddDate on a midnight is not that: it lands on
+// the evening before when the day it reaches has no midnight, and keeps the
+// 01:00 such a day starts at for every day after it.
+func AddDays(t time.Time, n int) time.Time {
+	y, m, d := t.Date()
+	return StartOfDay(time.Date(y, m, d+n, 12, 0, 0, 0, t.Location()))
+}
+
 // StartOfWeek is the first instant of the Monday of the week t falls in, local
 // to t's own location.
 //

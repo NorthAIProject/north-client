@@ -423,6 +423,40 @@ func (q *Queries) ListAnalysisFrames(ctx context.Context, analysisID uuid.UUID) 
 	return items, nil
 }
 
+const listUserMediaByKind = `-- name: ListUserMediaByKind :many
+SELECT id, storage_key FROM media WHERE user_id = $1 AND kind = $2
+`
+
+type ListUserMediaByKindParams struct {
+	UserID uuid.UUID
+	Kind   string
+}
+
+type ListUserMediaByKindRow struct {
+	ID         uuid.UUID
+	StorageKey string
+}
+
+func (q *Queries) ListUserMediaByKind(ctx context.Context, arg ListUserMediaByKindParams) ([]ListUserMediaByKindRow, error) {
+	rows, err := q.db.Query(ctx, listUserMediaByKind, arg.UserID, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserMediaByKindRow{}
+	for rows.Next() {
+		var i ListUserMediaByKindRow
+		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const startAnalysis = `-- name: StartAnalysis :exec
 UPDATE form_analyses
 SET status = 'running', updated_at = now()

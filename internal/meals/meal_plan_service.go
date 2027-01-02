@@ -369,6 +369,21 @@ func (s *MealPlanService) ListPlans(ctx context.Context, userID uuid.UUID) ([]Me
 	return s.repo.ListPlans(ctx, userID)
 }
 
+// FollowPlan makes planID the plan today's meals come from.
+func (s *MealPlanService) FollowPlan(ctx context.Context, planID, userID uuid.UUID) error {
+	return s.repo.FollowPlan(ctx, planID, userID)
+}
+
+// FollowedPlan is the plan today's meals come from: the one chosen, or the
+// newest. apperr.ErrNotFound without any plan.
+func (s *MealPlanService) FollowedPlan(ctx context.Context, userID uuid.UUID) (MealPlan, error) {
+	id, err := s.repo.FollowedPlanID(ctx, userID)
+	if err != nil {
+		return MealPlan{}, err
+	}
+	return s.repo.GetPlan(ctx, id, userID)
+}
+
 func (s *MealPlanService) DeletePlan(ctx context.Context, id, userID uuid.UUID) error {
 	return s.repo.DeletePlan(ctx, id, userID)
 }

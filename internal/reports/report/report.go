@@ -51,6 +51,15 @@ type Report struct {
 	UpdatedAt time.Time
 }
 
+// StartsOn reports whether the report's first day is date's calendar day.
+// PeriodStart is a calendar date, not an instant: read in a zone west of UTC
+// it would be the evening before, so only its own year, month and day count.
+func (r Report) StartsOn(date time.Time) bool {
+	y, m, d := r.PeriodStart.Date()
+	wantY, wantM, wantD := date.Date()
+	return y == wantY && m == wantM && d == wantD
+}
+
 // Rated reports whether the person answered either way about this report.
 func (r Report) Rated() bool { return r.Helpful != nil }
 

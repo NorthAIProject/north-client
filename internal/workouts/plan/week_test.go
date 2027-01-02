@@ -109,7 +109,7 @@ func TestThreeDayWeekCarriesTheLeftoverSessionIntoNextWeek(t *testing.T) {
 		t.Fatalf("this week = %v, want %v", got, want)
 	}
 
-	cursor, ok := Resume(p, intake, week, []string{"Monday", "Wednesday", "Friday"})
+	cursor, ok := Resume(p, intake, Week{Slots: week}, []string{"Monday", "Wednesday", "Friday"})
 	if !ok {
 		t.Fatal("the week had the plan's sessions")
 	}
@@ -137,26 +137,26 @@ func TestResume(t *testing.T) {
 	week := DefaultWeek(p, intake, 0)
 
 	t.Run("a full week starts over", func(t *testing.T) {
-		got, _ := Resume(p, intake, week, []string{"Monday", "Tuesday", "Thursday", "Friday"})
+		got, _ := Resume(p, intake, Week{Slots: week}, []string{"Monday", "Tuesday", "Thursday", "Friday"})
 		if mod(got, 4) != 0 {
 			t.Fatalf("cursor = %d, want the start of the rotation", got)
 		}
 	})
 	t.Run("a skipped middle session is passed over", func(t *testing.T) {
-		got, _ := Resume(p, intake, week, []string{"Monday", "Thursday"})
+		got, _ := Resume(p, intake, Week{Slots: week}, []string{"Monday", "Thursday"})
 		if got != 3 {
 			t.Fatalf("cursor = %d, want 3 (Lower B)", got)
 		}
 	})
 	t.Run("an empty week repeats where it started", func(t *testing.T) {
 		started := Fill(p, intake, SpreadWeekdays(2), 2)
-		got, _ := Resume(p, intake, started, nil)
+		got, _ := Resume(p, intake, Week{Slots: started}, nil)
 		if got != 2 {
 			t.Fatalf("cursor = %d, want 2", got)
 		}
 	})
 	t.Run("a week without the plan says so", func(t *testing.T) {
-		if _, ok := Resume(p, uuid.New(), week, nil); ok {
+		if _, ok := Resume(p, uuid.New(), Week{Slots: week}, nil); ok {
 			t.Fatal("another plan's week should not move this plan's rotation")
 		}
 	})
@@ -170,10 +170,10 @@ func TestRebuildMidWeek(t *testing.T) {
 
 	t.Run("four to three keeps what was done and carries on", func(t *testing.T) {
 		got := Rebuild(Change{
-			Today: 2, Existing: week, Done: []string{"Monday"},
+			Today: 2, Existing: Week{Slots: week}, Done: []string{"Monday"},
 			Weekdays: []string{"Monday", "Wednesday", "Saturday"},
 			Source:   p, SourceIntake: intake,
-		})
+		}).Slots
 		want := []string{"Monday Upper A", "Wednesday Lower A", "Saturday Upper B"}
 		if g := focuses(p, got); !slices.Equal(g, want) {
 			t.Fatalf("got %v, want %v", g, want)
@@ -182,21 +182,21 @@ func TestRebuildMidWeek(t *testing.T) {
 	t.Run("three to six adds sessions after the last one done", func(t *testing.T) {
 		three := Fill(p, intake, SpreadWeekdays(3), 0)
 		got := Rebuild(Change{
-			Today: 1, Existing: three, Done: []string{"Monday"},
+			Today: 1, Existing: Week{Slots: three}, Done: []string{"Monday"},
 			Weekdays: SpreadWeekdays(6),
 			Source:   p, SourceIntake: intake,
-		})
+		}).Slots
 		want := []string{"Monday Upper A", "Tuesday Lower A", "Wednesday Upper B", "Thursday Lower B", "Friday Upper A", "Saturday Lower A"}
 		if g := focuses(p, got); !slices.Equal(g, want) {
 			t.Fatalf("got %v, want %v", g, want)
 		}
 	})
-	t.Run("past days not trained are dropped", func(t *testing.T) {
+	t.Run("past sessions the new days train again are not listed twice", func(t *testing.T) {
 		got := Rebuild(Change{
-			Today: 3, Existing: week,
+			Today: 3, Existing: Week{Slots: week},
 			Weekdays: []string{"Monday", "Thursday", "Saturday"},
 			Source:   p, SourceIntake: intake,
-		})
+		}).Slots
 		want := []string{"Thursday Upper A", "Saturday Lower A"}
 		if g := focuses(p, got); !slices.Equal(g, want) {
 			t.Fatalf("got %v, want %v", g, want)
@@ -208,7 +208,7 @@ func TestRebuildMidWeek(t *testing.T) {
 			Today: -1, Weekdays: []string{"Monday", "Wednesday", "Friday"},
 			Assign: map[string]Slot{"Wednesday": {IntakeID: mobility, DayIndex: 0}},
 			Source: p, SourceIntake: intake,
-		})
+		}).Slots
 		if len(got) != 3 || got[1].IntakeID != mobility || got[1].Weekday != "Wednesday" {
 			t.Fatalf("Wednesday should be the pinned session: %+v", got)
 		}
@@ -217,7 +217,7 @@ func TestRebuildMidWeek(t *testing.T) {
 		}
 	})
 	t.Run("a rest week is allowed", func(t *testing.T) {
-		if got := Rebuild(Change{Today: -1, Source: p, SourceIntake: intake}); len(got) != 0 {
+		if got := Rebuild(Change{Today: -1, Source: p, SourceIntake: intake}).Slots; len(got) != 0 {
 			t.Fatalf("got %+v, want no slots", got)
 		}
 	})

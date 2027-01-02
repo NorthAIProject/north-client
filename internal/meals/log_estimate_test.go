@@ -61,9 +61,9 @@ func TestLogEstimateIsOneEntryPerPlate(t *testing.T) {
 		t.Errorf("the reminder hook ran %d times, want 1", hook.calls)
 	}
 
-	// Somebody else sending the same id changes nobody's day.
-	if err = svc.LogEstimate(ctx, stranger.ID, in); err != nil {
-		t.Fatal(err)
+	// Somebody else sending the same id changes nobody's day, and is told so.
+	if err = svc.LogEstimate(ctx, stranger.ID, in); !apperr.Is(err, apperr.ErrNotFound) {
+		t.Errorf("a stranger's use of the id: %v, want not found", err)
 	}
 	if theirs, _ := svc.Day(ctx, stranger.ID, today); len(theirs) != 0 {
 		t.Errorf("the stranger's day holds %+v", theirs)

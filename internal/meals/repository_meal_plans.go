@@ -146,7 +146,37 @@ func (r *PostgresRepository) GetPlan(ctx context.Context, id, userID uuid.UUID) 
 		}
 		return MealPlan{}, apperr.Wrap(err, "get meal plan")
 	}
-	return loadPlan(ctx, r.q, row, true)
+	plan, err := loadPlan(ctx, r.q, row, true)
+	if err != nil {
+		return MealPlan{}, err
+	}
+	followed, err := r.FollowedPlanID(ctx, userID)
+	if err != nil {
+		return MealPlan{}, err
+	}
+	plan.Following = plan.ID == followed
+	return plan, nil
+}
+
+// FollowedPlanID is the plan someone chose to follow, their newest when they
+// never chose, and apperr.ErrNotFound when they have none.
+func (r *PostgresRepository) FollowedPlanID(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
+	id, err := r.q.FollowedMealPlanID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, apperr.ErrNotFound
+	}
+	return id, apperr.Wrap(err, "followed meal plan")
+}
+
+func (r *PostgresRepository) FollowPlan(ctx context.Context, planID, userID uuid.UUID) error {
+	n, err := r.q.FollowMealPlan(ctx, mealsdb.FollowMealPlanParams{ID: planID, UserID: userID})
+	if err != nil {
+		return apperr.Wrap(err, "follow meal plan")
+	}
+	if n == 0 {
+		return apperr.ErrNotFound
+	}
+	return nil
 }
 
 // ListPlans is the index view: plans with their days, but not the days' meals.
@@ -163,10 +193,18 @@ func (r *PostgresRepository) ListPlans(ctx context.Context, userID uuid.UUID) ([
 	for _, d := range dayRows {
 		days[d.MealPlanID] = append(days[d.MealPlanID], dayFromDB(d))
 	}
+	if len(rows) == 0 {
+		return []MealPlan{}, nil
+	}
+	followed, err := r.FollowedPlanID(ctx, userID)
+	if err != nil && !apperr.Is(err, apperr.ErrNotFound) {
+		return nil, err
+	}
 	out := make([]MealPlan, 0, len(rows))
 	for _, row := range rows {
 		plan := mealPlanFromDB(row)
 		plan.Days = days[row.ID]
+		plan.Following = plan.ID == followed
 		out = append(out, plan)
 	}
 	return out, nil

@@ -54,10 +54,12 @@ WHERE id = $1 AND user_id = $2
 RETURNING *;
 
 -- name: LatestReadyReport :one
+-- The newest one with text to read: a report being rewritten keeps its old
+-- text until the new one is saved, and so does one whose rewrite failed.
 SELECT * FROM reports
 WHERE user_id = $1
   AND kind = $2
-  AND status = 'ready'
+  AND body <> ''
   AND archived_at IS NULL
 ORDER BY period_start DESC
 LIMIT 1;

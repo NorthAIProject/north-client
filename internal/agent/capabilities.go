@@ -185,6 +185,7 @@ func Build(svc Services) *Registry {
 			r.Register(
 				getTrainingWeek(svc.Workouts, svc.Users),
 				setTrainingWeek(svc.Workouts, svc.Users),
+				moveTrainingSession(svc.Workouts, svc.Users),
 				setActiveWorkoutPlan(svc.Workouts, svc.Users),
 			)
 		}

@@ -64,6 +64,7 @@ func TestUntranslatedStringsAreAccountedFor(t *testing.T) {
 			"oauth.new.email":           true, // "Email" is the ordinary pt-PT spelling; pt-BR uses "E-mail"
 			"nav.coach-insights.nav":    true, // "coaching" is borrowed unchanged, like nav.fitness
 			"checkins.source.siri":      true, // Siri is a product name
+			"day.live.item.checkin":     true, // the app says "check-in" in every language
 			"checkins.field.stress":     true, // "stress" is the everyday pt-PT word
 			"checkins.meta.stress":      true, // same borrowing as checkins.field.stress
 			"exercises.category.cardio": true, // same borrowing as nav.cardio-insights.nav
@@ -84,6 +85,7 @@ func TestUntranslatedStringsAreAccountedFor(t *testing.T) {
 			"settings.prefs.imperial":   true,
 			"nav.coach-insights.nav":    true, // "coaching" is borrowed unchanged, like nav.fitness
 			"checkins.source.siri":      true, // Siri is a product name
+			"day.live.item.checkin":     true, // the app says "check-in" in every language
 			"checkins.tags":             false,
 			"exercises.category.cardio": true, // same borrowing as nav.cardio-insights.nav
 			"workoutcard.minutes":       true, // "min", "kg" and "km" are the international unit symbols
@@ -107,6 +109,7 @@ func TestUntranslatedStringsAreAccountedFor(t *testing.T) {
 			"land.price.pro":            true, // the plan's name, not a word
 			"nav.coach-insights.nav":    true, // "coaching" is borrowed unchanged, like nav.fitness
 			"checkins.source.siri":      true, // Siri is a product name
+			"day.live.item.checkin":     true, // the app says "check-in" in every language
 			"social.country.258":        true, // "Mozambique" is the Spanish spelling too
 			"social.country.61":         true, // "Australia", same spelling
 			"social.country.91":         true, // "India", same spelling

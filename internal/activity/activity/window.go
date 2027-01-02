@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 )
 
 // RouteTotals is the distance and climb a GPS provider recorded over a window.
@@ -107,7 +109,7 @@ func restDays(since time.Time, days int, loc *time.Location, trained map[string]
 	start := since.In(loc)
 	rest := 0
 	for i := range days {
-		day := start.AddDate(0, 0, i).Format(time.DateOnly)
+		day := timerange.AddDays(start, i).Format(time.DateOnly)
 		if !trained[day] {
 			rest++
 		}

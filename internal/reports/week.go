@@ -34,7 +34,7 @@ func WeekContaining(at time.Time, loc *time.Location) Week {
 		loc = time.UTC
 	}
 	start := timerange.StartOfWeek(at.In(loc))
-	return Week{Start: start, End: start.AddDate(0, 0, 7)}
+	return Week{Start: start, End: timerange.AddDays(start, 7)}
 }
 
 // Title is the list heading, e.g. "Week of 4 Aug 2026".
@@ -61,11 +61,10 @@ func DayContaining(at time.Time, loc *time.Location) Period {
 	if loc == nil {
 		loc = time.UTC
 	}
-	t := at.In(loc)
-	start := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
+	start := timerange.StartOfDay(at.In(loc))
 	return Period{
 		Start: start,
-		End:   start.AddDate(0, 0, 1),
+		End:   timerange.AddDays(start, 1),
 		Title: fmt.Sprintf("Briefing for %s", start.Format("Monday 2 Jan")),
 	}
 }

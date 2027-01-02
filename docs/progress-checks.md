@@ -10,6 +10,37 @@ Code: `internal/progresschecks` (service, API, web handler),
 `internal/progresschecks/progresscheck` (domain), `web/progress` (page).
 API: `/api/v1/progress/*` and `/api/v1/body/current`, in `docs/api/openapi.yaml`.
 
+## Body composition
+
+Each check carries `composition`: BMI, waist to height, a body fat range, lean
+mass and FFMI. `internal/progresschecks/bodycomp` does the arithmetic, on every
+read, from what the check stored. Nothing derived is saved, so a corrected
+formula corrects old checks too.
+
+- **Tape equations.** Hodgdon and Beckett, Naval Health Research Center reports
+  84-11 (men) and 84-29 (women), both in centimetres. Read from the scans on
+  the Internet Archive (`DTIC_ADA143890`, `DTIC_ADA146456`), and the tests check
+  us against the lookup tables printed in them.
+- **Two waists.** The men's equation measures at the navel and the women's at
+  the narrowest point. Using the wrong one moves the answer by about three
+  points, so `waist_cm` is always the navel and `waist_narrow_cm` is its own
+  number. Neither stands in for the other.
+- **Always a range.** A tape estimate is shown with the equation's published
+  error: 3.5 points for men (3.52 in the report) and 4 for women (4.04 when it
+  was tested on other Navy women).
+- **Tape means typed.** A waist that "Estimate from photos" filled in is not a
+  tape reading, or a photo could be shown agreeing with itself. Clients send
+  `estimatedFields`; an assisted check without it is trusted for none of its
+  waist, hips and chest.
+- **Height and equation belong to the check**, as they were on the day.
+- **Adults only.** Without a birth date, or under 18 on the day of the check,
+  there is no body fat, BMI band or target. The plain ratios stay.
+- **The target slider's limits** come from the server (`targetPct`), and are
+  absent under a BMI of 18.5. Start it at the person's current range: the app
+  never proposes a target.
+- **The live line on the form** is worked out in each app, checked against
+  `internal/progresschecks/testdata/composition_vectors.json`.
+
 ## Photo estimates
 
 "Estimate from photos" reads waist, hips and chest off the chosen photos and
@@ -85,6 +116,63 @@ adapter locally against a stub server, set `ANTHROPIC_API_KEY` to any string
 and `ANTHROPIC_BASE_URL` to the stub. The SDK honours that variable. The stub
 answers `POST /v1/messages` with a Messages API body whose text is the
 estimate JSON.
+
+## Body fat from photos
+
+`POST /progress/checks/body-fat` reads a body fat range off today's photos. Off
+unless `PROGRESS_BODY_FAT_PHOTOS=true`, and `GET /progress/assist` says whether
+this person can use it (`bodyFat`) and why not (`bodyFatUnavailable`). Same
+destination rules and shared quota as the estimates above. Spend is recorded
+under `progress_body_fat`.
+
+- **The photos are not kept.** They are held in memory for the call and gone
+  after it. The validated reading goes into `progress_photo_estimates`, and the
+  app saves the check with its id. A client can therefore not make up a reading,
+  and a failed save does not pay for a second one. A reading nobody saves can
+  no longer be used after a day, and is deleted on that person's next reading.
+- **A reading belongs to its day.** It cannot be saved on a check dated before
+  yesterday, and the check takes the pose the photos were read in.
+- **Keeping photos is a separate choice.** A check can have a `photoEstimate`
+  and no photos.
+- **Blind to the tape.** The model gets height, weight, equation and pose, never
+  a circumference, an earlier result or a scan. The endpoint refuses a tape
+  measurement instead of ignoring it. Otherwise "the two agree" would mean
+  nothing.
+- **The server decides the width.** `BodyFatReply.Judge` widens the range to at
+  least 3 points for two or more photos including the front, 4 for fewer, and 6
+  when limited. Harsh, dim or back light, flexed muscles and low confidence all
+  count as limited, whatever quality the model claims.
+- **Never trimmed to fit.** Under 3% or over 65% is a misreading, so the photos
+  are rejected (`not_readable`). A range that is upside down, a single point or
+  missing is asked for once more, then fails.
+- **Combining.** When the tape number is within 3 points of the photo range, the
+  two agree and the range stretches to hold both. Further apart, it stretches
+  the same way, with low confidence and `agreement: differs`.
+- **Accuracy is measured before it is switched on**, by
+  `bodyfat_live_test.go` on the production model, with photos of adults who
+  agreed to it. It costs money: about one call a photo set, five for a set
+  marked `repeat`. The photos stay out of the repository.
+
+      EVAL_PROVIDER=anthropic ANTHROPIC_EFFORT=low BODY_FAT_PHOTOS=/path/to/sets \
+        go test -tags live -run TestBodyFatLive -v ./internal/progresschecks/
+
+- **Changing the prompt or the checks** means raising `bodyFatPromptVersion`.
+  It and the model's name are stored with each reading, because either can move
+  a trend.
+
+## Scans, and deleting photos
+
+- **A real scan is its own point** (`body_scans`, `/progress/scans`): a date, a
+  method and a percentage the person typed. It moves no estimate, and the model
+  that reads photos never hears of it, or the next reading would lean toward it.
+- **`DELETE /progress/photos`** removes every kept photo at once, together with
+  the comparison, the visual cues and the notes of older estimates: text made
+  from photos does not outlive them. Measurements and ranges stay. Each file is
+  deleted before its record, so when storage refuses one, trying again finds it.
+- **The coach gets one line** with the latest range, what it rests on and that
+  it is an estimate. Like the comparison text, it can reach the free providers.
+  Scans and photos never do. The coach's own rules forbid suggesting a body fat
+  target.
 
 ## Comparing first and latest
 

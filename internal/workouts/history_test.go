@@ -76,7 +76,7 @@ func newHistory(t *testing.T) history {
 		UserID: user.ID, IntakeID: intake.ID, Plan: changed, Model: "m", Provider: "p",
 		Source: workouts.SourceEdited, EditedFrom: &first.ID,
 	}, lisbon(t, 2026, 10, 21, 12))
-	if err := repo.SetActivePlan(ctx, user.ID, intake.ID); err != nil {
+	if err := repo.SetActivePlan(ctx, user.ID, intake.ID, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	svc := workouts.NewService(workouts.Options{Repository: repo}).WithVolume(deloadIn{week: lisbon(t, 2026, 10, 19, 0)})

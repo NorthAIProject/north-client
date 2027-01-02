@@ -78,3 +78,6 @@ WHERE id = $1;
 -- Owner-scoped. Returns the storage key so the caller can remove the object.
 DELETE FROM media WHERE id = $1 AND user_id = $2
 RETURNING storage_key;
+
+-- name: ListUserMediaByKind :many
+SELECT id, storage_key FROM media WHERE user_id = $1 AND kind = $2;

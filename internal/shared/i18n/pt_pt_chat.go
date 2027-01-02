@@ -42,12 +42,15 @@ var portugueseEuropeanChat = map[string]string{
 
 	// pt-PT builds the progressive with "a" + infinitive, so the labels are
 	// infinitives and chat.status.tool carries the "a".
-	"chat.status.listening": "está a ouvir",
-	"chat.status.thinking":  "está a pensar",
-	"chat.status.writing":   "está a escrever",
-	"chat.status.snag":      "encontrou um problema",
-	"chat.status.tool":      "está a %[1]s",
-	"chat.sources":          "Fontes",
+	"chat.status.listening":   "está a ouvir",
+	"chat.status.thinking":    "está a pensar",
+	"chat.status.writing":     "está a escrever",
+	"chat.status.snag":        "encontrou um problema",
+	"chat.approval.move":      "Passar %[1]s de %[2]s para %[3]s",
+	"chat.unnamed":            "Conversa rápida · %[1]s",
+	"chat.unnamed.reflection": "Reflexão · %[1]s",
+	"chat.status.tool":        "está a %[1]s",
+	"chat.sources":            "Fontes",
 
 	"chat.tool.default":        "procurar informação",
 	"chat.tool.exercises":      "procurar exercícios",

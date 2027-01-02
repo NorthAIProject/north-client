@@ -88,13 +88,12 @@ func TestPlanChangesFromArgsNamesTheBadChange(t *testing.T) {
 }
 
 func TestPickMealPlan(t *testing.T) {
-	now := time.Now()
-	cut := meals.MealPlan{ID: uuid.New(), Name: "Cutting", UpdatedAt: now.Add(-time.Hour)}
-	bulk := meals.MealPlan{ID: uuid.New(), Name: "Winter bulk", UpdatedAt: now}
-	list := []meals.MealPlan{cut, bulk}
+	cut := meals.MealPlan{ID: uuid.New(), Name: "Cutting", Following: true}
+	bulk := meals.MealPlan{ID: uuid.New(), Name: "Winter bulk"}
+	list := []meals.MealPlan{bulk, cut}
 
-	if got, err := pickMealPlan(list, "", false); err != nil || got.ID != bulk.ID {
-		t.Fatalf("unnamed read = %q, %v; want the most recently changed", got.Name, err)
+	if got, err := pickMealPlan(list, "", false); err != nil || got.ID != cut.ID {
+		t.Fatalf("unnamed read = %q, %v; want the one they follow", got.Name, err)
 	}
 	if _, err := pickMealPlan(list, "", true); !apperr.Is(err, apperr.ErrValidation) {
 		t.Fatalf("unnamed write with two plans err = %v", err)

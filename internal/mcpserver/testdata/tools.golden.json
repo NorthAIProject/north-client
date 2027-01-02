@@ -622,13 +622,13 @@
   },
   {
     "name": "get_meal_plan",
-    "description": "Read one of this person's meal plans: each day's meals with every food and its weight, and each day's calories and macros against their target. A meal with several options lists them numbered; option 1 is the one the day's totals count. Days that are all the same are shown once. Read it before editing a plan or answering what is in it. With several plans and none named, it lists them and shows the most recently changed one.",
+    "description": "Read one of this person's meal plans: each day's meals with every food and its weight, and each day's calories and macros against their target. A meal with several options lists them numbered; option 1 is the one the day's totals count. Days that are all the same are shown once. Read it before editing a plan or answering what is in it. With several plans and none named, it lists them and shows the one they follow.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "which plan",
       "properties": {
         "plan": {
-          "description": "the plan's name; empty for their most recently changed plan",
+          "description": "the plan's name; empty for the plan they follow",
           "type": "string"
         }
       },
@@ -932,7 +932,7 @@
           "type": "string"
         },
         "plan": {
-          "description": "the plan's name; empty for their most recently changed plan",
+          "description": "the plan's name; empty for the plan they follow",
           "type": "string"
         }
       },
@@ -987,6 +987,35 @@
       },
       "required": [
         "amount_ml"
+      ],
+      "type": "object"
+    },
+    "readOnly": false
+  },
+  {
+    "name": "move_training_session",
+    "description": "Move one session of this week to another day, leaving every other day as it is. Works for a session still to come and for one that was missed earlier this week. The new day must be today or later this week and have no session on it. Read get_training_week first and copy the session's name and day from it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "the session to move",
+      "properties": {
+        "from": {
+          "description": "the day it is on now, such as Tuesday",
+          "type": "string"
+        },
+        "session": {
+          "description": "the session's name as get_training_week writes it, such as 'Upper B'",
+          "type": "string"
+        },
+        "to": {
+          "description": "the day to move it to, such as Saturday",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session",
+        "from",
+        "to"
       ],
       "type": "object"
     },

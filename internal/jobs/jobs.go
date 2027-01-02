@@ -254,6 +254,8 @@ type SyncVaultPayload struct {
 type WeeklyReviewPayload struct {
 	UserID   uuid.UUID `json:"user_id"`
 	ReportID uuid.UUID `json:"report_id"`
+	// Quiet stores a daily briefing without delivering it.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 // CrewMessagePushPayload is the job body for KindCrewMessagePush. UserID is

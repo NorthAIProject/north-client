@@ -13,6 +13,7 @@ import (
 
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	workoutsdb "github.com/NorthAIProject/north-client/internal/workouts/db"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
 
 // StoredIntake is a persisted intake.
@@ -340,11 +341,28 @@ func (r *PostgresRepository) ActivePlan(ctx context.Context, userID uuid.UUID) (
 	return r.LatestPlan(ctx, userID)
 }
 
-func (r *PostgresRepository) SetActivePlan(ctx context.Context, userID, intakeID uuid.UUID) error {
-	if err := r.q.SetActivePlan(ctx, workoutsdb.SetActivePlanParams{UserID: userID, IntakeID: intakeID}); err != nil {
+// SetActivePlan makes intakeID's plan the one followed, from the day startedOn
+// names. Following the plan already followed keeps the day it began.
+func (r *PostgresRepository) SetActivePlan(ctx context.Context, userID, intakeID uuid.UUID, startedOn time.Time) error {
+	if err := r.q.SetActivePlan(ctx, workoutsdb.SetActivePlanParams{
+		UserID: userID, IntakeID: intakeID, StartedOn: dateOf(startedOn),
+	}); err != nil {
 		return apperr.Wrap(err, "set active plan")
 	}
 	return nil
+}
+
+// PlanStart is the day someone began following intakeID's plan; ok is false
+// when it is not the plan followed, or the day is not known.
+func (r *PostgresRepository) PlanStart(ctx context.Context, userID, intakeID uuid.UUID) (time.Time, bool, error) {
+	day, err := r.q.GetPlanStart(ctx, workoutsdb.GetPlanStartParams{UserID: userID, IntakeID: intakeID})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return time.Time{}, false, nil
+		}
+		return time.Time{}, false, apperr.Wrap(err, "plan start")
+	}
+	return day.Time, day.Valid, nil
 }
 
 // StoredWeek is a recorded week of training. Start is its Monday.
@@ -352,7 +370,13 @@ type StoredWeek struct {
 	Start  time.Time
 	Slots  []Slot
 	Custom bool
+
+	// Left are the sessions moved or skipped this week; see plan.Week.
+	Left []plan.Outcome
 }
+
+// Week is the week as the rules in plan read it.
+func (w StoredWeek) Week() plan.Week { return plan.Week{Slots: w.Slots, Left: w.Left} }
 
 // GetWeek is the recorded week starting on start; ok is false when none is.
 func (r *PostgresRepository) GetWeek(ctx context.Context, userID uuid.UUID, start time.Time) (StoredWeek, bool, error) {
@@ -384,8 +408,16 @@ func (r *PostgresRepository) UpsertWeek(ctx context.Context, userID uuid.UUID, w
 	if err != nil {
 		return err
 	}
+	left := week.Left
+	if left == nil {
+		left = []plan.Outcome{}
+	}
+	outcomes, err := json.Marshal(left)
+	if err != nil {
+		return apperr.Wrap(err, "encode week outcomes")
+	}
 	if err := r.q.UpsertWeek(ctx, workoutsdb.UpsertWeekParams{
-		UserID: userID, WeekStart: dateOf(week.Start), Slots: raw, Custom: week.Custom,
+		UserID: userID, WeekStart: dateOf(week.Start), Slots: raw, Outcomes: outcomes, Custom: week.Custom,
 	}); err != nil {
 		return apperr.Wrap(err, "save week")
 	}
@@ -439,7 +471,11 @@ func weekFromDB(row workoutsdb.WorkoutWeek) (StoredWeek, error) {
 	if err := json.Unmarshal(row.Slots, &slots); err != nil {
 		return StoredWeek{}, apperr.Wrap(err, "decode week %s", row.WeekStart.Time.Format(time.DateOnly))
 	}
-	return StoredWeek{Start: row.WeekStart.Time, Slots: slots, Custom: row.Custom}, nil
+	var left []plan.Outcome
+	if err := json.Unmarshal(row.Outcomes, &left); err != nil {
+		return StoredWeek{}, apperr.Wrap(err, "decode week outcomes %s", row.WeekStart.Time.Format(time.DateOnly))
+	}
+	return StoredWeek{Start: row.WeekStart.Time, Slots: slots, Custom: row.Custom, Left: left}, nil
 }
 
 func encodeSlots(slots []Slot) ([]byte, error) {

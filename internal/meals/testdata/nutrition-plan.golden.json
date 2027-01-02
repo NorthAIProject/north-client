@@ -11,6 +11,7 @@
     "fatG": 5.2,
     "carbG": 54.2
   },
+  "following": false,
   "objective": "maintain",
   "activityLevel": "active",
   "gender": "female",

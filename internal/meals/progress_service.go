@@ -10,6 +10,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/calculator"
 	apperr "github.com/NorthAIProject/north-client/internal/shared/errors"
 	"github.com/NorthAIProject/north-client/internal/shared/i18n"
+	"github.com/NorthAIProject/north-client/internal/shared/timerange"
 )
 
 // MacroGoalLookup is the progress/recommendation services' view of the
@@ -96,7 +97,7 @@ func (s *TrackMealProgressService) ForDay(ctx context.Context, userID uuid.UUID,
 // ForRange computes progress for each day in [from, to], inclusive.
 func (s *TrackMealProgressService) ForRange(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]Progress, error) {
 	var out []Progress
-	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+	for d := from; !d.After(to); d = timerange.AddDays(d, 1) {
 		p, err := s.ForDay(ctx, userID, d)
 		if err != nil {
 			return nil, err

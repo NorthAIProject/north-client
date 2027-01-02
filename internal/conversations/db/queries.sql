@@ -16,10 +16,50 @@ WHERE user_id = $1
 ORDER BY updated_at DESC
 LIMIT $2 OFFSET $3;
 
--- name: SetConversationTitle :exec
+-- name: SearchConversations :many
+-- The coach's list: threads with something in them, newest first, each with
+-- the last thing anybody said. query is already escaped for LIKE.
+--
+-- Keyset rather than offset: the newest thread moves to the top whenever a
+-- reply lands, which would shift every later page by one.
+SELECT sqlc.embed(c), COALESCE(last.content, '')::text AS last_text
+FROM conversations c
+LEFT JOIN LATERAL (
+    SELECT left(m.content, 400) AS content
+    FROM messages m
+    WHERE m.conversation_id = c.id AND m.content <> ''
+      AND m.tool_calls IS NULL AND m.tool_results IS NULL
+    ORDER BY m.created_at DESC, m.id DESC
+    LIMIT 1
+) last ON true
+WHERE c.user_id = @user_id
+  AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)
+  AND (sqlc.narg('before_at')::timestamptz IS NULL
+       OR (c.updated_at, c.id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::uuid))
+  AND (@query::text = ''
+       OR c.title ILIKE '%' || @query::text || '%'
+       OR EXISTS (
+           SELECT 1 FROM messages m
+           WHERE m.conversation_id = c.id
+             AND m.tool_calls IS NULL AND m.tool_results IS NULL
+             AND m.content ILIKE '%' || @query::text || '%'))
+ORDER BY c.updated_at DESC, c.id DESC
+LIMIT @page_size::int;
+
+-- name: RenameConversation :one
+-- A name is not activity: updated_at orders the list and tells the memory
+-- sweep a thread has something new to read, so it stays as it is.
 UPDATE conversations
-SET title = $2, updated_at = now()
-WHERE id = $1;
+SET title = @title::text
+WHERE id = @id AND user_id = @user_id
+RETURNING *;
+
+-- name: NameConversation :exec
+-- A generated title, for a thread that still has none: one somebody typed
+-- while the model was writing its own wins.
+UPDATE conversations
+SET title = @title::text
+WHERE id = @id AND user_id = @user_id AND COALESCE(title, '') = '';
 
 -- name: SetConversationSummary :exec
 UPDATE conversations

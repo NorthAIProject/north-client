@@ -453,7 +453,7 @@ func routes(
 	}
 	// Plates of food scanned on the nutrition page go to the same place.
 	photos := photoassist.New(aicredSvc, appVision)
-	progressSvc.WithAssist(photos)
+	progressSvc.WithAssist(photos).WithBodyFatPhotos(cfg.ProgressBodyFatPhotos)
 
 	// North as an MCP *client*: the calendar somebody connected, reached over
 	// somebody else's server. The opposite direction from the /mcp route below,
@@ -624,7 +624,16 @@ func routes(
 		Preferences:   preferencesSvc,
 		CheckInTotals: checkinSvc,
 		CheckIns:      checkinSvc,
+
+		CheckInLog: checkinSvc,
+		Training:   workoutSvc,
+		Recovery:   recoverySrc,
+		Habits:     habitSvc,
+		Goals:      goalSvc,
 	})
+
+	// Late-wired: My Day counts the food synced from other apps.
+	mealsOpts.Today = meals.NewTodayService(mealPlanSvc, foodLogSvc, calculatorSvc, daySvc)
 
 	// Insights reuses the dashboard's timeline rather than reimplementing the
 	// merge across eight slices. Two copies of that would drift.
@@ -740,6 +749,7 @@ func routes(
 	// Late-wired: see Service.WithBriefings. reports needs insights, and
 	// insights needs the dashboard, so the briefing card arrives last.
 	dashboardSvc.WithBriefings(reportSvc)
+	daySvc.WithBriefings(reportSvc)
 
 	// One registry of capabilities, shared by the coach's chat loop and the
 	// MCP server. Two definitions of "calculate my macros" would drift, and
@@ -986,7 +996,7 @@ func routes(
 	activitySvc.WithSync(syncCoordinator)
 	checkinSvc.WithSync(syncCoordinator)
 	foodLogSvc.WithSync(syncCoordinator)
-	workoutSvc.WithActivity(activitySvc)
+	workoutSvc.WithActivity(activitySvc).WithReceipts(activitySvc, liftSvc)
 
 	settingsHandler := settings.NewHandler(
 		userSvc, preferencesSvc, notificationSvc, mealDietSvc, connectionSvc, aicredSvc,

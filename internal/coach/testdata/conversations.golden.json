@@ -5,7 +5,8 @@
       "title": "Push-up form",
       "kind": "chat",
       "ended": false,
-      "updatedAt": "2026-09-24T07:15:00Z"
+      "updatedAt": "2026-09-24T07:15:00Z",
+      "preview": "Hands under shoulders, body in one line."
     },
     {
       "id": "44444444-4444-4444-4444-444444444444",
@@ -14,5 +15,6 @@
       "ended": true,
       "updatedAt": "2026-09-24T07:15:00Z"
     }
-  ]
+  ],
+  "nextBefore": "1790234100000000.44444444-4444-4444-4444-444444444444"
 }

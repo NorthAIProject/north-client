@@ -7,6 +7,7 @@ import (
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/mealscan/estimate"
 	"github.com/NorthAIProject/north-client/internal/shared/i18n"
+	"github.com/NorthAIProject/north-client/internal/workouts/plan"
 )
 
 // The chat header says what Khepri is doing while a reply is in flight — "is
@@ -48,6 +49,7 @@ var toolStatusKeys = map[string]string{
 	"create_workout_plan":      "chat.tool.workout.create",
 	"get_training_week":        "chat.tool.workout",
 	"set_training_week":        "chat.tool.workout.week",
+	plan.MoveToolName:          "chat.tool.workout.week",
 	"set_active_workout_plan":  "chat.tool.workout.write",
 	"get_lift_stats":           "chat.tool.lifts",
 	"get_stats":                "chat.tool.stats",

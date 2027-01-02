@@ -48,10 +48,9 @@ func getMealPlan(plans *meals.MealPlanService) Capability {
 	}
 
 	// Listed as required because an empty required list makes every property
-	// required anyway (see ai.JSONSchema); "" means the most recently changed
-	// plan.
+	// required anyway (see ai.JSONSchema); "" means the plan they follow.
 	params := ai.Object("which plan", map[string]*ai.Schema{
-		"plan": ai.String("the plan's name; empty for their most recently changed plan"),
+		"plan": ai.String("the plan's name; empty for the plan they follow"),
 	}, "plan")
 
 	return Capability{
@@ -61,7 +60,7 @@ func getMealPlan(plans *meals.MealPlanService) Capability {
 				"calories and macros against their target. A meal with several options lists them numbered; option 1 is the " +
 				"one the day's totals count. Days that are all the same are shown once. Read it before editing a plan or " +
 				"answering what is in it. " +
-				"With several plans and none named, it lists them and shows the most recently changed one.",
+				"With several plans and none named, it lists them and shows the one they follow.",
 			Parameters: params,
 		},
 		ReadOnly: true,
@@ -89,7 +88,7 @@ func getMealPlan(plans *meals.MealPlanService) Capability {
 
 			var b strings.Builder
 			if strings.TrimSpace(in.Plan) == "" && len(list) > 1 {
-				fmt.Fprintf(&b, "This person has %d meal plans: %s. Showing %q, the most recently changed; name another to see it.\n\n",
+				fmt.Fprintf(&b, "This person has %d meal plans: %s. Showing %q, the one they follow; name another to see it.\n\n",
 					len(list), mealPlanNames(list), full.Name)
 			}
 			describeMealPlan(&b, full, target)
@@ -229,7 +228,7 @@ func logPlannedMeal(plans *meals.MealPlanService, foodLog *meals.FoodLogService,
 				"different, use log_food instead.",
 			Parameters: ai.Object("the meal they ate", map[string]*ai.Schema{
 				"meal": ai.String("the meal's name in the plan, such as 'Breakfast'"),
-				"plan": ai.String("the plan's name; empty for their most recently changed plan"),
+				"plan": ai.String("the plan's name; empty for the plan they follow"),
 				"option": ai.String("which of the meal's options they ate: its number, such as '2', or its name, such as " +
 					"'Peixe'; empty for option 1"),
 			}, "meal"),
@@ -394,8 +393,8 @@ func opNames() string {
 }
 
 // pickMealPlan chooses the plan a call is about: the one named, matched
-// exactly or as a unique part of a name, ignoring case; otherwise the most
-// recently changed. requireName refuses to guess between several plans, for
+// exactly or as a unique part of a name, ignoring case; otherwise the one
+// they follow. requireName refuses to guess between several plans, for
 // writes, where the approval card would not show which plan was meant.
 func pickMealPlan(list []meals.MealPlan, name string, requireName bool) (meals.MealPlan, error) {
 	if len(list) == 0 {
@@ -408,7 +407,7 @@ func pickMealPlan(list []meals.MealPlan, name string, requireName bool) (meals.M
 			return meals.MealPlan{}, apperr.Wrap(apperr.ErrValidation,
 				"this person has several meal plans (%s); name the one to change", mealPlanNames(list))
 		}
-		return mostRecentlyChanged(list), nil
+		return followedMealPlan(list), nil
 	}
 
 	for _, p := range list {
@@ -434,14 +433,13 @@ func pickMealPlan(list []meals.MealPlan, name string, requireName bool) (meals.M
 	}
 }
 
-func mostRecentlyChanged(list []meals.MealPlan) meals.MealPlan {
-	latest := list[0]
-	for _, p := range list[1:] {
-		if p.UpdatedAt.After(latest.UpdatedAt) {
-			latest = p
+func followedMealPlan(list []meals.MealPlan) meals.MealPlan {
+	for _, p := range list {
+		if p.Following {
+			return p
 		}
 	}
-	return latest
+	return list[0]
 }
 
 func mealPlanNames(list []meals.MealPlan) string {

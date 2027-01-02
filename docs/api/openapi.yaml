@@ -439,9 +439,33 @@ paths:
     get:
       operationId: listConversations
       summary: The signed-in user's coach conversations, newest first
+      description: >-
+        Conversations nobody has written in yet are left out. When older ones
+        exist the answer carries nextBefore; pass it back as before.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Keep those whose title or messages contain this text.
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          description: The nextBefore of an earlier page, with the same q.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
       responses:
         '200':
-          description: Up to 50 conversations
+          description: One page of conversations
           content:
             application/json:
               schema:
@@ -498,6 +522,28 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: renameConversation
+      summary: Rename a conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameConversationRequest'
+      responses:
+        '200':
+          description: The conversation under its new name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
     delete:
       operationId: deleteConversation
       summary: Delete a conversation
@@ -1341,6 +1387,37 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: describePlan
+      summary: Rename a plan or its days, or rewrite its notes
+      description: >-
+        Changes how the plan reads, not what it trains. Absent fields stay as
+        they are. Like every edit, it answers with a new version and its new id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanDescription'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The plan changed since it was loaded; the newest version is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetail'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /training/plans/{planID}/activate:
     parameters:
       - name: planID
@@ -1443,6 +1520,69 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training/week/sessions/{weekday}/move:
+    parameters:
+      - $ref: '#/components/parameters/TrainingWeekday'
+    post:
+      operationId: moveTrainingSession
+      summary: Move one of this week's sessions to another day
+      description: >-
+        Only this week changes, never the plan, and every other day keeps its session. The new day is today or later and has no session of its own.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMove'
+      responses:
+        '200':
+          description: The week after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingWeek'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training/week/sessions/{weekday}/skip:
+    parameters:
+      - $ref: '#/components/parameters/TrainingWeekday'
+    post:
+      operationId: skipTrainingSession
+      summary: Let one of this week's sessions go
+      description: >-
+        Only this week changes. A missed session comes back next week; a skipped one does not.
+      responses:
+        '200':
+          description: The week after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingWeek'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /training/week/sessions/{weekday}/undo:
+    parameters:
+      - $ref: '#/components/parameters/TrainingWeekday'
+    post:
+      operationId: undoTrainingSession
+      summary: Put back a session that was moved or skipped
+      description: >-
+        The weekday is the one the session left. Refused once the session was trained on its new day, or changed again since.
+      responses:
+        '200':
+          description: The week after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingWeek'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationError'
   /training/plans/{planID}/days/{day}/start-time:
@@ -2368,6 +2508,28 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /reports/briefing/refresh:
+    post:
+      operationId: refreshBriefing
+      summary: Rewrite today's briefing quietly
+      description: >-
+        Queues today's briefing again without posting it to the chat or
+        notifying anyone. The day's first one is delivered as usual. The old text stays readable until
+        the new one is saved; poll GET /reports/{id} for status ready. A 409
+        with code cooldown means one was already generated this hour.
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /reports/{reportID}/regenerate:
     parameters:
       - name: reportID
@@ -2380,9 +2542,11 @@ paths:
       operationId: regenerateReport
       summary: Write a report again
       description: >-
-        Queues the report's week again. The answer may be a different report,
-        the one now being written in its place. A 409 carries code archived
-        (the report is archived) or cooldown (generated this hour).
+        Queues the report's week, or today's briefing, again. The answer may be
+        a different report, the one now being written in its place. A briefing
+        is rewritten quietly, and only on its own day. A 409 carries code
+        archived (the report is archived), day_over (a past day's briefing) or
+        cooldown (generated this hour).
       responses:
         '202':
           description: Queued
@@ -3834,6 +3998,44 @@ paths:
           $ref: '#/components/responses/MacroOverage'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /nutrition/today:
+    get:
+      operationId: getNutritionToday
+      summary: Today's planned meals, what was eaten and the totals My Day shows
+      description: >-
+        The meals come from the followed plan's day for today's weekday; a plan
+        without such a day gives no slots.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionToday'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /nutrition/followed-plan:
+    put:
+      operationId: followMealPlan
+      summary: Follow one of your meal plans; answers with today
+      description: Until a plan is chosen, the newest one is followed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FollowMealPlanRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionToday'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /nutrition/log:
     get:
       operationId: getFoodLog
@@ -3883,6 +4085,8 @@ paths:
                 $ref: '#/components/schemas/FoodLog'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
   /nutrition/log/meals:
@@ -3927,6 +4131,8 @@ paths:
                 $ref: '#/components/schemas/FoodLog'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
   /nutrition/scans:
@@ -7567,6 +7773,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /day/snapshot:
+    get:
+      operationId: getDaySnapshot
+      summary: One date as it stands now, for the top of Today
+      description: |
+        The plan's session and what became of it, food, water, sleep, the
+        check-in, habits, the first goal and the training week, with a two
+        sentence summary built only from those fields. Small enough to fetch
+        again after every log. Food, water, sleep and workouts are the same
+        numbers GET /day answers with.
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: YYYY-MM-DD in the person's zone. Defaults to today; a malformed value is today.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaySnapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /day/trends:
     get:
       operationId: getDayTrends
@@ -7946,6 +8181,61 @@ paths:
           $ref: '#/components/responses/Unavailable'
         '500':
           $ref: '#/components/responses/InternalError'
+  /progress/checks/body-fat:
+    post:
+      operationId: estimateBodyFat
+      summary: Read an approximate body fat range from photos
+      description: |
+        Multipart with the same front, side and back parts as
+        createProgressCheck, front or side required, and an optional setup part
+        with what is known about the person. Each photo is JPEG, PNG or WebP, at
+        most 3.5 MB. The photos are not stored and go only to the provider
+        GET /progress/assist names. Tape measurements are not accepted here, so
+        the two kinds of evidence stay independent.
+
+        A result with an estimate is kept without its photos. Save the check
+        with its id as photoEstimateId; an estimate nobody saves is deleted
+        after a day. A rejected result keeps nothing: show its retake tips.
+        Refused without a birth date or under 18. Shares the photo-estimate
+        quota.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                setup:
+                  $ref: '#/components/schemas/BodyFatSetup'
+                front:
+                  type: string
+                  format: binary
+                side:
+                  type: string
+                  format: binary
+                back:
+                  type: string
+                  format: binary
+            encoding:
+              setup:
+                contentType: application/json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyFatResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /progress/compare:
     post:
       operationId: compareProgressChecks
@@ -8011,6 +8301,87 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProgressChecks'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /progress/photos:
+    delete:
+      operationId: deleteProgressPhotos
+      summary: Delete every kept progress photo, and what models wrote about them
+      description: |
+        Measurements, ranges and dates stay. The comparison, visual cues and
+        estimate notes go with the photos. Answers with the checks as they are
+        now.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressChecks'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /progress/scans:
+    get:
+      operationId: listBodyScans
+      summary: Body fat from real scans the person entered, newest first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyScans'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: addBodyScan
+      summary: Add a scan as its own dated point
+      description: It changes no estimate, and is never sent to the model that reads photos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BodyScanInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyScans'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /progress/scans/{scanID}:
+    delete:
+      operationId: deleteBodyScan
+      summary: Delete one scan
+      parameters:
+        - name: scanID
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BodyScans'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -9040,6 +9411,13 @@ components:
       schema:
         type: string
         format: uuid
+    TrainingWeekday:
+      name: weekday
+      in: path
+      required: true
+      description: English weekday name, such as Tuesday.
+      schema:
+        type: string
     WeekParam:
       name: week
       in: query
@@ -12064,6 +12442,37 @@ components:
         armCm:
           type: number
           format: double
+        neckCm:
+          type: number
+          format: double
+          description: Just below the larynx, tape sloping slightly down to the front. Both tape equations need it.
+        waistNarrowCm:
+          type: number
+          format: double
+          description: The waist at its narrowest, between ribs and navel. The female equation needs it; waistCm is always at the navel.
+        heightCm:
+          type: number
+          format: double
+          description: Kept with the check so a later change does not rewrite it. Omitted, the height on file is used.
+        equationProfile:
+          type: string
+          description: Which tape equation applies — male, female or skip. Omitted, there is no tape estimate.
+        poseState:
+          type: string
+          description: relaxed or flexed. The two are never put on one trend.
+        estimatedFields:
+          type: array
+          description: |
+            Which of waist, hips and chest a photo filled in and the person did
+            not retype. These never count as tape readings. Send an empty list
+            when there were none: omitted, an assisted check's three numbers are
+            all treated as coming from the photo.
+          items:
+            type: string
+        photoEstimateId:
+          type: string
+          format: uuid
+          description: The estimate from POST /progress/checks/body-fat to save with this check. It can be used once, within a day, and not on a check dated before yesterday. The check takes the pose the photos were read in.
         source:
           type: string
           description: manual (default) or assisted, when the numbers began as a photo estimate the person accepted or edited.
@@ -12118,6 +12527,23 @@ components:
         armCm:
           type: number
           format: double
+        neckCm:
+          type: number
+          format: double
+        waistNarrowCm:
+          type: number
+          format: double
+          description: The waist at its narrowest point.
+        heightCm:
+          type: number
+          format: double
+          description: Height on the day. Absent on checks saved before it was kept.
+        equationProfile:
+          type: string
+          description: male, female or skip, as an open string. Absent when nobody chose.
+        poseState:
+          type: string
+          description: relaxed or flexed, as an open string. Absent when nobody said.
         source:
           type: string
           description: manual or assisted, as an open string.
@@ -12135,6 +12561,186 @@ components:
         createdAt:
           type: string
           format: date-time
+        composition:
+          $ref: '#/components/schemas/BodyComposition'
+        photoEstimate:
+          $ref: '#/components/schemas/PhotoEstimate'
+    BodyScanInput:
+      type: object
+      required: [method, bodyFatPct]
+      properties:
+        scannedOn:
+          type: string
+          format: date
+          description: Defaults to today.
+        method:
+          type: string
+          description: dexa, bod_pod, hydrostatic, mri or other.
+        bodyFatPct:
+          type: number
+          format: double
+          description: 1 to 75.
+    BodyScan:
+      type: object
+      required: [id, scannedOn, method, bodyFatPct]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scannedOn:
+          type: string
+          format: date
+        method:
+          type: string
+          description: dexa, bod_pod, hydrostatic, mri or other, as an open string.
+        bodyFatPct:
+          type: number
+          format: double
+    BodyScans:
+      type: object
+      required: [scans]
+      properties:
+        scans:
+          type: array
+          items:
+            $ref: '#/components/schemas/BodyScan'
+    BodyFatSetup:
+      type: object
+      properties:
+        heightCm:
+          type: number
+          format: double
+        weightKg:
+          type: number
+          format: double
+        equationProfile:
+          type: string
+          description: male, female or skip.
+        poseState:
+          type: string
+          description: relaxed (the default) or flexed. A flexed reading is always limited.
+    PhotoEstimate:
+      type: object
+      required: [id, low, high, quality, lighting, photoCount, visualCues, uncertaintyFactors, providerLabel]
+      description: A body fat range read from photos, which are not stored with it. Show composition.bodyFat as the result; this is what the photos alone said.
+      properties:
+        id:
+          type: string
+          format: uuid
+        low:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
+        quality:
+          type: string
+          description: usable or limited, as an open string.
+        lighting:
+          type: string
+          description: neutral, harsh_downlight, backlit, dim or unknown, as an open string.
+        photoCount:
+          type: integer
+        visualCues:
+          type: array
+          description: Up to four neutral observations, in the person's language.
+          items:
+            type: string
+        uncertaintyFactors:
+          type: array
+          items:
+            type: string
+        providerLabel:
+          type: string
+        model:
+          type: string
+          description: What read the photos. Mark the trend where it changes. Absent when the provider did not say.
+    BodyFatResult:
+      type: object
+      required: [status, rejectionReasons, retakeTips, providerLabel, ownProvider]
+      properties:
+        status:
+          type: string
+          description: usable, limited or rejected, as an open string.
+        estimate:
+          $ref: '#/components/schemas/PhotoEstimate'
+        rejectionReasons:
+          type: array
+          description: Open strings — too_dark, overexposed, blurry, loose_clothing, torso_obscured, extreme_angle, multiple_subjects, non_adult_or_uncertain, not_body_photo or not_readable. Have a general message for one you do not know, and for none.
+          items:
+            type: string
+        retakeTips:
+          type: array
+          description: Up to three, in the person's language. May be empty.
+          items:
+            type: string
+        providerLabel:
+          type: string
+        ownProvider:
+          type: boolean
+    BodyComposition:
+      type: object
+      description: |
+        What a check's numbers work out to, done again on every read. Anything
+        absent could not be worked out. Wellness estimates, not a medical scan
+        or a diagnosis.
+      properties:
+        bmi:
+          type: number
+          format: double
+        bmiBand:
+          type: string
+          description: underweight, healthy, overweight or obese, as an open string. Absent without a birth date or under 18, because the bands are for adults. Show it in a neutral colour.
+        waistToHeight:
+          type: number
+          format: double
+          description: Waist at the navel over height.
+        tapePct:
+          type: number
+          format: double
+          description: The tape equation's own answer, for a marker beside the range. Never show it without the range, and round it to a whole point as the range is, so the two agree.
+        bodyFat:
+          $ref: '#/components/schemas/BodyFatRange'
+        leanKg:
+          $ref: '#/components/schemas/ValueRange'
+        ffmi:
+          $ref: '#/components/schemas/ValueRange'
+        targetPct:
+          $ref: '#/components/schemas/ValueRange'
+        unavailable:
+          type: string
+          description: birth_date or under_18, as an open string, when that is why there is no body fat.
+    BodyFatRange:
+      type: object
+      required: [low, high, source, confidence]
+      description: An estimated body fat range in whole percentage points. Always shown as a range with its confidence.
+      properties:
+        low:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
+        source:
+          type: string
+          description: tape, photo or hybrid, as an open string.
+        confidence:
+          type: string
+          description: tape_only, low, moderate or moderate_high, as an open string.
+        agreement:
+          type: string
+          description: agrees or differs, as an open string, when there is both a tape estimate and a photo reading. differs means they are more than three points apart and the range was widened to hold both.
+    ValueRange:
+      type: object
+      required: [low, high]
+      description: A low and a high, in the unit its field names.
+      properties:
+        low:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
     ProgressSchedule:
       type: object
       required: [due]
@@ -12208,6 +12814,12 @@ components:
         ownProvider:
           type: boolean
           description: The person's own connected key, billed to their account.
+        bodyFat:
+          type: boolean
+          description: Whether these photos can also be read for a body fat range.
+        bodyFatUnavailable:
+          type: string
+          description: birth_date, under_18 or off, as an open string, when they cannot.
     ProgressEstimate:
       type: object
       required: [confidence, notes]
@@ -12896,6 +13508,198 @@ components:
           $ref: '#/components/schemas/DayStreakTile'
         presets:
           $ref: '#/components/schemas/DayPresets'
+    DaySnapshot:
+      type: object
+      required: [date, isToday, now, summary, coachPrompts, workout, finished, nutrition, water, habits, consistency]
+      properties:
+        date:
+          type: string
+          format: date
+        isToday:
+          type: boolean
+        now:
+          type: string
+          format: date-time
+        summary:
+          type: string
+          description: Today in at most two sentences, in the reader's language. Empty for any other date.
+        coachPrompts:
+          type: array
+          description: Up to four things to ask the coach, in the person's voice. Empty for any other date.
+          items:
+            type: string
+        workout:
+          $ref: '#/components/schemas/DaySnapshotWorkout'
+        finished:
+          $ref: '#/components/schemas/DayWorkouts'
+        recovery:
+          $ref: '#/components/schemas/DaySnapshotRecovery'
+        nutrition:
+          $ref: '#/components/schemas/DaySnapshotNutrition'
+        water:
+          $ref: '#/components/schemas/DaySnapshotWater'
+        sleep:
+          $ref: '#/components/schemas/DaySnapshotSleep'
+        checkIn:
+          $ref: '#/components/schemas/DayTodayCheckIn'
+        habits:
+          type: array
+          description: The habits due on the date, and any kept on it anyway.
+          items:
+            $ref: '#/components/schemas/DaySnapshotHabit'
+        goal:
+          $ref: '#/components/schemas/DaySnapshotGoal'
+        consistency:
+          $ref: '#/components/schemas/DaySnapshotConsistency'
+        briefing:
+          $ref: '#/components/schemas/DaySnapshotBriefing'
+    DaySnapshotWorkout:
+      type: object
+      required: [status, exerciseCount, lighter]
+      description: The plan's session on the date. Finished workouts of any kind are in finished.
+      properties:
+        status:
+          type: string
+          description: planned, active, completed, missed, skipped, moved, rest or none, and may grow; treat an unknown value as planned. rest and none carry no session. none is no plan, or a date outside the known weeks.
+        label:
+          type: string
+        weekday:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        dayIndex:
+          type: integer
+        startTime:
+          type: string
+        exerciseCount:
+          type: integer
+        minutes:
+          type: integer
+          description: How long the session was asked to be; absent when unknown.
+        lighter:
+          type: boolean
+          description: Today's session taken at about 60% of its sets.
+        movedFrom:
+          type: string
+          description: The weekday the session was moved here from.
+        movedTo:
+          type: string
+          description: The weekday a moved session went to.
+        receipt:
+          $ref: '#/components/schemas/SessionReceipt'
+    DaySnapshotRecovery:
+      type: object
+      required: [points, verdict, label, low]
+      description: Absent for any date but today, and without enough readings.
+      properties:
+        points:
+          type: integer
+          description: 0 to 100.
+        verdict:
+          type: string
+        label:
+          type: string
+          description: Today against the person's usual, in their language.
+        low:
+          type: boolean
+          description: A day to go easier on.
+    DaySnapshotNutrition:
+      type: object
+      required: [logged, entries, calories, proteinG, carbG, fatG]
+      properties:
+        logged:
+          type: boolean
+          description: Whether anything eaten is known, from this app or another.
+        entries:
+          type: integer
+          description: How many were logged in this app.
+        calories:
+          type: number
+        proteinG:
+          type: number
+        carbG:
+          type: number
+        fatG:
+          type: number
+        goal:
+          $ref: '#/components/schemas/DayMacroGoal'
+    DaySnapshotWater:
+      type: object
+      required: [totalMl, targetMl, incrementMl]
+      properties:
+        totalMl:
+          type: integer
+        targetMl:
+          type: integer
+        incrementMl:
+          type: integer
+          description: What one tap adds.
+    DaySnapshotSleep:
+      type: object
+      required: [totalMinutes, source]
+      description: Absent until a night is known.
+      properties:
+        totalMinutes:
+          type: integer
+        quality:
+          type: integer
+        source:
+          type: string
+    DaySnapshotHabit:
+      type: object
+      required: [id, name, done]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        done:
+          type: boolean
+    DaySnapshotGoal:
+      type: object
+      required: [id, title]
+      description: The goal ranked first, as of now.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        progress:
+          type: integer
+          description: 0 to 100; absent when there is nothing to measure it by.
+        targetDate:
+          type: string
+          format: date
+    DaySnapshotConsistency:
+      type: object
+      required: [checkInStreak, sessionsDone, sessionsPlanned]
+      properties:
+        checkInStreak:
+          type: integer
+          description: As of now, whichever date is read.
+        sessionsDone:
+          type: integer
+          description: Of sessionsPlanned, in the training week around the date.
+        sessionsPlanned:
+          type: integer
+          description: A skipped session was still planned.
+    DaySnapshotBriefing:
+      type: object
+      required: [reportId, stale]
+      description: Today's written briefing, which is opt-in. Open it with GET /reports/{id}.
+      properties:
+        reportId:
+          type: string
+          format: uuid
+        generatedAt:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
+          description: A workout was finished after it was written.
     DayStreakTile:
       type: object
       required: [streak, version]
@@ -14388,6 +15192,16 @@ components:
         updatedAt:
           type: string
           format: date-time
+        preview:
+          type: string
+          description: The last thing said, on one plain line. In the list only, and absent when that was only a file.
+    RenameConversationRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          maxLength: 80
     ConversationList:
       type: object
       required: [conversations]
@@ -14396,6 +15210,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConversationSummary'
+        nextBefore:
+          type: string
+          description: Opaque. Set when older conversations exist.
     StartConversationRequest:
       type: object
       properties:
@@ -14506,6 +15323,23 @@ components:
           $ref: '#/components/schemas/WatchProposal'
         meal:
           $ref: '#/components/schemas/MealEstimate'
+        move:
+          $ref: '#/components/schemas/MoveProposal'
+    MoveProposal:
+      type: object
+      description: |
+        One session of this week on a new day. On an approval it is set when
+        the call is move_training_session and its arguments parse.
+      required: [session, from, to]
+      properties:
+        session:
+          type: string
+        from:
+          type: string
+          description: The day it is on, as an English weekday name.
+        to:
+          type: string
+          description: The day it would move to, as an English weekday name.
     MealEstimate:
       type: object
       description: |
@@ -15153,6 +15987,16 @@ components:
           enum: [hold, build, deload]
         days:
           type: array
+          description: The days the week trains, a missed one included.
+          items:
+            $ref: '#/components/schemas/WeekSession'
+        sessions:
+          type: array
+          description: >-
+            days plus the days whose session was moved or skipped, in date
+            order: the whole week as it went. A weekday is listed twice when
+            its session was skipped and another one moved there. Days from
+            before the plan was taken up are left out.
           items:
             $ref: '#/components/schemas/WeekSession'
         next:
@@ -15188,6 +16032,46 @@ components:
           type: boolean
         isNext:
           type: boolean
+        label:
+          type: string
+          description: >-
+            The name to show: focus without its A or B when the plan's lettered
+            days are one session twice. Edits still go by focus.
+        state:
+          type: string
+          description: >-
+            planned, active, completed, missed, skipped or moved. Open-ended;
+            treat an unknown value as planned.
+        movedTo:
+          type: string
+          description: The weekday a moved session went to.
+        receipt:
+          $ref: '#/components/schemas/SessionReceipt'
+    SessionReceipt:
+      type: object
+      required: [sessionId, minutes, setsDone, setsPlanned, volumeKg]
+      description: What a completed session came to.
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+          description: GET /lifts/sessions/{sessionId}/recap is the whole workout.
+        minutes:
+          type: integer
+        setsDone:
+          type: integer
+          description: 0 for a workout timed without logging sets.
+        setsPlanned:
+          type: integer
+        volumeKg:
+          type: number
+    SessionMove:
+      type: object
+      required: [to]
+      properties:
+        to:
+          type: string
+          description: English weekday name, today or later, with no session on it.
     WeekRequest:
       type: object
       properties:
@@ -15288,6 +16172,40 @@ components:
         active:
           type: boolean
           description: The plan being followed.
+        weekNumber:
+          type: integer
+          description: >-
+            1 in the week the plan was taken up. Absent for a plan not followed,
+            or when that week is not known. Runs past weeksTotal when they do.
+        setsReps:
+          type: string
+          description: The prescription every exercise shares, such as "4 × 8"; absent when they differ.
+        minutesPerSession:
+          type: integer
+          description: How long they asked a session to be; absent on an imported plan.
+    PlanDescription:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        rationale:
+          type: string
+          maxLength: 4000
+          description: The plan's notes. Empty clears them.
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayDescription'
+    DayDescription:
+      type: object
+      required: [dayIndex, focus]
+      properties:
+        dayIndex:
+          type: integer
+        focus:
+          type: string
+          maxLength: 80
     TrainingDay:
       type: object
       required: [weekday, focus, exercises, completedThisWeek, isNext]
@@ -15295,6 +16213,9 @@ components:
         weekday:
           type: string
           description: English weekday name, e.g. Monday.
+        label:
+          type: string
+          description: The name to show; see WeekSession.label.
         startTime:
           type: string
           description: HH:MM in the person's time zone; absent means no set time.
@@ -16557,7 +17478,7 @@ components:
         per-day targets, and overages the person confirms.
     MealPlanSummary:
       type: object
-      required: [id, name, description, planType, mode, dayCount, totalMacros]
+      required: [id, name, description, planType, mode, dayCount, totalMacros, following]
       properties:
         id:
           type: string
@@ -16578,6 +17499,9 @@ components:
         totalMacros:
           $ref: '#/components/schemas/Macros'
           description: Every day's meals together.
+        following:
+          type: boolean
+          description: Marks the plan today's meals come from.
     MealPlanList:
       type: object
       required: [plans]
@@ -16826,6 +17750,12 @@ components:
       type: object
       required: [ingredientId, quantityGrams]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            Read only when logging. Made up by the client and the same on every
+            retry of one tap: an id already in the log is not added again.
         ingredientId:
           type: string
           format: uuid
@@ -16903,10 +17833,99 @@ components:
                 $ref: '#/components/schemas/Macros'
               over:
                 $ref: '#/components/schemas/Macros'
+    FollowMealPlanRequest:
+      type: object
+      required: [planId]
+      properties:
+        planId:
+          type: string
+          format: uuid
+    NutritionToday:
+      type: object
+      required: [date, totals, slots, others]
+      properties:
+        date:
+          type: string
+          description: Today in the person's time zone, YYYY-MM-DD.
+        target:
+          $ref: '#/components/schemas/Macros'
+          description: The macro goal. Absent until there is one.
+        totals:
+          $ref: '#/components/schemas/Macros'
+          description: Everything eaten, food synced from other apps included.
+        synced:
+          $ref: '#/components/schemas/Macros'
+          description: The part of totals synced from other apps. Absent when none.
+        plan:
+          $ref: '#/components/schemas/MealPlanSummary'
+          description: The followed plan. Absent without any plan.
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealSlot'
+        others:
+          type: array
+          description: Today's entries that belong to no slot, second helpings included.
+          items:
+            $ref: '#/components/schemas/FoodLogEntry'
+    MealSlot:
+      type: object
+      required: [mealNumber, name, optional, options]
+      properties:
+        mealNumber:
+          type: integer
+        name:
+          type: string
+        optional:
+          type: boolean
+        options:
+          type: array
+          description: What can be eaten here, the default first. Log one by its id.
+          items:
+            type: object
+            required: [id, macros]
+            properties:
+              id:
+                type: string
+                format: uuid
+              label:
+                type: string
+                description: Tells the options apart. Absent for a slot's only one.
+              macros:
+                $ref: '#/components/schemas/Macros'
+        entry:
+          $ref: '#/components/schemas/FoodLogEntry'
+          description: Set once one of the options was logged.
+    FoodLogEntry:
+      type: object
+      required: [id, label, macros, loggedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mealId:
+          type: string
+          format: uuid
+          description: The plan meal behind the entry, when there is one.
+        label:
+          type: string
+        quantityGrams:
+          type: number
+        macros:
+          $ref: '#/components/schemas/Macros'
+        loggedAt:
+          type: string
+          format: date-time
     LogMealRequest:
       type: object
       required: [mealId]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            Made up by the client and the same on every retry of one tap: an id
+            already in the log is not added again.
         mealId:
           type: string
           format: uuid
@@ -16923,6 +17942,9 @@ components:
             required: [id, label, macros, loggedAt]
             properties:
               id:
+                type: string
+                format: uuid
+              mealId:
                 type: string
                 format: uuid
               label:

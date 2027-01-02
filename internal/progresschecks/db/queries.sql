@@ -2,9 +2,10 @@
 INSERT INTO progress_checks (
     user_id, measured_on, weight_kg, weight_carried,
     waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm,
-    source, assist_confidence, assist_notes
+    source, assist_confidence, assist_notes,
+    neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 RETURNING *;
 
 -- name: AddCheckPhoto :exec
@@ -78,3 +79,55 @@ FROM progress_check_comparisons cmp
 JOIN progress_checks f ON f.id = cmp.from_check_id
 JOIN progress_checks t ON t.id = cmp.to_check_id
 WHERE cmp.user_id = $1;
+
+-- name: CreatePhotoEstimate :one
+INSERT INTO progress_photo_estimates (
+    user_id, low_pct, high_pct, quality, lighting, poses, pose_state,
+    visual_cues, uncertainty_factors, provider_label, model, prompt_version
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING *;
+
+-- name: GetUnsavedPhotoEstimate :one
+-- Past a day it is as good as deleted, which happens on the next reading.
+SELECT * FROM progress_photo_estimates
+WHERE id = $1 AND user_id = $2 AND check_id IS NULL AND created_at >= now() - interval '1 day';
+
+-- name: AttachPhotoEstimate :execrows
+-- Only an estimate nobody saved yet, so two saves cannot share one.
+UPDATE progress_photo_estimates SET check_id = @check_id::uuid
+WHERE id = @id AND user_id = @user_id AND check_id IS NULL;
+
+-- name: ListPhotoEstimates :many
+SELECT * FROM progress_photo_estimates
+WHERE user_id = @user_id AND check_id = ANY(@check_ids::uuid[]);
+
+-- name: DeleteStalePhotoEstimates :exec
+DELETE FROM progress_photo_estimates
+WHERE user_id = $1 AND check_id IS NULL AND created_at < now() - interval '1 day';
+
+-- name: CreateScan :one
+INSERT INTO body_scans (user_id, scanned_on, method, body_fat_pct)
+VALUES ($1, $2, $3, $4)
+RETURNING *;
+
+-- name: ListScans :many
+SELECT * FROM body_scans
+WHERE user_id = $1
+ORDER BY scanned_on DESC, created_at DESC;
+
+-- name: DeleteScan :execrows
+DELETE FROM body_scans WHERE id = $1 AND user_id = $2;
+
+-- name: DeleteComparison :exec
+DELETE FROM progress_check_comparisons WHERE user_id = $1;
+
+-- name: DeleteUnsavedPhotoEstimates :exec
+DELETE FROM progress_photo_estimates WHERE user_id = $1 AND check_id IS NULL;
+
+-- name: ClearPhotoEstimateText :exec
+UPDATE progress_photo_estimates SET visual_cues = '{}', uncertainty_factors = '{}'
+WHERE user_id = $1;
+
+-- name: ClearAssistNotes :exec
+UPDATE progress_checks SET assist_notes = '' WHERE user_id = $1;

@@ -60,10 +60,7 @@ func (s *Service) ImportPlan(ctx context.Context, user users.User, p Plan) (Stor
 
 	// Followed from now on, as a generated plan is: importing a plan is
 	// asking to train from it.
-	if err := s.repo.SetActivePlan(ctx, user.ID, stored.IntakeID); err != nil {
-		return StoredPlan{}, err
-	}
-	if err := s.followInThisWeek(ctx, user, stored, time.Now()); err != nil {
+	if err := s.follow(ctx, user, stored, time.Now()); err != nil {
 		return StoredPlan{}, err
 	}
 	return stored, nil

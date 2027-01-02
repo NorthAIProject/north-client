@@ -26,6 +26,7 @@ type API struct {
 	foodLog     *FoodLogService
 	progress    *TrackMealProgressService
 	recommend   *GoalRecommendationService
+	today       *TodayService
 }
 
 // HandlerOptions are the nutrition services the API reads through.
@@ -36,6 +37,7 @@ type HandlerOptions struct {
 	FoodLog     *FoodLogService
 	Progress    *TrackMealProgressService
 	Recommend   *GoalRecommendationService
+	Today       *TodayService
 }
 
 // NewAPI builds the routes from the web handler's options; register them
@@ -43,7 +45,7 @@ type HandlerOptions struct {
 func NewAPI(opts HandlerOptions) *API {
 	return &API{
 		ingredients: opts.Ingredients, plans: opts.Plans, foodLog: opts.FoodLog,
-		progress: opts.Progress, recommend: opts.Recommend,
+		progress: opts.Progress, recommend: opts.Recommend, today: opts.Today,
 	}
 }
 
@@ -69,6 +71,9 @@ func (a *API) Register(g *echo.Group) {
 	g.POST("/nutrition/meals/:mealID/ingredients/batch", a.addMealIngredients)
 	g.DELETE("/nutrition/meal-ingredients/:mealIngredientID", a.removeMealIngredient)
 	g.PUT("/nutrition/meal-ingredients/:mealIngredientID/optional", a.setMealIngredientOptional)
+
+	g.GET("/nutrition/today", a.showToday)
+	g.PUT("/nutrition/followed-plan", a.followPlan)
 
 	g.GET("/nutrition/log", a.showLog)
 	g.GET("/nutrition/log/meal-options", a.logMealOptions)
@@ -182,6 +187,8 @@ type PlanSummary struct {
 	Mode          meal.Mode     `json:"mode"`
 	DayCount      int           `json:"dayCount"`
 	TotalMacros   MacrosView    `json:"totalMacros"`
+	// Following marks the plan today's meals come from.
+	Following bool `json:"following"`
 }
 
 type PlanList struct {
@@ -267,6 +274,9 @@ type OptionRequest struct {
 }
 
 type PortionRequest struct {
+	// ID is read only when logging: made up by the client and kept across
+	// retries, so a tap sent twice logs once.
+	ID             uuid.UUID `json:"id"`
 	IngredientID   uuid.UUID `json:"ingredientId"`
 	QuantityGrams  float64   `json:"quantityGrams"`
 	Optional       bool      `json:"optional"`
@@ -313,6 +323,8 @@ type MacroOverage struct {
 }
 
 type LogMealRequest struct {
+	// ID is made up by the client and kept across retries of one tap.
+	ID     uuid.UUID `json:"id"`
 	MealID uuid.UUID `json:"mealId"`
 }
 
@@ -328,7 +340,9 @@ type LoggableMealList struct {
 }
 
 type FoodLogEntryView struct {
-	ID            uuid.UUID  `json:"id"`
+	ID uuid.UUID `json:"id"`
+	// MealID is the plan meal behind the entry, when there is one.
+	MealID        *uuid.UUID `json:"mealId,omitempty"`
 	Label         string     `json:"label"`
 	QuantityGrams *float64   `json:"quantityGrams,omitempty"`
 	Macros        MacrosView `json:"macros"`
@@ -695,7 +709,7 @@ func (a *API) logIngredient(c *echo.Context) error {
 	}
 	user := auth.MustUser(ctx)
 	if _, err := a.foodLog.LogIngredient(ctx, user.ID, LogIngredientInput{
-		IngredientID: req.IngredientID, QuantityGrams: req.QuantityGrams, LogDate: time.Now().In(user.Location()),
+		ID: req.ID, IngredientID: req.IngredientID, QuantityGrams: req.QuantityGrams, LogDate: time.Now().In(user.Location()),
 	}); err != nil {
 		return httpx.Fail(localize(ctx, err), i18n.T(ctx, "nutrition.api.log"))
 	}
@@ -709,7 +723,7 @@ func (a *API) logMeal(c *echo.Context) error {
 		return err
 	}
 	user := auth.MustUser(ctx)
-	if _, err := a.foodLog.LogMeal(ctx, user.ID, LogMealInput{MealID: req.MealID, LogDate: time.Now().In(user.Location())}); err != nil {
+	if _, err := a.foodLog.LogMeal(ctx, user.ID, LogMealInput{ID: req.ID, MealID: req.MealID, LogDate: time.Now().In(user.Location())}); err != nil {
 		return httpx.Fail(localize(ctx, err), i18n.T(ctx, "nutrition.api.meal.log"))
 	}
 	return a.writeLog(c, http.StatusCreated)
@@ -754,6 +768,13 @@ func (a *API) deleteLogEntry(c *echo.Context) error {
 	return a.writeLog(c, http.StatusOK)
 }
 
+func projectLogEntry(e FoodLogEntry) FoodLogEntryView {
+	return FoodLogEntryView{
+		ID: e.ID, MealID: e.MealID, Label: e.Label, QuantityGrams: e.QuantityGrams,
+		Macros: MacrosView(e.Macros), LoggedAt: e.LoggedAt,
+	}
+}
+
 // writeLog answers with today's log as the web page shows it: the entries,
 // the totals, and progress against the macro goal once there is one.
 func (a *API) writeLog(c *echo.Context, status int) error {
@@ -768,10 +789,7 @@ func (a *API) writeLog(c *echo.Context, status int) error {
 	var totals Macros
 	for _, e := range entries {
 		totals = totals.Add(e.Macros)
-		out.Entries = append(out.Entries, FoodLogEntryView{
-			ID: e.ID, Label: e.Label, QuantityGrams: e.QuantityGrams,
-			Macros: MacrosView(e.Macros), LoggedAt: e.LoggedAt,
-		})
+		out.Entries = append(out.Entries, projectLogEntry(e))
 	}
 	out.Totals = MacrosView(totals)
 
@@ -872,7 +890,7 @@ func summarizePlan(p MealPlan) PlanSummary {
 	return PlanSummary{
 		ID: p.ID, Name: p.Name, Description: p.Description,
 		PlanType: p.Settings.Type, CustomCarbPct: p.Settings.CustomCarbPct, Mode: p.Settings.Mode,
-		DayCount: len(p.Days), TotalMacros: MacrosView(p.TotalMacros),
+		DayCount: len(p.Days), TotalMacros: MacrosView(p.TotalMacros), Following: p.Following,
 	}
 }
 

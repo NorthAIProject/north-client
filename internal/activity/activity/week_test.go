@@ -144,3 +144,41 @@ func TestPlanAdherenceCountsOnlyDatesInTheWindow(t *testing.T) {
 		t.Fatalf("sentence = %q", got.Sentence)
 	}
 }
+
+func TestFinishedByPicksTheWorkoutOverTheRest(t *testing.T) {
+	t.Parallel()
+	monday := time.Date(2026, 10, 12, 18, 0, 0, 0, time.UTC)
+	session := func(id byte, code, weekday string, start time.Time, minutes int) Session {
+		end := start.Add(time.Duration(minutes) * time.Minute)
+		return Session{ID: [16]byte{id}, Status: StatusCompleted, ActivityCode: code, PlanWeekday: weekday, StartedAt: start, EndedAt: &end}
+	}
+	got := FinishedBy([]Session{
+		session(1, "strength_training_moderate", "", monday, 90),
+		session(2, "strength_training_moderate", "Monday", monday.Add(2*time.Hour), 50),
+		session(3, "strength_training_moderate", "", monday.AddDate(0, 0, 1), 10),
+		session(4, "strength_training_moderate", "", monday.AddDate(0, 0, 1), 40),
+		session(5, "running_moderate", "", monday.AddDate(0, 0, 2), 40),
+		session(6, "strength_training_moderate", "", monday.AddDate(0, 0, -7), 40),
+	}, time.UTC, monday)
+	if len(got) != 2 || got["Monday"].ID[0] != 2 || got["Tuesday"].ID[0] != 4 {
+		t.Errorf("got %+v, want the named session on Monday and the longest on Tuesday", got)
+	}
+}
+
+func TestOpenWeekday(t *testing.T) {
+	t.Parallel()
+	started := time.Date(2026, 10, 14, 5, 0, 0, 0, time.UTC)
+	la, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := OpenWeekday(Session{Status: StatusActive, ActivityCode: "strength_training_moderate", StartedAt: started}, la); !ok || got != "Tuesday" {
+		t.Errorf("got %q %v, want Tuesday in Los Angeles", got, ok)
+	}
+	if got, ok := OpenWeekday(Session{Status: StatusPaused, PlanWeekday: "Friday", StartedAt: started}, la); !ok || got != "Friday" {
+		t.Errorf("got %q %v, want the day it names", got, ok)
+	}
+	if _, ok := OpenWeekday(Session{Status: StatusActive, ActivityCode: "running_moderate", StartedAt: started}, la); ok {
+		t.Error("a run is no plan day")
+	}
+}

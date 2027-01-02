@@ -133,7 +133,7 @@ func PlanSchema() *ai.Schema {
 
 	return ai.Object("a training plan", map[string]*ai.Schema{
 		"name":        ai.String("a short name for this plan"),
-		"rationale":   ai.String("two or three sentences explaining why this plan suits this person, referencing their stated goal"),
+		"rationale":   ai.String("two or three sentences explaining why this plan suits this person, referencing their stated goal and written to them as \"you\", never about them"),
 		"weeks_total": ai.Integer("how many weeks to run this before reassessing"),
 		"days":        ai.Array("training days, exactly as many as the person can train", day),
 	}, "name", "rationale", "weeks_total", "days")

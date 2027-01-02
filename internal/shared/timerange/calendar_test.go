@@ -144,3 +144,24 @@ func TestStartOfWeekUsesTheTimesOwnLocation(t *testing.T) {
 		t.Fatalf("Auckland week start = %s, want %s", inAuckland, want)
 	}
 }
+
+// Around a day with no midnight, each step is the next calendar day at the
+// first instant it has.
+func TestAddDaysAcrossADayWithNoMidnight(t *testing.T) {
+	loc, err := time.LoadLocation("Atlantic/Azores")
+	if err != nil {
+		t.Fatal(err)
+	}
+	monday := time.Date(2026, 3, 23, 0, 0, 0, 0, loc)
+	for i, want := range []string{
+		"2026-03-23 00:00", "2026-03-24 00:00", "2026-03-25 00:00", "2026-03-26 00:00",
+		"2026-03-27 00:00", "2026-03-28 00:00", "2026-03-29 01:00", "2026-03-30 00:00",
+	} {
+		if got := timerange.AddDays(monday, i).Format("2006-01-02 15:04"); got != want {
+			t.Errorf("Monday and %d = %s, want %s", i, got, want)
+		}
+	}
+	if got := timerange.AddDays(timerange.AddDays(monday, 6), 1).Format("2006-01-02 15:04"); got != "2026-03-30 00:00" {
+		t.Errorf("the day after = %s, want its midnight", got)
+	}
+}

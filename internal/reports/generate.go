@@ -79,12 +79,21 @@ type ReviewContext struct {
 // ContextLoader collects the recorded week. Tests inject a stub; production
 // wires the same slices the coach already reads.
 type ContextLoader interface {
+	// Load is the recorded period, for the weekly review.
 	Load(ctx context.Context, user users.User, start, end time.Time) (ReviewContext, error)
+	// LoadDay is what the briefing for day reads: the day before it.
+	LoadDay(ctx context.Context, user users.User, day time.Time) (ReviewContext, error)
 }
 
 // Generate writes the review body. Failures mark the row failed and return
 // the error, so the worker can retry without losing the slot.
 func (s *Service) Generate(ctx context.Context, id, userID uuid.UUID) error {
+	return s.generate(ctx, id, userID, false)
+}
+
+// generate is Generate; quiet stores a daily briefing without sending it
+// anywhere, for one that was already delivered this morning.
+func (s *Service) generate(ctx context.Context, id, userID uuid.UUID, quiet bool) error {
 	report, err := s.repo.Get(ctx, id, userID)
 	if err != nil {
 		return err
@@ -97,7 +106,11 @@ func (s *Service) Generate(ctx context.Context, id, userID uuid.UUID) error {
 
 	var review ReviewContext
 	if s.context != nil {
-		review, err = s.context.Load(ctx, user, report.PeriodStart, report.PeriodEnd)
+		if report.Kind == KindDaily {
+			review, err = s.context.LoadDay(ctx, user, report.PeriodStart)
+		} else {
+			review, err = s.context.Load(ctx, user, report.PeriodStart, report.PeriodEnd)
+		}
 		if err != nil {
 			return s.fail(ctx, id, userID, err)
 		}
@@ -106,7 +119,7 @@ func (s *Service) Generate(ctx context.Context, id, userID uuid.UUID) error {
 		review.Today = s.today.Load(ctx, user, s.now())
 	}
 	if report.Kind == KindWeekly && s.focus != nil {
-		review.Focus, err = s.focus.FocusLines(ctx, user, report.PeriodStart)
+		review.Focus, err = s.focus.FocusLines(ctx, user, localDay(report.PeriodStart, user.Location()))
 		if err != nil {
 			return s.fail(ctx, id, userID, err)
 		}
@@ -127,6 +140,12 @@ func (s *Service) Generate(ctx context.Context, id, userID uuid.UUID) error {
 	if err != nil {
 		return s.fail(ctx, id, userID, err)
 	}
+
+	language, err := languageSection(user)
+	if err != nil {
+		return s.fail(ctx, id, userID, err)
+	}
+	prompt += language
 
 	// A briefing is read once and thrown away, so it runs on the cheap model and
 	// is capped short. The weekly review keeps the default model: it is the
@@ -160,7 +179,7 @@ func (s *Service) Generate(ctx context.Context, id, userID uuid.UUID) error {
 		return err
 	}
 
-	if report.Kind == KindDaily {
+	if report.Kind == KindDaily && !quiet {
 		if s.notify != nil {
 			if notifyErr := s.notify.Notify(ctx, userID, body); notifyErr != nil {
 				// The briefing is stored. A failed push must not mark it failed
@@ -190,6 +209,20 @@ func (s *Service) Generate(ctx context.Context, id, userID uuid.UUID) error {
 		}
 	}
 	return nil
+}
+
+// languageSection tells the model which language the person reads, the same
+// instruction the coach gets.
+func languageSection(user users.User) (string, error) {
+	locale := user.Locale
+	if !locale.Valid() {
+		locale = users.LocaleDefault
+	}
+	section, err := prompts.Render(prompts.CoachLanguage, map[string]any{
+		"Language": locale.Language(),
+		"Locale":   string(locale),
+	})
+	return "\n\n" + section, err
 }
 
 func (s *Service) fail(ctx context.Context, id, userID uuid.UUID, cause error) error {
@@ -223,20 +256,33 @@ func formatContext(user users.User, report Report, review ReviewContext) string 
 	}
 	b.WriteString("\n")
 
-	if report.Kind == KindDaily {
+	sections := []struct {
+		title string
+		lines []string
+	}{
+		{"Goals", review.Goals},
+		{"Check-ins", review.CheckIns},
+		{"Training", review.Training},
+		{"Nutrition", review.Nutrition},
+		{"Sleep", review.Sleep},
+		{"Hydration", review.Hydration},
+		{"Habits", review.Habits},
+		{"Remembered facts", review.Memories},
+	}
+	if report.Kind == KindDaily && len(review.Today) > 0 {
 		writeSection(&b, "Today", review.Today)
 	}
 	if report.Kind == KindWeekly && len(review.Focus) > 0 {
 		writeSection(&b, "What they chose for this week", review.Focus)
 	}
-	writeSection(&b, "Goals", review.Goals)
-	writeSection(&b, "Check-ins", review.CheckIns)
-	writeSection(&b, "Training", review.Training)
-	writeSection(&b, "Nutrition", review.Nutrition)
-	writeSection(&b, "Sleep", review.Sleep)
-	writeSection(&b, "Hydration", review.Hydration)
-	writeSection(&b, "Habits", review.Habits)
-	writeSection(&b, "Remembered facts", review.Memories)
+	for _, section := range sections {
+		// A review says what a week lacked. A briefing that sees "(none
+		// recorded)" tells somebody at breakfast that they logged nothing.
+		if report.Kind == KindDaily && len(section.lines) == 0 {
+			continue
+		}
+		writeSection(&b, section.title, section.lines)
+	}
 	return strings.TrimSpace(b.String())
 }
 

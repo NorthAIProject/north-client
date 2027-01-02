@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/NorthAIProject/north-client/internal/ai"
 	"github.com/NorthAIProject/north-client/internal/ai/fake"
 	"github.com/NorthAIProject/north-client/internal/shared/database/testdb"
@@ -16,15 +18,18 @@ import (
 
 func newService(t *testing.T, client *fake.Client) (*workouts.Service, users.User) {
 	t.Helper()
+	return newServiceOn(t, testdb.New(t), client, "Europe/Lisbon")
+}
 
-	pool := testdb.New(t)
+func newServiceOn(t *testing.T, pool *pgxpool.Pool, client *fake.Client, zone string) (*workouts.Service, users.User) {
+	t.Helper()
 
 	userSvc := users.NewService(users.NewRepository(pool))
 	user, err := userSvc.Register(context.Background(), users.Registration{
 		Email:        "fernando@north.test",
 		PasswordHash: "$2a$12$notarealhashbutthatisfineheretestonly",
 		DisplayName:  "Fernando Correia",
-		Timezone:     "Europe/Lisbon",
+		Timezone:     zone,
 	})
 	if err != nil {
 		t.Fatalf("create user: %v", err)

@@ -24,6 +24,8 @@ func (s *ContextSource) Collect(ctx context.Context, req coach.ContextRequest, i
 		}
 		return err
 	}
+	// What was written counts, whatever a rewrite of it is doing.
+	report.Status = StatusReady
 	into.Reports = append(into.Reports, report.Summary())
 	return nil
 }

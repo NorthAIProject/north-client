@@ -87,6 +87,25 @@ func TestNutritionShapes(t *testing.T) {
 		},
 	})
 
+	breakfast, second := uuid.MustParse("66666666-aaaa-aaaa-aaaa-666666666666"), uuid.MustParse("77777777-aaaa-aaaa-aaaa-777777777777")
+	eatenAt := time.Date(2026, 9, 24, 8, 0, 0, 0, time.UTC)
+	eaten := Macros(portion.Macros)
+	apitest.AssertGolden(t, "nutrition-today.golden.json", projectToday(Today{
+		Date: eatenAt, Goal: &Macros{Calories: 2200, ProteinG: 130, FatG: 70, CarbG: 260},
+		Eaten: eaten, Synced: Macros{Calories: 120, CarbG: 30},
+		Plan: &MealPlan{
+			ID: uuid.MustParse("33333333-aaaa-aaaa-aaaa-333333333333"), Name: "Cut", Following: true,
+			Settings: meal.PlanSettings{Type: meal.MidCarb, Mode: meal.Easy}, Days: make([]meal.Day, 1),
+		},
+		Slots: []TodaySlot{{
+			Meal: Meal{
+				ID: breakfast, MealNumber: 1, Name: "Breakfast", TotalMacros: eaten,
+				Alternatives: []meal.Meal{{ID: second, OptionLabel: "Option 2", TotalMacros: eaten}},
+			},
+			Entry: &FoodLogEntry{ID: uuid.MustParse("55555555-aaaa-aaaa-aaaa-555555555555"), MealID: &breakfast, Label: "Breakfast", Macros: eaten, LoggedAt: eatenAt},
+		}},
+	}))
+
 	apitest.AssertGolden(t, "nutrition-log-meal-options.golden.json", LoggableMealList{Options: []LoggableMeal{
 		{ID: "66666666-aaaa-aaaa-aaaa-666666666666", Label: "Cut – Breakfast · Option 2"},
 	}})

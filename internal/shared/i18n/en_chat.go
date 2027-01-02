@@ -47,12 +47,15 @@ var englishChat = map[string]string{
 	// The Muse header's status line under the name pill
 	// (_reviews/muse-chat-contract.md). Each reads after "Rumosol", so they
 	// are verb phrases, not sentences.
-	"chat.status.listening": "is listening",
-	"chat.status.thinking":  "is thinking",
-	"chat.status.writing":   "is writing",
-	"chat.status.snag":      "hit a snag",
-	"chat.status.tool":      "is %[1]s",
-	"chat.sources":          "Sources",
+	"chat.status.listening":   "is listening",
+	"chat.status.thinking":    "is thinking",
+	"chat.status.writing":     "is writing",
+	"chat.status.snag":        "hit a snag",
+	"chat.approval.move":      "Move %[1]s from %[2]s to %[3]s",
+	"chat.unnamed":            "Quick chat · %[1]s",
+	"chat.unnamed.reflection": "Reflection · %[1]s",
+	"chat.status.tool":        "is %[1]s",
+	"chat.sources":            "Sources",
 
 	// What a running tool is doing, slotted into chat.status.tool. The
 	// contract caps each at 32 characters; TestToolStatusLabelsFitTheHeader

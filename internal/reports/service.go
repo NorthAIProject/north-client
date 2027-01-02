@@ -24,6 +24,9 @@ const cooldown = time.Hour
 // well-formed, it is the state of the row that refuses it.
 var ErrArchived = apperr.Wrap(apperr.ErrConflict, "That review is archived.")
 
+// ErrDayOver is returned when somebody asks to rewrite a past day's briefing.
+var ErrDayOver = apperr.Wrap(apperr.ErrConflict, "That briefing's day is over.")
+
 // Enqueuer schedules background work. *jobs.Queue satisfies it.
 type Enqueuer interface {
 	Enqueue(ctx context.Context, kind jobs.Kind, payload any) (jobs.Job, error)
@@ -208,20 +211,32 @@ func (s *Service) RequestGenerate(ctx context.Context, userID uuid.UUID, weekSta
 	if !weekStart.IsZero() {
 		at = weekStart
 	}
-	return s.requestGenerate(ctx, userID, KindWeekly, WeekContaining(at, user.Location()).Period())
+	return s.requestGenerate(ctx, userID, KindWeekly, WeekContaining(at, user.Location()).Period(), false)
 }
 
 // RequestBriefing creates or reuses today's briefing and queues generation.
 // This is the "open today's briefing" path; the sweep uses EnsureBriefing.
 func (s *Service) RequestBriefing(ctx context.Context, userID uuid.UUID) (Report, error) {
+	return s.requestBriefing(ctx, userID, false)
+}
+
+// RefreshBriefing rewrites today's briefing in place. Quiet: whoever asks is
+// looking at it, so it is not posted to the chat and nothing rings. The day's
+// first text is delivered as usual, since the sweep will find it written and
+// send nothing.
+func (s *Service) RefreshBriefing(ctx context.Context, userID uuid.UUID) (Report, error) {
+	return s.requestBriefing(ctx, userID, true)
+}
+
+func (s *Service) requestBriefing(ctx context.Context, userID uuid.UUID, quiet bool) (Report, error) {
 	user, err := s.users.ByID(ctx, userID)
 	if err != nil {
 		return Report{}, err
 	}
-	return s.requestGenerate(ctx, userID, KindDaily, DayContaining(s.now(), user.Location()))
+	return s.requestGenerate(ctx, userID, KindDaily, DayContaining(s.now(), user.Location()), quiet)
 }
 
-func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Kind, period Period) (Report, error) {
+func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Kind, period Period, quiet bool) (Report, error) {
 	if allowed, err := s.allowsAI(ctx, userID); err != nil {
 		return Report{}, err
 	} else if !allowed {
@@ -250,7 +265,7 @@ func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Ki
 				return Report{}, err
 			}
 		}
-		if err = s.enqueue(ctx, existing); err != nil {
+		if err = s.enqueue(ctx, existing, quiet && existing.GeneratedAt != nil); err != nil {
 			return Report{}, err
 		}
 		return existing, nil
@@ -264,7 +279,7 @@ func (s *Service) requestGenerate(ctx context.Context, userID uuid.UUID, kind Ki
 		if err != nil {
 			return Report{}, err
 		}
-		if err = s.enqueue(ctx, created); err != nil {
+		if err = s.enqueue(ctx, created, false); err != nil {
 			return Report{}, err
 		}
 		return created, nil
@@ -319,7 +334,7 @@ func (s *Service) ensure(ctx context.Context, userID uuid.UUID, kind Kind, perio
 	if err != nil {
 		return Report{}, false, err
 	}
-	if err := s.enqueue(ctx, created); err != nil {
+	if err := s.enqueue(ctx, created, false); err != nil {
 		return Report{}, false, err
 	}
 	return created, true, nil
@@ -340,7 +355,19 @@ func (s *Service) Regenerate(ctx context.Context, id, userID uuid.UUID) (Report,
 	if current.Archived() {
 		return Report{}, ErrArchived
 	}
-	return s.RequestGenerate(ctx, userID, current.PeriodStart)
+
+	user, err := s.users.ByID(ctx, userID)
+	if err != nil {
+		return Report{}, err
+	}
+	if current.Kind == KindDaily {
+		// A briefing is about the day ahead, so only today's can be rewritten.
+		if !current.StartsOn(s.now().In(user.Location())) {
+			return Report{}, ErrDayOver
+		}
+		return s.RefreshBriefing(ctx, userID)
+	}
+	return s.RequestGenerate(ctx, userID, localDay(current.PeriodStart, user.Location()))
 }
 
 // WithConsent checks AI data sharing before a report row is created. Nil allows.
@@ -356,7 +383,7 @@ func (s *Service) allowsAI(ctx context.Context, userID uuid.UUID) (bool, error) 
 	return s.consent.AllowsAI(ctx, userID)
 }
 
-func (s *Service) enqueue(ctx context.Context, report Report) error {
+func (s *Service) enqueue(ctx context.Context, report Report, quiet bool) error {
 	if s.queue == nil {
 		return nil
 	}
@@ -367,6 +394,7 @@ func (s *Service) enqueue(ctx context.Context, report Report) error {
 	_, err := s.queue.Enqueue(ctx, kind, jobs.WeeklyReviewPayload{
 		UserID:   report.UserID,
 		ReportID: report.ID,
+		Quiet:    quiet,
 	})
 	return err
 }
@@ -380,14 +408,15 @@ func (s *Service) HandleGenerateJob(ctx context.Context, payload json.RawMessage
 	if p.UserID == uuid.Nil || p.ReportID == uuid.Nil {
 		return apperr.New("weekly review payload missing ids")
 	}
-	return s.Generate(ctx, p.ReportID, p.UserID)
+	return s.generate(ctx, p.ReportID, p.UserID, p.Quiet)
 }
 
 func (s *Service) LatestReady(ctx context.Context, userID uuid.UUID) (Report, error) {
 	return s.repo.LatestReady(ctx, userID, KindWeekly)
 }
 
-// LatestBriefing is what the dashboard card shows.
+// LatestBriefing is what the dashboard card shows. While one is being
+// rewritten, or if that fails, it is still the text written before.
 func (s *Service) LatestBriefing(ctx context.Context, userID uuid.UUID) (Report, error) {
 	return s.repo.LatestReady(ctx, userID, KindDaily)
 }

@@ -76,18 +76,6 @@ type Pending struct {
 	UserID uuid.UUID
 }
 
-// DisplayTitle is what the sidebar shows, including for a thread whose title
-// has not been generated yet.
-func (c Conversation) DisplayTitle() string {
-	if t := strings.TrimSpace(c.Title); t != "" {
-		return t
-	}
-	if c.IsReflection() {
-		return "Reflection"
-	}
-	return "New conversation"
-}
-
 // Message is one turn.
 type Message struct {
 	ID             uuid.UUID

@@ -41,17 +41,29 @@ func TestTrainingShapes(t *testing.T) {
 		return WeekDay{
 			Slot: Slot{Weekday: d.Weekday, IntakeID: stored.IntakeID, DayIndex: index},
 			Date: monday.AddDate(0, 0, offset), PlanID: stored.ID, PlanName: stored.Plan.Name,
-			Day: d, Completed: done,
+			Day: d, Label: d.Focus, Completed: done,
 		}
 	}
+	moved := day(1, 1, false)
+	moved.Weekday, moved.Outcome, moved.MovedTo = "Tuesday", plan.Moved, "Thursday"
 	progress := WeekProgress{
 		Start: monday, Completed: []string{"Monday"},
 		Days: []WeekDay{day(0, 0, true), day(1, 3, false)},
+		Left: []WeekDay{moved},
 		Next: stored.Plan.Days[1], NextDay: day(1, 3, false), HasNext: true,
 	}
-	apitest.AssertGolden(t, "plan.golden.json", projectDetail(stored, []string{"Thursday has no exercises."}, progress, stored.IntakeID))
+	board := []BoardDay{
+		{WeekDay: progress.Days[0], State: StateCompleted, Receipt: &Receipt{
+			SessionID: uuid.MustParse("efefefef-efef-efef-efef-efefefefefef"),
+			Minutes:   52, SetsDone: 3, SetsPlanned: 3, VolumeKg: 1240.5,
+		}},
+		{WeekDay: progress.Days[1], State: StatePlanned},
+	}
+	detail := projectDetail(stored, []string{"Thursday has no exercises."}, progress, stored.IntakeID)
+	detail.WeekNumber, detail.MinutesPerSession = 2, 60
+	apitest.AssertGolden(t, "plan.golden.json", detail)
 	summary := projectSummary(stored)
 	summary.Active = true
 	apitest.AssertGolden(t, "plans.golden.json", PlanList{Plans: []PlanSummary{summary}})
-	apitest.AssertGolden(t, "week.golden.json", projectWeek(progress))
+	apitest.AssertGolden(t, "week.golden.json", projectWeek(progress, board, []BoardDay{{WeekDay: moved, State: StateMoved}}))
 }

@@ -29,14 +29,54 @@ func (q *Queries) AddCheckPhoto(ctx context.Context, arg AddCheckPhotoParams) er
 	return err
 }
 
+const attachPhotoEstimate = `-- name: AttachPhotoEstimate :execrows
+UPDATE progress_photo_estimates SET check_id = $1::uuid
+WHERE id = $2 AND user_id = $3 AND check_id IS NULL
+`
+
+type AttachPhotoEstimateParams struct {
+	CheckID uuid.UUID
+	ID      uuid.UUID
+	UserID  uuid.UUID
+}
+
+// Only an estimate nobody saved yet, so two saves cannot share one.
+func (q *Queries) AttachPhotoEstimate(ctx context.Context, arg AttachPhotoEstimateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, attachPhotoEstimate, arg.CheckID, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearAssistNotes = `-- name: ClearAssistNotes :exec
+UPDATE progress_checks SET assist_notes = '' WHERE user_id = $1
+`
+
+func (q *Queries) ClearAssistNotes(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearAssistNotes, userID)
+	return err
+}
+
+const clearPhotoEstimateText = `-- name: ClearPhotoEstimateText :exec
+UPDATE progress_photo_estimates SET visual_cues = '{}', uncertainty_factors = '{}'
+WHERE user_id = $1
+`
+
+func (q *Queries) ClearPhotoEstimateText(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearPhotoEstimateText, userID)
+	return err
+}
+
 const createCheck = `-- name: CreateCheck :one
 INSERT INTO progress_checks (
     user_id, measured_on, weight_kg, weight_carried,
     waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm,
-    source, assist_confidence, assist_notes
+    source, assist_confidence, assist_notes,
+    neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+RETURNING id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at, neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields
 `
 
 type CreateCheckParams struct {
@@ -52,6 +92,12 @@ type CreateCheckParams struct {
 	Source           string
 	AssistConfidence *string
 	AssistNotes      string
+	NeckCm           *float64
+	WaistNarrowCm    *float64
+	HeightCm         *float64
+	EquationProfile  string
+	PoseState        string
+	EstimatedFields  []string
 }
 
 func (q *Queries) CreateCheck(ctx context.Context, arg CreateCheckParams) (ProgressCheck, error) {
@@ -68,6 +114,12 @@ func (q *Queries) CreateCheck(ctx context.Context, arg CreateCheckParams) (Progr
 		arg.Source,
 		arg.AssistConfidence,
 		arg.AssistNotes,
+		arg.NeckCm,
+		arg.WaistNarrowCm,
+		arg.HeightCm,
+		arg.EquationProfile,
+		arg.PoseState,
+		arg.EstimatedFields,
 	)
 	var i ProgressCheck
 	err := row.Scan(
@@ -84,6 +136,104 @@ func (q *Queries) CreateCheck(ctx context.Context, arg CreateCheckParams) (Progr
 		&i.Source,
 		&i.AssistConfidence,
 		&i.AssistNotes,
+		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
+	)
+	return i, err
+}
+
+const createPhotoEstimate = `-- name: CreatePhotoEstimate :one
+INSERT INTO progress_photo_estimates (
+    user_id, low_pct, high_pct, quality, lighting, poses, pose_state,
+    visual_cues, uncertainty_factors, provider_label, model, prompt_version
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, user_id, check_id, low_pct, high_pct, quality, lighting, poses, pose_state, visual_cues, uncertainty_factors, provider_label, model, prompt_version, created_at
+`
+
+type CreatePhotoEstimateParams struct {
+	UserID             uuid.UUID
+	LowPct             float64
+	HighPct            float64
+	Quality            string
+	Lighting           string
+	Poses              []string
+	PoseState          string
+	VisualCues         []string
+	UncertaintyFactors []string
+	ProviderLabel      string
+	Model              string
+	PromptVersion      int32
+}
+
+func (q *Queries) CreatePhotoEstimate(ctx context.Context, arg CreatePhotoEstimateParams) (ProgressPhotoEstimate, error) {
+	row := q.db.QueryRow(ctx, createPhotoEstimate,
+		arg.UserID,
+		arg.LowPct,
+		arg.HighPct,
+		arg.Quality,
+		arg.Lighting,
+		arg.Poses,
+		arg.PoseState,
+		arg.VisualCues,
+		arg.UncertaintyFactors,
+		arg.ProviderLabel,
+		arg.Model,
+		arg.PromptVersion,
+	)
+	var i ProgressPhotoEstimate
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.CheckID,
+		&i.LowPct,
+		&i.HighPct,
+		&i.Quality,
+		&i.Lighting,
+		&i.Poses,
+		&i.PoseState,
+		&i.VisualCues,
+		&i.UncertaintyFactors,
+		&i.ProviderLabel,
+		&i.Model,
+		&i.PromptVersion,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createScan = `-- name: CreateScan :one
+INSERT INTO body_scans (user_id, scanned_on, method, body_fat_pct)
+VALUES ($1, $2, $3, $4)
+RETURNING id, user_id, scanned_on, method, body_fat_pct, created_at
+`
+
+type CreateScanParams struct {
+	UserID     uuid.UUID
+	ScannedOn  pgtype.Date
+	Method     string
+	BodyFatPct float64
+}
+
+func (q *Queries) CreateScan(ctx context.Context, arg CreateScanParams) (BodyScan, error) {
+	row := q.db.QueryRow(ctx, createScan,
+		arg.UserID,
+		arg.ScannedOn,
+		arg.Method,
+		arg.BodyFatPct,
+	)
+	var i BodyScan
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ScannedOn,
+		&i.Method,
+		&i.BodyFatPct,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -106,6 +256,32 @@ func (q *Queries) DeleteCheck(ctx context.Context, arg DeleteCheckParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const deleteComparison = `-- name: DeleteComparison :exec
+DELETE FROM progress_check_comparisons WHERE user_id = $1
+`
+
+func (q *Queries) DeleteComparison(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteComparison, userID)
+	return err
+}
+
+const deleteScan = `-- name: DeleteScan :execrows
+DELETE FROM body_scans WHERE id = $1 AND user_id = $2
+`
+
+type DeleteScanParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteScan(ctx context.Context, arg DeleteScanParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteScan, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSchedule = `-- name: DeleteSchedule :exec
 DELETE FROM progress_check_schedules WHERE user_id = $1
 `
@@ -115,8 +291,27 @@ func (q *Queries) DeleteSchedule(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const deleteStalePhotoEstimates = `-- name: DeleteStalePhotoEstimates :exec
+DELETE FROM progress_photo_estimates
+WHERE user_id = $1 AND check_id IS NULL AND created_at < now() - interval '1 day'
+`
+
+func (q *Queries) DeleteStalePhotoEstimates(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteStalePhotoEstimates, userID)
+	return err
+}
+
+const deleteUnsavedPhotoEstimates = `-- name: DeleteUnsavedPhotoEstimates :exec
+DELETE FROM progress_photo_estimates WHERE user_id = $1 AND check_id IS NULL
+`
+
+func (q *Queries) DeleteUnsavedPhotoEstimates(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUnsavedPhotoEstimates, userID)
+	return err
+}
+
 const getCheck = `-- name: GetCheck :one
-SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at FROM progress_checks WHERE id = $1 AND user_id = $2
+SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at, neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields FROM progress_checks WHERE id = $1 AND user_id = $2
 `
 
 type GetCheckParams struct {
@@ -142,6 +337,12 @@ func (q *Queries) GetCheck(ctx context.Context, arg GetCheckParams) (ProgressChe
 		&i.AssistConfidence,
 		&i.AssistNotes,
 		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
 	)
 	return i, err
 }
@@ -201,6 +402,40 @@ func (q *Queries) GetSchedule(ctx context.Context, userID uuid.UUID) (ProgressCh
 	return i, err
 }
 
+const getUnsavedPhotoEstimate = `-- name: GetUnsavedPhotoEstimate :one
+SELECT id, user_id, check_id, low_pct, high_pct, quality, lighting, poses, pose_state, visual_cues, uncertainty_factors, provider_label, model, prompt_version, created_at FROM progress_photo_estimates
+WHERE id = $1 AND user_id = $2 AND check_id IS NULL AND created_at >= now() - interval '1 day'
+`
+
+type GetUnsavedPhotoEstimateParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Past a day it is as good as deleted, which happens on the next reading.
+func (q *Queries) GetUnsavedPhotoEstimate(ctx context.Context, arg GetUnsavedPhotoEstimateParams) (ProgressPhotoEstimate, error) {
+	row := q.db.QueryRow(ctx, getUnsavedPhotoEstimate, arg.ID, arg.UserID)
+	var i ProgressPhotoEstimate
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.CheckID,
+		&i.LowPct,
+		&i.HighPct,
+		&i.Quality,
+		&i.Lighting,
+		&i.Poses,
+		&i.PoseState,
+		&i.VisualCues,
+		&i.UncertaintyFactors,
+		&i.ProviderLabel,
+		&i.Model,
+		&i.PromptVersion,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listCheckPhotos = `-- name: ListCheckPhotos :many
 SELECT p.check_id, p.media_id, p.pose
 FROM progress_check_photos p
@@ -236,7 +471,7 @@ func (q *Queries) ListCheckPhotos(ctx context.Context, arg ListCheckPhotosParams
 }
 
 const listChecks = `-- name: ListChecks :many
-SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at FROM progress_checks
+SELECT id, user_id, measured_on, weight_kg, weight_carried, waist_cm, hips_cm, chest_cm, thigh_cm, arm_cm, source, assist_confidence, assist_notes, created_at, neck_cm, waist_narrow_cm, height_cm, equation_profile, pose_state, estimated_fields FROM progress_checks
 WHERE user_id = $1
 ORDER BY measured_on DESC, created_at DESC
 LIMIT $2
@@ -271,6 +506,91 @@ func (q *Queries) ListChecks(ctx context.Context, arg ListChecksParams) ([]Progr
 			&i.AssistConfidence,
 			&i.AssistNotes,
 			&i.CreatedAt,
+			&i.NeckCm,
+			&i.WaistNarrowCm,
+			&i.HeightCm,
+			&i.EquationProfile,
+			&i.PoseState,
+			&i.EstimatedFields,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPhotoEstimates = `-- name: ListPhotoEstimates :many
+SELECT id, user_id, check_id, low_pct, high_pct, quality, lighting, poses, pose_state, visual_cues, uncertainty_factors, provider_label, model, prompt_version, created_at FROM progress_photo_estimates
+WHERE user_id = $1 AND check_id = ANY($2::uuid[])
+`
+
+type ListPhotoEstimatesParams struct {
+	UserID   uuid.UUID
+	CheckIds []uuid.UUID
+}
+
+func (q *Queries) ListPhotoEstimates(ctx context.Context, arg ListPhotoEstimatesParams) ([]ProgressPhotoEstimate, error) {
+	rows, err := q.db.Query(ctx, listPhotoEstimates, arg.UserID, arg.CheckIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProgressPhotoEstimate{}
+	for rows.Next() {
+		var i ProgressPhotoEstimate
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.CheckID,
+			&i.LowPct,
+			&i.HighPct,
+			&i.Quality,
+			&i.Lighting,
+			&i.Poses,
+			&i.PoseState,
+			&i.VisualCues,
+			&i.UncertaintyFactors,
+			&i.ProviderLabel,
+			&i.Model,
+			&i.PromptVersion,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScans = `-- name: ListScans :many
+SELECT id, user_id, scanned_on, method, body_fat_pct, created_at FROM body_scans
+WHERE user_id = $1
+ORDER BY scanned_on DESC, created_at DESC
+`
+
+func (q *Queries) ListScans(ctx context.Context, userID uuid.UUID) ([]BodyScan, error) {
+	rows, err := q.db.Query(ctx, listScans, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BodyScan{}
+	for rows.Next() {
+		var i BodyScan
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ScannedOn,
+			&i.Method,
+			&i.BodyFatPct,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -283,7 +603,7 @@ func (q *Queries) ListChecks(ctx context.Context, arg ListChecksParams) ([]Progr
 }
 
 const newestCheckWithPhotos = `-- name: NewestCheckWithPhotos :one
-SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at FROM progress_checks c
+SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at, c.neck_cm, c.waist_narrow_cm, c.height_cm, c.equation_profile, c.pose_state, c.estimated_fields FROM progress_checks c
 WHERE c.user_id = $1
   AND EXISTS (SELECT 1 FROM progress_check_photos p WHERE p.check_id = c.id AND p.pose IN ('front', 'side'))
 ORDER BY c.measured_on DESC, c.created_at DESC
@@ -308,12 +628,18 @@ func (q *Queries) NewestCheckWithPhotos(ctx context.Context, userID uuid.UUID) (
 		&i.AssistConfidence,
 		&i.AssistNotes,
 		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
 	)
 	return i, err
 }
 
 const oldestCheckWithPhotos = `-- name: OldestCheckWithPhotos :one
-SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at FROM progress_checks c
+SELECT c.id, c.user_id, c.measured_on, c.weight_kg, c.weight_carried, c.waist_cm, c.hips_cm, c.chest_cm, c.thigh_cm, c.arm_cm, c.source, c.assist_confidence, c.assist_notes, c.created_at, c.neck_cm, c.waist_narrow_cm, c.height_cm, c.equation_profile, c.pose_state, c.estimated_fields FROM progress_checks c
 WHERE c.user_id = $1
   AND EXISTS (SELECT 1 FROM progress_check_photos p WHERE p.check_id = c.id AND p.pose IN ('front', 'side'))
 ORDER BY c.measured_on ASC, c.created_at ASC
@@ -340,6 +666,12 @@ func (q *Queries) OldestCheckWithPhotos(ctx context.Context, userID uuid.UUID) (
 		&i.AssistConfidence,
 		&i.AssistNotes,
 		&i.CreatedAt,
+		&i.NeckCm,
+		&i.WaistNarrowCm,
+		&i.HeightCm,
+		&i.EquationProfile,
+		&i.PoseState,
+		&i.EstimatedFields,
 	)
 	return i, err
 }

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/NorthAIProject/north-client/internal/biometrics"
 	"github.com/NorthAIProject/north-client/internal/media"
 	"github.com/NorthAIProject/north-client/internal/progresschecks"
@@ -31,7 +33,8 @@ type fixture struct {
 	ctx   context.Context
 }
 
-func newFixture(t *testing.T) *fixture {
+// newUser is a clean database with one person in it.
+func newUser(t *testing.T) (*pgxpool.Pool, users.User) {
 	t.Helper()
 	pool := testdb.New(t)
 	user, err := users.NewService(users.NewRepository(pool)).Register(context.Background(), users.Registration{
@@ -43,6 +46,12 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatalf("register: %v", err)
 	}
+	return pool, user
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	pool, user := newUser(t)
 	store := &memStorage{objs: map[string][]byte{}}
 	mediaSvc := media.NewService(media.Options{Repository: media.NewRepository(pool), Storage: store})
 	bio := biometrics.NewService(biometrics.NewRepository(pool))

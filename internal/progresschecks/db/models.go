@@ -11,6 +11,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type BodyScan struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	ScannedOn  pgtype.Date
+	Method     string
+	BodyFatPct float64
+	CreatedAt  time.Time
+}
+
 type ProgressCheck struct {
 	ID               uuid.UUID
 	UserID           uuid.UUID
@@ -26,6 +35,12 @@ type ProgressCheck struct {
 	AssistConfidence *string
 	AssistNotes      string
 	CreatedAt        time.Time
+	NeckCm           *float64
+	WaistNarrowCm    *float64
+	HeightCm         *float64
+	EquationProfile  string
+	PoseState        string
+	EstimatedFields  []string
 }
 
 type ProgressCheckPhoto struct {
@@ -39,4 +54,22 @@ type ProgressCheckSchedule struct {
 	Cadence   string
 	NextDueOn pgtype.Date
 	UpdatedAt time.Time
+}
+
+type ProgressPhotoEstimate struct {
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	CheckID            *uuid.UUID
+	LowPct             float64
+	HighPct            float64
+	Quality            string
+	Lighting           string
+	Poses              []string
+	PoseState          string
+	VisualCues         []string
+	UncertaintyFactors []string
+	ProviderLabel      string
+	Model              string
+	PromptVersion      int32
+	CreatedAt          time.Time
 }

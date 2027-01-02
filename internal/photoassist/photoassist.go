@@ -8,6 +8,7 @@ package photoassist
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -102,18 +103,36 @@ const MaxPhotoBytes = 3_500_000
 // Readable is the image types every provider in the catalogue reads.
 var Readable = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
 
-// readAttempts is one call and one retry on a reply that is not the JSON
-// asked for.
+// readAttempts is one call and one retry on a reply that cannot be used.
 const readAttempts = 2
 
 // ReadJSON sends one schema-constrained request to the destination and decodes
 // the reply into out, asking once more when the reply is not the JSON asked
 // for. No temperature or prefill: Haiku 5.5 refuses both.
 func (d Destination) ReadJSON(ctx context.Context, prompt string, parts []ai.Part, schema *ai.Schema, maxTokens int, out any) error {
+	_, err := d.Read(ctx, prompt, parts, schema, maxTokens, func(reply []byte) error {
+		if json.Unmarshal(reply, out) != nil {
+			return ErrNotJSON
+		}
+		return nil
+	})
+	return err
+}
+
+// ErrNotJSON is what a Read's accept function returns for a reply that does
+// not decode.
+var ErrNotJSON = errors.New("that was not valid JSON matching the schema")
+
+// Read is ReadJSON for a caller with more to check than the JSON. accept
+// decodes a reply and returns what is wrong with it; its words go to the model
+// for the one retry. Read returns the model that gave the accepted reply, or
+// "" when the provider did not say.
+func (d Destination) Read(ctx context.Context, prompt string, parts []ai.Part, schema *ai.Schema, maxTokens int, accept func(reply []byte) error) (string, error) {
 	system, err := prompts.Raw(prompt)
 	if err != nil {
-		return apperr.Wrap(err, "load prompt %s", prompt)
+		return "", apperr.Wrap(err, "load prompt %s", prompt)
 	}
+	var refused error
 	messages := []ai.Message{{Role: ai.RoleUser, Parts: parts}}
 	for attempt := 1; attempt <= readAttempts; attempt++ {
 		resp, genErr := d.client.Generate(ctx, ai.Request{
@@ -124,20 +143,20 @@ func (d Destination) ReadJSON(ctx context.Context, prompt string, parts []ai.Par
 		})
 		if apperr.Is(genErr, apperr.ErrAIConsentRequired) {
 			// Theirs to answer, unlike a provider that is down.
-			return genErr
+			return "", genErr
 		}
 		if genErr != nil {
-			return fmt.Errorf("%s via %s: %v: %w", prompt, d.client.Name(), genErr, apperr.ErrUnavailable)
+			return "", fmt.Errorf("%s via %s: %v: %w", prompt, d.client.Name(), genErr, apperr.ErrUnavailable)
 		}
-		if decErr := json.Unmarshal(ai.JSONReply(resp.Text), out); decErr == nil {
-			return nil
+		if refused = accept(ai.JSONReply(resp.Text)); refused == nil {
+			return resp.Model, nil
 		}
 		messages = append(messages,
 			ai.ModelText(resp.Text),
-			ai.UserText("That was not valid JSON matching the schema. Answer again, correctly."),
+			ai.UserText("Your answer cannot be used: "+refused.Error()+". Answer again, correctly."),
 		)
 	}
-	return fmt.Errorf("%s via %s: reply was not the JSON asked for: %w", prompt, d.client.Name(), apperr.ErrUnavailable)
+	return "", fmt.Errorf("%s via %s: %v: %w", prompt, d.client.Name(), refused, apperr.ErrUnavailable)
 }
 
 // Language is the person's language as a model should be told it.

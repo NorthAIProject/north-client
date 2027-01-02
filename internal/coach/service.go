@@ -1103,7 +1103,7 @@ func (s *Service) afterReply(genCtx context.Context, target pumpTarget, reply st
 // turn's title lands. Naming it twice would replace the name with one taken from
 // the second message.
 func (s *Service) titleIfUnnamed(ctx context.Context, target pumpTarget) {
-	if !s.conversations.NeedsTitle(ctx, target.conversation) {
+	if !target.conversation.NeedsTitle() || !conversations.Nameable(target.firstMessage) {
 		return
 	}
 	current, err := s.conversations.Get(ctx, target.conversation.ID, target.user.ID)
@@ -1111,7 +1111,7 @@ func (s *Service) titleIfUnnamed(ctx context.Context, target pumpTarget) {
 		middleware.FromContext(ctx).Warn("could not read the conversation to name it", slog.Any("error", err))
 		return
 	}
-	if s.conversations.NeedsTitle(ctx, current) {
+	if current.NeedsTitle() {
 		s.titleConversation(ctx, target.user, target.conversation.ID, target.firstMessage)
 	}
 }
@@ -1290,7 +1290,8 @@ func (s *Service) enqueueSummary(ctx context.Context, userID, conversationID uui
 	}
 }
 
-// titleConversation names a thread from its opening message.
+// titleConversation names a thread from the first message that says what it is
+// about, which is not always the opening one.
 //
 // Failure is logged and ignored: an untitled conversation shows a placeholder,
 // which is a far better outcome than failing the message that created it.
@@ -1339,7 +1340,7 @@ func (s *Service) titleConversation(ctx context.Context, user users.User, conver
 		return
 	}
 
-	if err := s.conversations.SetTitle(ctx, conversationID, resp.Text); err != nil {
+	if err := s.conversations.Name(ctx, conversationID, user.ID, resp.Text); err != nil {
 		log.Warn("could not save the conversation title", slog.Any("error", err))
 	}
 }
